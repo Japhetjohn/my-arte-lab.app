@@ -23,10 +23,10 @@ export const AUTH_SELECT_CLASS =
 
 export const AUTH_FORM_CLASS = 'space-y-[18px]';
 export const AUTH_FIELD_GROUP_CLASS = 'space-y-[8px]';
-export const AUTH_LABEL_CLASS = 'block text-[15px] leading-[20px] font-semibold text-gray-800';
-export const AUTH_ERROR_CLASS = 'text-[14px] leading-[20px] text-red-500 font-medium';
+export const AUTH_LABEL_CLASS = 'block text-[15px] leading-[1.3] font-semibold text-gray-800';
+export const AUTH_ERROR_CLASS = 'text-[14px] leading-[1.4] text-red-500 font-medium';
 export const AUTH_LINK_CLASS =
   'text-[14px] font-medium text-[#9747FF] hover:text-[#8534f0] hover:underline transition-colors';
 export const AUTH_ICON_CLASS =
   'absolute left-[16px] top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none';
-export const AUTH_FOOTNOTE_CLASS = 'text-center text-[15px] leading-[22px] text-gray-500';
+export const AUTH_FOOTNOTE_CLASS = 'text-center text-[15px] leading-[1.45] text-gray-500';

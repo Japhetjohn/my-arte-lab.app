@@ -242,7 +242,7 @@ export function Register() {
               aria-checked={selectedRole === value}
               onClick={() => handleRoleChange(value)}
               className={cn(
-                'h-[48px] px-[8px] rounded-[8px] text-[14px] leading-[18px] text-center transition-all cursor-pointer',
+                'h-[48px] px-[8px] rounded-[8px] text-[14px] leading-[1.25] text-center transition-all cursor-pointer',
                 selectedRole === value
                   ? 'bg-white text-gray-900 font-semibold shadow-2xs ring-1 ring-gray-200'
                   : 'text-gray-500 font-medium hover:text-gray-800'

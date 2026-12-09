@@ -40,7 +40,7 @@ export function AuthLayout({
     <div
       className={`min-h-[100dvh] w-full bg-white flex flex-col selection:bg-purple-100 selection:text-[#9747FF] ${
         minimal
-          ? 'px-[20px] sm:px-6 lg:px-12 pt-[16px] pb-[max(20px,env(safe-area-inset-bottom))] lg:py-10' : 'px-4 sm:px-6 lg:px-12 py-4 sm:py-6 lg:py-10'
+          ? 'px-[20px] sm:px-6 lg:px-12 pt-[16px] pb-[max(16px,env(safe-area-inset-bottom))] lg:py-10 [-webkit-text-size-adjust:100%] [text-size-adjust:100%]' : 'px-4 sm:px-6 lg:px-12 py-4 sm:py-6 lg:py-10'
       }`}
     >
       {/* Main Content Area: Flex-1 grows to push mobile footer down when viewport has space */}
@@ -134,9 +134,9 @@ export function AuthLayout({
               {children}
             </div>
 
-            {/* Legal note under the form (desktop always; mobile too in minimal mode) */}
-            <div className={minimal ? 'mt-[24px] lg:mt-10 text-center' : 'hidden lg:block mt-6 pt-4 text-center'}>
-              <p className={minimal ? 'text-[12px] leading-[18px] lg:text-[11px] text-gray-400' : 'text-[11px] text-gray-400'}>
+            {/* Desktop-only Legal Note under the form */}
+            <div className={`hidden lg:block text-center ${minimal ? 'mt-10' : 'mt-6 pt-4'}`}>
+              <p className="text-[11px] text-gray-400">
                 By continuing, you agree to MyArteLab&apos;s{' '}
                 <a href="/legal" className="text-gray-600 hover:text-[#9747FF] underline transition-colors">
                   Terms of Service
@@ -155,20 +155,30 @@ export function AuthLayout({
       {/* ========================================================= */}
       {/* MOBILE LEGAL FOOTER — Cleanly Anchored at Bottom of Page */}
       {/* ========================================================= */}
-      {!minimal && (
-      <footer className={`lg:hidden w-full mx-auto mt-auto shrink-0 text-center max-w-md pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom,20px))]`}>
-        <p className="text-[11px] sm:text-xs text-gray-400 leading-relaxed px-4">
+      <footer
+        className={
+          minimal
+            ? 'lg:hidden w-full max-w-[480px] mx-auto mt-auto shrink-0 text-center pt-[24px]'
+            : 'lg:hidden w-full mx-auto mt-auto shrink-0 text-center max-w-md pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom,20px))]'
+        }
+      >
+        <p
+          className={
+            minimal
+              ? 'text-[11px] leading-[1.5] text-gray-400 px-[8px]'
+              : 'text-[11px] sm:text-xs text-gray-400 leading-relaxed px-4'
+          }
+        >
           By continuing, you agree to MyArteLab&apos;s{' '}
-          <a href="/legal" className="text-gray-600 hover:text-[#9747FF] underline transition-colors">
+          <a href="/legal" className="min-h-0 min-w-0 text-gray-600 hover:text-[#9747FF] underline underline-offset-2 transition-colors">
             Terms of Service
           </a>{' '}
           and{' '}
-          <a href="/privacy-policy" className="text-gray-600 hover:text-[#9747FF] underline transition-colors">
+          <a href="/privacy-policy" className="min-h-0 min-w-0 text-gray-600 hover:text-[#9747FF] underline underline-offset-2 transition-colors">
             Privacy Policy
           </a>.
         </p>
       </footer>
-      )}
     </div>
   );
 }
