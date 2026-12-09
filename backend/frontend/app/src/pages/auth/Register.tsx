@@ -22,11 +22,17 @@ import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import {
   AUTH_FIELD_CLASS,
+  AUTH_PASSWORD_FIELD_CLASS,
   AUTH_PRIMARY_BUTTON_CLASS,
   AUTH_GOOGLE_BUTTON_CLASS,
+  AUTH_FORM_CLASS,
+  AUTH_FIELD_GROUP_CLASS,
   AUTH_LABEL_CLASS,
   AUTH_ERROR_CLASS,
+  AUTH_FIELD_NO_ICON_CLASS,
+  AUTH_SELECT_CLASS,
   AUTH_ICON_CLASS,
+  AUTH_FOOTNOTE_CLASS,
 } from '@/components/auth/authFormStyles';
 
 import {
@@ -218,12 +224,12 @@ export function Register() {
       illustration="/images/auth-illustration.svg"
       minimal
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS}>
         {/* Role Toggle: Client vs Creator */}
         <div
           role="radiogroup"
           aria-label="Account type"
-          className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-lg border border-gray-200"
+          className="grid grid-cols-2 gap-[4px] p-[4px] bg-gray-100 rounded-[10px] border border-gray-200"
         >
           {([
             ['client', 'Client (hire talent)'],
@@ -236,7 +242,7 @@ export function Register() {
               aria-checked={selectedRole === value}
               onClick={() => handleRoleChange(value)}
               className={cn(
-                'h-12 px-2 rounded-md text-sm leading-tight text-center transition-all cursor-pointer',
+                'h-[48px] px-[8px] rounded-[8px] text-[14px] leading-[18px] text-center transition-all cursor-pointer',
                 selectedRole === value
                   ? 'bg-white text-gray-900 font-semibold shadow-2xs ring-1 ring-gray-200'
                   : 'text-gray-500 font-medium hover:text-gray-800'
@@ -248,8 +254,8 @@ export function Register() {
         </div>
 
         {/* Name Fields */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2 min-w-0">
+        <div className="grid grid-cols-2 gap-[12px]">
+          <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
             <Label htmlFor="firstName" className={AUTH_LABEL_CLASS}>
               First name
             </Label>
@@ -267,7 +273,7 @@ export function Register() {
             {errors.firstName && <p className={AUTH_ERROR_CLASS}>{errors.firstName.message}</p>}
           </div>
 
-          <div className="space-y-2 min-w-0">
+          <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
             <Label htmlFor="lastName" className={AUTH_LABEL_CLASS}>
               Last name
             </Label>
@@ -276,7 +282,7 @@ export function Register() {
               type="text"
               autoComplete="family-name"
               placeholder="Doe"
-              className={cn(AUTH_FIELD_CLASS, 'pl-4')}
+              className={cn(AUTH_FIELD_CLASS, AUTH_FIELD_NO_ICON_CLASS)}
               {...register('lastName')}
             />
             {errors.lastName && <p className={AUTH_ERROR_CLASS}>{errors.lastName.message}</p>}
@@ -285,13 +291,13 @@ export function Register() {
 
         {/* Creator Category Dropdown (only for creators) */}
         {selectedRole === 'creator' && (
-          <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className={`${AUTH_FIELD_GROUP_CLASS} animate-in fade-in slide-in-from-top-1 duration-150`}>
             <Label htmlFor="category" className={AUTH_LABEL_CLASS}>
               Primary creative category
             </Label>
             <select
               id="category"
-              className="w-full h-14 px-4 bg-white border border-gray-300 rounded-lg text-base text-gray-900 outline-none transition-all cursor-pointer focus:border-[#9747FF] focus:ring-[3px] focus:ring-[#9747FF]/20"
+              className={AUTH_SELECT_CLASS}
               {...register('category')}
             >
               <option value="">Choose your creative field...</option>
@@ -306,7 +312,7 @@ export function Register() {
         )}
 
         {/* Email Input */}
-        <div className="space-y-2">
+        <div className={AUTH_FIELD_GROUP_CLASS}>
           <Label htmlFor="email" className={AUTH_LABEL_CLASS}>
             Enter your email address
           </Label>
@@ -325,7 +331,7 @@ export function Register() {
         </div>
 
         {/* Password Input with show/hide control */}
-        <div className="space-y-2">
+        <div className={AUTH_FIELD_GROUP_CLASS}>
           <Label htmlFor="password" className={AUTH_LABEL_CLASS}>
             Password
           </Label>
@@ -334,7 +340,7 @@ export function Register() {
             autoComplete="new-password"
             placeholder="8+ characters, upper & lowercase"
             leftIcon={<Lock className="w-[18px] h-[18px]" />}
-            className={`${AUTH_FIELD_CLASS} pr-12`}
+            className={AUTH_PASSWORD_FIELD_CLASS}
             {...register('password')}
           />
           {errors.password && <p className={AUTH_ERROR_CLASS}>{errors.password.message}</p>}
@@ -357,7 +363,7 @@ export function Register() {
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-gray-200" />
           </div>
-          <div className="relative flex justify-center text-sm">
+          <div className="relative flex justify-center text-[14px]">
             <span className="bg-white px-3 text-gray-400 font-medium">or</span>
           </div>
         </div>
@@ -372,7 +378,7 @@ export function Register() {
         />
 
         {/* Account navigation link */}
-        <p className="text-center text-[15px] text-gray-500 pt-1">
+        <p className={AUTH_FOOTNOTE_CLASS}>
           Already have an account?{' '}
           <Link
             to={

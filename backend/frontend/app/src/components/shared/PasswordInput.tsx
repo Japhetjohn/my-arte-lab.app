@@ -69,7 +69,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         )}
         <div className="relative">
           {leftIcon && (
-            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10 flex items-center justify-center">
+            <div className="absolute left-[16px] top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10 flex items-center justify-center">
               {leftIcon}
             </div>
           )}
@@ -95,9 +95,9 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? (
-              <EyeOff className="h-4 w-4 text-gray-400" />
+              <EyeOff className="h-[18px] w-[18px] text-gray-400" />
             ) : (
-              <Eye className="h-4 w-4 text-gray-400" />
+              <Eye className="h-[18px] w-[18px] text-gray-400" />
             )}
           </Button>
         </div>

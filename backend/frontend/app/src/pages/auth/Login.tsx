@@ -17,8 +17,16 @@ import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import {
   AUTH_FIELD_CLASS,
+  AUTH_PASSWORD_FIELD_CLASS,
   AUTH_PRIMARY_BUTTON_CLASS,
   AUTH_GOOGLE_BUTTON_CLASS,
+  AUTH_FORM_CLASS,
+  AUTH_FIELD_GROUP_CLASS,
+  AUTH_LABEL_CLASS,
+  AUTH_ERROR_CLASS,
+  AUTH_LINK_CLASS,
+  AUTH_ICON_CLASS,
+  AUTH_FOOTNOTE_CLASS,
 } from '@/components/auth/authFormStyles';
 
 import {
@@ -170,14 +178,14 @@ export function Login() {
       illustration="/images/auth-illustration.svg"
       minimal
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS}>
         {/* Email Input */}
-        <div className="space-y-2">
-          <Label htmlFor="email" className="text-sm font-semibold text-gray-800">
+        <div className={AUTH_FIELD_GROUP_CLASS}>
+          <Label htmlFor="email" className={AUTH_LABEL_CLASS}>
             Enter your email address
           </Label>
           <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" />
+            <Mail className={AUTH_ICON_CLASS} />
             <Input
               id="email"
               type="email"
@@ -188,13 +196,13 @@ export function Login() {
             />
           </div>
           {errors.email && (
-            <p className="text-sm text-red-500 font-medium">{errors.email.message}</p>
+            <p className={AUTH_ERROR_CLASS}>{errors.email.message}</p>
           )}
         </div>
 
         {/* Password Input with show/hide control */}
-        <div className="space-y-2">
-          <Label htmlFor="password" className="text-sm font-semibold text-gray-800">
+        <div className={AUTH_FIELD_GROUP_CLASS}>
+          <Label htmlFor="password" className={AUTH_LABEL_CLASS}>
             Password
           </Label>
           <PasswordInput
@@ -202,18 +210,18 @@ export function Login() {
             autoComplete="current-password"
             placeholder="Your password"
             leftIcon={<Lock className="w-[18px] h-[18px]" />}
-            className={`${AUTH_FIELD_CLASS} pr-12`}
+            className={AUTH_PASSWORD_FIELD_CLASS}
             {...register('password')}
           />
           {errors.password && (
-            <p className="text-sm text-red-500 font-medium">{errors.password.message}</p>
+            <p className={AUTH_ERROR_CLASS}>{errors.password.message}</p>
           )}
 
           {/* Forgot password link */}
           <div className="flex justify-end">
             <Link
               to="/forgot-password"
-              className="py-1 text-sm font-medium text-[#9747FF] hover:text-[#8534f0] hover:underline transition-colors"
+              className={`inline-flex items-center min-h-[32px] ${AUTH_LINK_CLASS}`}
             >
               Forgot password?
             </Link>
@@ -241,7 +249,7 @@ export function Login() {
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-gray-200" />
           </div>
-          <div className="relative flex justify-center text-sm">
+          <div className="relative flex justify-center text-[14px]">
             <span className="bg-white px-3 text-gray-400 font-medium">or</span>
           </div>
         </div>
@@ -254,7 +262,7 @@ export function Login() {
         />
 
         {/* Account navigation link */}
-        <p className="text-center text-[15px] text-gray-500 pt-1">
+        <p className={AUTH_FOOTNOTE_CLASS}>
           Don&apos;t have an account?{' '}
           <Link
             to={

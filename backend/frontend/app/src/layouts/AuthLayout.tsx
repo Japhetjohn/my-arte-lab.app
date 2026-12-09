@@ -19,17 +19,6 @@ interface AuthLayoutProps {
 const DISPLAY_HEADING_CLASS =
   "font-['Andada_Pro',Georgia,serif] font-semibold leading-[1.08] tracking-[0.005em] text-gray-900";
 
-const CompactBrand = ({ className = '' }: { className?: string }) => (
-  <a
-    href="/home"
-    className={`shrink-0 items-center gap-1.5 select-none opacity-80 hover:opacity-100 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/30 rounded-md ${className}`}
-    aria-label="MyArteLab Home"
-  >
-    <img src="/images/myartelab-logo.png" alt="" className="h-6 w-auto object-contain" />
-    <span className="text-sm font-semibold tracking-[-0.01em] text-gray-700 leading-none">MyArteLab</span>
-  </a>
-);
-
 export function AuthLayout({
   children,
   title,
@@ -50,7 +39,8 @@ export function AuthLayout({
   return (
     <div
       className={`min-h-[100dvh] w-full bg-white flex flex-col selection:bg-purple-100 selection:text-[#9747FF] ${
-        minimal ? 'px-5 sm:px-6 lg:px-12 py-6 lg:py-10' : 'px-4 sm:px-6 lg:px-12 py-4 sm:py-6 lg:py-10'
+        minimal
+          ? 'px-[20px] sm:px-6 lg:px-12 pt-[16px] pb-[max(20px,env(safe-area-inset-bottom))] lg:py-10' : 'px-4 sm:px-6 lg:px-12 py-4 sm:py-6 lg:py-10'
       }`}
     >
       {/* Main Content Area: Flex-1 grows to push mobile footer down when viewport has space */}
@@ -80,11 +70,18 @@ export function AuthLayout({
           {/* ========================================================= */}
           {/* AUTH FORM COLUMN — Clean, Unboxed, Form Content          */}
           {/* ========================================================= */}
-          <div className={`w-full lg:w-1/2 mx-auto flex flex-col justify-center py-2 ${minimal ? 'max-w-[30rem]' : 'max-w-md'}`}>
+          <div className={`w-full lg:w-1/2 mx-auto flex flex-col justify-center ${minimal ? 'max-w-[480px] py-0 lg:py-2' : 'max-w-md py-2'}`}>
             {minimal ? (
-              /* Mobile/tablet compact brand mark (hidden on desktop) */
-              <div className="lg:hidden mb-7">
-                <CompactBrand className="inline-flex" />
+              /* Mobile/tablet header: heading left, compact illustration right (no logo) */
+              <div className="lg:hidden flex items-end justify-between gap-[12px] mb-[28px]">
+                <h1 className={`${DISPLAY_HEADING_CLASS} shrink-0 text-[34px] min-[400px]:text-[37px]`}>{title}</h1>
+                <img
+                  src={illustration}
+                  alt=""
+                  aria-hidden="true"
+                  className="min-w-0 w-[46%] max-w-[200px] h-auto object-contain object-right-bottom select-none max-[359px]:hidden"
+                  loading="eager"
+                />
               </div>
             ) : (
               <>
@@ -118,11 +115,8 @@ export function AuthLayout({
               </>
             )}
 
-            {/* Form Header */}
-            {minimal ? (
-              /* Mobile/tablet: heading above the form (desktop shows it under the illustration) */
-              <h1 className={`${DISPLAY_HEADING_CLASS} lg:hidden mb-7 text-[38px]`}>{title}</h1>
-            ) : (
+            {/* Form Header (default layout only; minimal renders its heading above) */}
+            {!minimal && (
               <div className="mb-5 sm:mb-6 text-center sm:text-left">
                 <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
                   {title}
@@ -140,9 +134,9 @@ export function AuthLayout({
               {children}
             </div>
 
-            {/* Desktop-only Legal Note under the form */}
-            <div className="hidden lg:block mt-6 pt-4 text-center">
-              <p className="text-[11px] text-gray-400">
+            {/* Legal note under the form (desktop always; mobile too in minimal mode) */}
+            <div className={minimal ? 'mt-[24px] lg:mt-10 text-center' : 'hidden lg:block mt-6 pt-4 text-center'}>
+              <p className={minimal ? 'text-[12px] leading-[18px] lg:text-[11px] text-gray-400' : 'text-[11px] text-gray-400'}>
                 By continuing, you agree to MyArteLab&apos;s{' '}
                 <a href="/legal" className="text-gray-600 hover:text-[#9747FF] underline transition-colors">
                   Terms of Service
@@ -161,7 +155,8 @@ export function AuthLayout({
       {/* ========================================================= */}
       {/* MOBILE LEGAL FOOTER — Cleanly Anchored at Bottom of Page */}
       {/* ========================================================= */}
-      <footer className={`lg:hidden w-full mx-auto mt-auto shrink-0 text-center ${minimal ? 'max-w-[30rem] pt-6' : 'max-w-md pt-8'} pb-[max(1.25rem,env(safe-area-inset-bottom,20px))]`}>
+      {!minimal && (
+      <footer className={`lg:hidden w-full mx-auto mt-auto shrink-0 text-center max-w-md pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom,20px))]`}>
         <p className="text-[11px] sm:text-xs text-gray-400 leading-relaxed px-4">
           By continuing, you agree to MyArteLab&apos;s{' '}
           <a href="/legal" className="text-gray-600 hover:text-[#9747FF] underline transition-colors">
@@ -173,6 +168,7 @@ export function AuthLayout({
           </a>.
         </p>
       </footer>
+      )}
     </div>
   );
 }
