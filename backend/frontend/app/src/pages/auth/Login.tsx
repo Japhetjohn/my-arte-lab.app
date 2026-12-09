@@ -23,6 +23,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
+// Shared sizing for the sign-in form so inputs and both buttons stay consistent.
+// text-base (16px) on inputs also prevents iOS Safari from zooming on focus.
+const AUTH_FIELD_CLASS =
+  'h-14 pl-12 bg-white border-gray-300 rounded-lg text-base md:text-base text-gray-900 placeholder:text-gray-400 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 autofill:shadow-[inset_0_0_0_1000px_#fff] autofill:[-webkit-text-fill-color:#111827]';
+const AUTH_BUTTON_CLASS =
+  'w-full h-14 rounded-lg text-base lg:text-[17px] transition-all flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+
 export function Login() {
   const { login, loginWithGoogle } = useAuth();
   useSEO({ title: 'Sign In', noindex: true });
@@ -155,55 +162,54 @@ export function Login() {
 
   return (
     <AuthLayout
-      title="Good to see you"
-      subtitle="Sign in to pick up where you left off."
+      title="Pick up from where you stopped"
       illustration="/images/auth-illustration.svg"
-      compactDesktopBrand
+      minimal
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 lg:space-y-5">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         {/* Email Input */}
-        <div className="space-y-1.5 lg:space-y-2">
-          <Label htmlFor="email" className="text-xs lg:text-sm font-semibold text-gray-700">
+        <div className="space-y-2">
+          <Label htmlFor="email" className="text-sm font-semibold text-gray-800">
             Email
           </Label>
           <div className="relative">
-            <Mail className="absolute left-3.5 lg:left-4 top-1/2 -translate-y-1/2 w-4 h-4 lg:w-[18px] lg:h-[18px] text-gray-400 pointer-events-none" />
+            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" />
             <Input
               id="email"
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
-              className="pl-10 h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm lg:h-14 lg:pl-12 lg:rounded-lg lg:border-gray-300 lg:text-base"
+              className={AUTH_FIELD_CLASS}
               {...register('email')}
             />
           </div>
           {errors.email && (
-            <p className="text-xs text-red-500 font-medium">{errors.email.message}</p>
+            <p className="text-sm text-red-500 font-medium">{errors.email.message}</p>
           )}
         </div>
 
         {/* Password Input with show/hide control */}
-        <div className="space-y-1.5 lg:space-y-2">
-          <Label htmlFor="password" className="text-xs lg:text-sm font-semibold text-gray-700">
+        <div className="space-y-2">
+          <Label htmlFor="password" className="text-sm font-semibold text-gray-800">
             Password
           </Label>
           <PasswordInput
             id="password"
             autoComplete="current-password"
             placeholder="Your password"
-            leftIcon={<Lock className="w-4 h-4 lg:w-[18px] lg:h-[18px]" />}
-            className="h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm lg:h-14 lg:pl-12 lg:pr-12 lg:rounded-lg lg:border-gray-300 lg:text-base"
+            leftIcon={<Lock className="w-[18px] h-[18px]" />}
+            className={`${AUTH_FIELD_CLASS} pr-12`}
             {...register('password')}
           />
           {errors.password && (
-            <p className="text-xs text-red-500 font-medium">{errors.password.message}</p>
+            <p className="text-sm text-red-500 font-medium">{errors.password.message}</p>
           )}
 
           {/* Forgot password link */}
-          <div className="flex justify-end pt-1">
+          <div className="flex justify-end">
             <Link
               to="/forgot-password"
-              className="text-xs lg:text-sm font-medium text-[#9747FF] hover:text-[#8534f0] hover:underline transition-colors"
+              className="py-1 text-sm font-medium text-[#9747FF] hover:text-[#8534f0] hover:underline transition-colors"
             >
               Forgot password?
             </Link>
@@ -214,7 +220,7 @@ export function Login() {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full h-11 sm:h-12 bg-[#9747FF] hover:bg-[#8534f0] active:bg-[#7427dc] text-white font-semibold text-sm sm:text-base rounded-xl transition-all shadow-2xs hover:shadow-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer mt-1 lg:mt-2 lg:h-14 lg:rounded-lg lg:text-[17px]"
+          className={`${AUTH_BUTTON_CLASS} bg-[#9747FF] hover:bg-[#8534f0] active:bg-[#7427dc] text-white font-semibold shadow-2xs hover:shadow-xs gap-2`}
         >
           {isLoading ? (
             <>
@@ -227,11 +233,11 @@ export function Login() {
         </button>
 
         {/* Subtle divider labelled "or" */}
-        <div className="relative my-4 sm:my-5 lg:my-6">
+        <div className="relative">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-gray-200" />
           </div>
-          <div className="relative flex justify-center text-xs">
+          <div className="relative flex justify-center text-sm">
             <span className="bg-white px-3 text-gray-400 font-medium">or</span>
           </div>
         </div>
@@ -240,11 +246,11 @@ export function Login() {
         <GoogleAuthButton
           text="Continue with Google"
           disabled={isLoading}
-          className="lg:h-14 lg:rounded-lg lg:border-gray-300 lg:text-[17px]"
+          className={`${AUTH_BUTTON_CLASS} sm:h-14 border-gray-300 hover:border-gray-400`}
         />
 
         {/* Account navigation link */}
-        <p className="text-center text-xs sm:text-sm text-gray-500 pt-3 sm:pt-4 lg:pt-3">
+        <p className="text-center text-[15px] text-gray-500 pt-1">
           Don&apos;t have an account?{' '}
           <Link
             to={

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import { useAuth, api } from '@/contexts/AuthContext';
+import { cn } from '@/lib/utils';
 
 declare global {
   interface Window {
@@ -196,7 +197,10 @@ export function GoogleAuthButton({
       type="button"
       onClick={handleGoogleAuth}
       disabled={disabled || isLoading}
-      className={`w-full h-11 sm:h-12 bg-white hover:bg-gray-50/90 active:bg-gray-100 border border-gray-200 hover:border-gray-300 text-gray-700 font-medium text-sm sm:text-base rounded-xl transition-all shadow-2xs flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={cn(
+        'w-full h-11 sm:h-12 bg-white hover:bg-gray-50/90 active:bg-gray-100 border border-gray-200 hover:border-gray-300 text-gray-700 font-medium text-sm sm:text-base rounded-xl transition-all shadow-2xs flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+        className
+      )}
       aria-label={text}
     >
       {isLoading ? (
