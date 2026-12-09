@@ -16,6 +16,9 @@ interface AuthLayoutProps {
   minimal?: boolean;
 }
 
+const DISPLAY_HEADING_CLASS =
+  "font-['Andada_Pro',Georgia,serif] font-semibold leading-[1.08] tracking-[0.005em] text-gray-900";
+
 const CompactBrand = ({ className = '' }: { className?: string }) => (
   <a
     href="/home"
@@ -34,13 +37,13 @@ export function AuthLayout({
   illustration = '/images/auth-illustration.svg',
   minimal = false,
 }: AuthLayoutProps) {
-  // Minimal mode's display heading uses Instrument Serif; load it only when needed.
+  // Minimal mode's display heading uses Andada Pro; load it only when needed.
   useEffect(() => {
     if (!minimal || document.getElementById('auth-display-font')) return;
     const link = document.createElement('link');
     link.id = 'auth-display-font';
     link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap';
+    link.href = 'https://fonts.googleapis.com/css2?family=Andada+Pro:wght@500;600&display=swap';
     document.head.appendChild(link);
   }, [minimal]);
 
@@ -58,13 +61,17 @@ export function AuthLayout({
           {/* DESKTOP LEFT COLUMN — Taller Illustration                */}
           {/* ========================================================= */}
           <div className="hidden lg:flex lg:w-1/2 items-center justify-center select-none py-2">
-            <div className="w-full flex items-center justify-center">
+            <div className={`w-full flex items-center justify-center${minimal ? ' flex-col' : ''}`}>
               <img
                 src={illustration}
                 alt="Authentication illustration"
-                className="w-full max-h-[560px] xl:max-h-[640px] h-auto object-contain"
+                className={`w-full h-auto object-contain ${
+                  minimal ? 'max-h-[400px] xl:max-h-[460px]' : 'max-h-[560px] xl:max-h-[640px]'
+                }`}
                 loading="eager"
               />
+              {/* Desktop: display heading sits under the illustration */}
+              {minimal && <h1 className={`${DISPLAY_HEADING_CLASS} mt-6 text-center text-[52px] xl:text-[56px]`}>{title}</h1>}
             </div>
           </div>
 
@@ -111,9 +118,8 @@ export function AuthLayout({
 
             {/* Form Header */}
             {minimal ? (
-              <h1 className="mb-7 lg:mb-9 font-['Instrument_Serif',Georgia,serif] font-normal text-[40px] lg:text-[52px] leading-[1.05] tracking-[-0.01em] text-balance text-[#9747FF]">
-                {title}
-              </h1>
+              /* Mobile/tablet: heading above the form (desktop shows it under the illustration) */
+              <h1 className={`${DISPLAY_HEADING_CLASS} lg:hidden mb-7 text-[38px]`}>{title}</h1>
             ) : (
               <div className="mb-5 sm:mb-6 text-center sm:text-left">
                 <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">

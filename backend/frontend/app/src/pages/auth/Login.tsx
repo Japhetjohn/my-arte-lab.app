@@ -164,7 +164,9 @@ export function Login() {
     <AuthLayout
       title={
         <>
-          Ready to get <em className="italic">creative</em>?
+          <span className="text-[#9747FF]">Ready to get</span>
+          <br />
+          creative?
         </>
       }
       illustration="/images/auth-illustration.svg"
