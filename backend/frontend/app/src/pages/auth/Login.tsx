@@ -162,7 +162,11 @@ export function Login() {
 
   return (
     <AuthLayout
-      title="Pick up from where you stopped"
+      title={
+        <>
+          Ready to get <em className="italic">creative</em>?
+        </>
+      }
       illustration="/images/auth-illustration.svg"
       minimal
     >

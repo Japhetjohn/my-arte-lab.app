@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 interface AuthLayoutProps {
   children: React.ReactNode;
-  title: string;
+  title: React.ReactNode;
   subtitle?: string;
   illustration?: string;
   illustrationHeadline?: string;
@@ -34,6 +34,16 @@ export function AuthLayout({
   illustration = '/images/auth-illustration.svg',
   minimal = false,
 }: AuthLayoutProps) {
+  // Minimal mode's display heading uses Instrument Serif; load it only when needed.
+  useEffect(() => {
+    if (!minimal || document.getElementById('auth-display-font')) return;
+    const link = document.createElement('link');
+    link.id = 'auth-display-font';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap';
+    document.head.appendChild(link);
+  }, [minimal]);
+
   return (
     <div
       className={`min-h-[100dvh] w-full bg-white flex flex-col selection:bg-purple-100 selection:text-[#9747FF] ${
@@ -101,7 +111,7 @@ export function AuthLayout({
 
             {/* Form Header */}
             {minimal ? (
-              <h1 className="mb-7 lg:mb-9 text-[1.75rem] leading-[1.15] lg:text-[2.125rem] lg:leading-[1.15] lg:text-right text-balance font-bold text-[#9747FF] tracking-[-0.02em]">
+              <h1 className="mb-7 lg:mb-9 font-['Instrument_Serif',Georgia,serif] font-normal text-[40px] lg:text-[52px] leading-[1.05] tracking-[-0.01em] text-balance text-[#9747FF]">
                 {title}
               </h1>
             ) : (
