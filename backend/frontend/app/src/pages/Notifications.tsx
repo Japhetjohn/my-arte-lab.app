@@ -9,10 +9,10 @@ import { getAvatarUrl } from '@/lib/imageUrl';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
 import { Spinner } from '@/components/ui/spinner';
-import { 
-  Bell, 
-  CheckCircle, 
-  Trash2, 
+import {
+  Bell,
+  CheckCircle,
+  Trash2,
   DollarSign,
   MessageSquare,
   Briefcase,
@@ -20,15 +20,13 @@ import {
   CheckCheck,
   Heart,
   Sparkles,
-  Calendar,
-  Wallet,
-  Settings as SettingsIcon,
   Users,
-  ArrowRight
+  ArrowRight,
 } from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import { cn } from '@/lib/utils';
+import { SidebarNav } from '@/components/layout/Sidebar';
 
 interface Notification {
   _id: string;
@@ -309,62 +307,7 @@ export function Notifications() {
             <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-3 mb-2">
               Menu
             </div>
-            <nav className="space-y-1">
-              <a
-                href="/home"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-              >
-                <Sparkles className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Creative feed</span>
-              </a>
-
-              <a
-                href="/notifications"
-                className="flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-sm text-[#9747FF] bg-purple-50/80 dark:bg-purple-950/30 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <Bell className="w-4 h-4 text-[#9747FF]" />
-                  <span>Notifications</span>
-                </div>
-                {unreadCount > 0 && (
-                  <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-[#9747FF] text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </a>
-
-              <a
-                href="/messages"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-              >
-                <MessageSquare className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Messages</span>
-              </a>
-
-              <a
-                href="/bookings"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-              >
-                <Calendar className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Bookings</span>
-              </a>
-
-              <a
-                href="/wallet"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-              >
-                <Wallet className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Wallet</span>
-              </a>
-
-              <a
-                href="/settings"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-              >
-                <SettingsIcon className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Settings</span>
-              </a>
-            </nav>
+            <SidebarNav />
           </div>
         </aside>
 

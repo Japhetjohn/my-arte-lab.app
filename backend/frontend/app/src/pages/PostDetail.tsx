@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { ArrowLeft, Home as HomeIcon, Users, Calendar, Wallet, Settings } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { Button } from '@/components/ui/button';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
@@ -10,6 +10,7 @@ import { socialService } from '@/lib/api';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { isPostAuthor } from '@/lib/ownership';
 import { useSEO } from '@/hooks/useSEO';
+import { SidebarNav } from '@/components/layout/Sidebar';
 
 interface PostDetailProps {
   postId?: string;
@@ -101,47 +102,7 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
             )}
           </div>
 
-          <nav className="space-y-1">
-            <a
-              href="/home"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-            >
-              <HomeIcon className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-              <span>Home</span>
-            </a>
-
-            <a
-              href="/creators"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-            >
-              <Users className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-              <span>Browse Creators</span>
-            </a>
-
-            <a
-              href="/bookings"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-            >
-              <Calendar className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-              <span>My Bookings</span>
-            </a>
-
-            <a
-              href="/wallet"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-            >
-              <Wallet className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-              <span>Wallet &amp; Earnings</span>
-            </a>
-
-            <a
-              href="/settings"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-            >
-              <Settings className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-              <span>Settings &amp; Profile</span>
-            </a>
-          </nav>
+          <SidebarNav />
         </aside>
 
         {/* =========================================================================

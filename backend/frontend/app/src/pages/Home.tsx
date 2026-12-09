@@ -2,12 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { isSameAccount } from '@/lib/ownership';
 import {
-  Home as HomeIcon,
   Sparkles,
-  Users,
-  Briefcase,
-  Calendar,
-  Wallet,
   RefreshCw,
   Plus,
   ArrowUp,
@@ -32,6 +27,7 @@ import { socialService, creatorService } from '@/lib/api';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import type { Creator } from '@/types';
+import { SidebarNav } from '@/components/layout/Sidebar';
 
 export function Home() {
   const { user } = useAuth();
@@ -399,51 +395,7 @@ export function Home() {
 
           {/* Quick Navigation Menu */}
           <div className="pb-2">
-            <nav className="space-y-1">
-              <a
-                href="/home"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-sm bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] transition-colors"
-              >
-                <HomeIcon className="w-5 h-5 text-[#9747FF]" />
-                <span>Home</span>
-              </a>
-
-              <a
-                href="/creators"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-              >
-                <Users className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Creators</span>
-              </a>
-
-              <a
-                href="/projects"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-              >
-                <Briefcase className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Opportunities</span>
-              </a>
-
-              {user && (
-                <>
-                  <a
-                    href="/bookings"
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-                  >
-                    <Calendar className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                    <span>Bookings</span>
-                  </a>
-
-                  <a
-                    href="/wallet"
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-                  >
-                    <Wallet className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                    <span>Wallet</span>
-                  </a>
-                </>
-              )}
-            </nav>
+            <SidebarNav />
           </div>
         </aside>
 

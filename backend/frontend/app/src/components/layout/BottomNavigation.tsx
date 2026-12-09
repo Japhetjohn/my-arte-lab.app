@@ -1,46 +1,50 @@
 import { cn } from '@/lib/utils';
-import { Home, Users, Calendar, Wallet } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { PRIMARY_NAV, visibleNav } from './navConfig';
 
 interface BottomNavigationProps {
   currentPath: string;
 }
 
-const navItems = [
-  { path: '/home', label: 'Home', icon: Home },
-  { path: '/creators', label: 'Creators', icon: Users },
-  { path: '/bookings', label: 'Bookings', icon: Calendar },
-  { path: '/wallet', label: 'Wallet', icon: Wallet },
-];
-
+/**
+ * Mobile primary navigation. Same destinations, labels and active state as the
+ * desktop sidebar; Messages, Notifications and the account menu sit in the top bar.
+ * Sizes are in px because the root font-size drops to 14px on small screens.
+ */
 export function BottomNavigation({ currentPath }: BottomNavigationProps) {
-  const isActive = (path: string) => {
-    if (path === '/home' && (currentPath === '/' || currentPath === '/home')) return true;
-    return currentPath === path || currentPath.startsWith(path + '/');
-  };
+  const { user } = useAuth();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 bg-white dark:bg-[#18191a] border-t border-gray-200 dark:border-[#2f3032] lg:hidden safe-area-pb shadow-[0_-2px_10px_rgba(0,0,0,0.05)] dark:shadow-none transition-colors">
-      <div className="flex items-center justify-around h-16">
-        {navItems.map((item) => {
+    <nav
+      aria-label="Primary"
+      className="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-white/95 dark:bg-[#18191a]/95 backdrop-blur border-t border-gray-200 dark:border-[#2f3032] pb-[env(safe-area-inset-bottom)] transition-colors"
+    >
+      <div className="flex items-stretch justify-around h-[60px] max-w-lg mx-auto">
+        {visibleNav(PRIMARY_NAV, !!user).map((item) => {
           const Icon = item.icon;
-          const active = isActive(item.path);
-          
+          const active = item.isActive(currentPath);
+
           return (
             <a
               key={item.path}
               href={item.path}
+              aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex flex-col items-center justify-center flex-1 h-full transition-colors py-1',
-                active ? 'text-[#9747FF]' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                'flex-1 min-w-0 flex flex-col items-center justify-center gap-[3px] transition-colors outline-none focus-visible:bg-gray-100 dark:focus-visible:bg-white/5',
+                active ? 'text-[#9747FF]' : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
               )}
             >
-              <div className={cn(
-                'p-1 rounded-lg transition-colors',
-                active && 'bg-[#9747FF]/10'
-              )}>
-                <Icon className={cn('w-6 h-6 stroke-[2]', active && 'fill-current')} />
-              </div>
-              <span className="text-[10px] mt-0.5 font-medium">{item.label}</span>
+              <span
+                className={cn(
+                  'flex items-center justify-center w-[44px] h-[28px] rounded-full transition-colors',
+                  active && 'bg-[#9747FF]/10'
+                )}
+              >
+                <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.25 : 1.9} />
+              </span>
+              <span className="text-[11px] leading-none tracking-[-0.01em] whitespace-nowrap font-medium">
+                {item.label}
+              </span>
             </a>
           );
         })}

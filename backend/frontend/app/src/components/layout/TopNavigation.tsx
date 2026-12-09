@@ -9,47 +9,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { 
-  Bell, 
-  MessageSquare, 
-  User, 
-  Search,
-  X,
-  Clock,
-  Menu,
-  Home,
-  Users,
-  Briefcase,
-  Calendar,
-  Wallet
-} from 'lucide-react';
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetDescription,
-  SheetTrigger
-} from '@/components/ui/sheet';
+import { Search, X, Clock, LogOut, ChevronDown } from 'lucide-react';
 import type { User as UserType } from '@/types';
 import { getAvatarUrl } from '@/lib/imageUrl';
-
-interface NavItem {
-  path: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  authOnly?: boolean;
-}
-
-const mobileNavItems: NavItem[] = [
-  { path: '/home', label: 'Home', icon: Home },
-  { path: '/creators', label: 'Creators', icon: Users },
-  { path: '/projects', label: 'Opportunities', icon: Briefcase },
-  { path: '/bookings', label: 'Bookings', icon: Calendar, authOnly: true },
-  { path: '/messages', label: 'Messages', icon: MessageSquare, authOnly: true },
-  { path: '/notifications', label: 'Notifications', icon: Bell, authOnly: true },
-  { path: '/wallet', label: 'Wallet', icon: Wallet, authOnly: true },
-  { path: '/profile', label: 'Profile', icon: User, authOnly: true },
-];
+import { cn } from '@/lib/utils';
+import { NAV, formatBadge, type NavDestination } from './navConfig';
 
 interface TopNavigationProps {
   user: UserType | null;
@@ -59,14 +23,18 @@ interface TopNavigationProps {
   onNavigate?: (path: string) => void;
 }
 
-export function TopNavigation({ 
-  user, 
-  unreadNotifications, 
+/**
+ * Global top bar (all screen sizes): logo + utilities only.
+ * Primary destinations live in the sidebar (desktop) and bottom bar (mobile);
+ * Messages, Notifications and the account menu (Profile & Settings, Sign out) live here.
+ */
+export function TopNavigation({
+  user,
+  unreadNotifications,
   unreadMessages,
   onLogout,
   onNavigate,
 }: TopNavigationProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileSearchQuery, setMobileSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -125,201 +93,151 @@ export function TopNavigation({
   };
 
   const handleNavClick = (path: string) => {
-    setMobileMenuOpen(false);
     if (onNavigate) {
       onNavigate(path);
     } else {
-      window.location.href = path;
+      window.location.assign(path);
     }
   };
 
-  const handleLogout = () => {
-    setMobileMenuOpen(false);
-    if (onLogout) {
-      onLogout();
-    }
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+
+  const renderUtilityIcon = (item: NavDestination, count: number) => {
+    const Icon = item.icon;
+    const active = item.isActive(pathname);
+    return (
+      <button
+        type="button"
+        onClick={() => handleNavClick(item.path)}
+        aria-label={`${item.label}${count > 0 ? ` (${count} unread)` : ''}`}
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'relative flex items-center justify-center w-[40px] h-[40px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+          active
+            ? 'text-[#9747FF] bg-[#9747FF]/10'
+            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/[0.06]'
+        )}
+      >
+        <Icon className="w-[20px] h-[20px]" strokeWidth={active ? 2.25 : 1.9} />
+        {count > 0 && (
+          <span className="absolute top-[3px] right-[2px] min-w-[16px] h-[16px] px-[4px] rounded-full bg-[#9747FF] text-white text-[10px] font-bold leading-none flex items-center justify-center ring-2 ring-white dark:ring-[#18191a] pointer-events-none">
+            {formatBadge(count)}
+          </span>
+        )}
+      </button>
+    );
   };
 
-  const isCurrentActive = (path: string) => {
-    const currentPath = window.location.pathname;
-    if (path === '/home') {
-      return currentPath === '/' || currentPath === '/home';
-    }
-    if (path === '/creators') {
-      return currentPath === '/creators' || currentPath.startsWith('/creators/') || currentPath.startsWith('/creator/');
-    }
-    if (path === '/projects') {
-      return currentPath === '/projects' || currentPath.startsWith('/projects/') || currentPath === '/opportunities' || currentPath.startsWith('/opportunities/');
-    }
-    return currentPath === path || currentPath.startsWith(path + '/');
-  };
+  const profileActive = NAV.profile.isActive(pathname);
 
-  const visibleMobileNavItems = mobileNavItems.filter((item) => !item.authOnly || !!user);
+  const renderAccountMenu = () => (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Account menu"
+          className={cn(
+            'flex items-center gap-2 h-[40px] pl-[4px] pr-[4px] lg:pr-[10px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+            profileActive ? 'bg-[#9747FF]/10' : 'hover:bg-gray-100 dark:hover:bg-white/[0.06]'
+          )}
+        >
+          <img
+            src={getAvatarUrl(user?.avatar)}
+            alt=""
+            className={cn(
+              'w-[32px] h-[32px] rounded-full object-cover border',
+              profileActive ? 'border-[#9747FF]' : 'border-gray-200 dark:border-gray-700'
+            )}
+          />
+          <span className="hidden lg:block max-w-[140px] truncate text-sm font-medium text-gray-800 dark:text-gray-200">
+            {user?.name || 'Account'}
+          </span>
+          <ChevronDown className="hidden lg:block w-4 h-4 text-gray-400" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-60 p-1.5 rounded-xl">
+        <DropdownMenuLabel className="px-2.5 py-2 font-normal">
+          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{user?.name || 'Account'}</p>
+          {user?.email && <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{user.email}</p>}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => handleNavClick(NAV.profile.path)}
+          className={cn('cursor-pointer gap-2.5 px-2.5 py-2 rounded-lg text-sm', profileActive && 'text-[#9747FF] font-semibold')}
+        >
+          <NAV.profile.icon className="w-4 h-4" />
+          {NAV.profile.label}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => onLogout?.()}
+          className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-lg text-sm"
+        >
+          <LogOut className="w-4 h-4" />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   return (
-    <>
-      {/* =========================================================================
-          MOBILE VIEW: Simplified Mobile Header (lg:hidden)
-          Strict requirements:
-          - Logo on the left
-          - Search icon
-          - Profile/person icon
-          - Hamburger menu at the far right
-          - No visible horizontal navigation capsule/links
-          ========================================================================= */}
-      <div className="lg:hidden sticky top-0 z-50 w-full bg-white dark:bg-[#18191a] border-b border-gray-200/80 dark:border-[#2f3032] transition-colors">
-        <div className="flex items-center justify-between h-14 sm:h-16 px-4 sm:px-6">
-          {/* 1. Left: MyArteLab Brand Logo */}
-          <a 
-            href="/home" 
-            onClick={(e) => { e.preventDefault(); handleNavClick('/home'); }}
-            className="flex items-center shrink-0 cursor-pointer outline-none focus:outline-none"
-            aria-label="MyArteLab Home"
+    <header className="sticky top-0 z-50 w-full bg-white dark:bg-[#18191a] border-b border-gray-200/80 dark:border-[#2f3032] transition-colors">
+      <div className="max-w-7xl mx-auto h-[56px] lg:h-16 px-[16px] sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+        {/* Logo */}
+        <a
+          href="/home"
+          onClick={(e) => {
+            e.preventDefault();
+            handleNavClick('/home');
+          }}
+          className="flex items-center gap-3 shrink-0 select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-md"
+          aria-label="MyArteLab Home"
+        >
+          <img src="/images/myartelab-logo.png" alt="MyArteLab" className="h-[38px] lg:h-11 w-auto object-contain shrink-0" />
+          <span className="hidden lg:block font-bold text-2xl tracking-[-0.015em] text-gray-900 dark:text-gray-100 leading-none">
+            MyArteLab
+          </span>
+        </a>
+
+        {/* Utilities */}
+        <div className="flex items-center gap-[2px] lg:gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
+            className={cn(
+              'lg:hidden flex items-center justify-center w-[40px] h-[40px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+              mobileSearchOpen ? 'text-[#9747FF] bg-[#9747FF]/10' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
+            )}
+            aria-label="Search"
+            aria-expanded={mobileSearchOpen}
           >
-            <img 
-              src="/images/myartelab-logo.png" 
-              alt="MyArteLab" 
-              className="h-10 sm:h-11 w-auto object-contain" 
-            />
-          </a>
+            <Search className="w-[20px] h-[20px]" strokeWidth={1.9} />
+          </button>
 
-          {/* 2. Right: Search icon, Profile/Person icon, Hamburger menu at far right */}
-          <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-            {/* Search Icon */}
+          {user ? (
+            <>
+              {renderUtilityIcon(NAV.messages, unreadMessages)}
+              {renderUtilityIcon(NAV.notifications, unreadNotifications)}
+              <div className="ml-[4px] lg:ml-2 lg:pl-3 lg:border-l border-gray-200 dark:border-gray-800">
+                {renderAccountMenu()}
+              </div>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
-              className={`p-1.5 sm:p-2 transition-colors cursor-pointer outline-none focus:outline-none ${
-                mobileSearchOpen ? 'text-[#9747FF]' : 'text-gray-800 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white'
-              }`}
-              aria-label="Search"
+              onClick={() => handleNavClick('/login')}
+              className="ml-[4px] h-[38px] px-[16px] lg:px-5 rounded-lg bg-[#9747FF] hover:bg-[#8534f0] text-white text-[14px] font-semibold transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
             >
-              <Search className="w-5 h-5 sm:w-6 sm:h-6 stroke-[1.75]" />
+              Sign in
             </button>
-
-            {/* Notifications Bell Icon */}
-            <button
-              type="button"
-              onClick={() => handleNavClick(user ? '/notifications' : '/login')}
-              className={`p-1.5 sm:p-2 transition-colors cursor-pointer outline-none focus:outline-none relative ${
-                isCurrentActive('/notifications')
-                  ? 'text-[#9747FF]'
-                  : 'text-gray-800 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white'
-              }`}
-              aria-label={`Notifications${user && unreadNotifications > 0 ? ` (${unreadNotifications} unread)` : ''}`}
-            >
-              <Bell className="w-5 h-5 sm:w-6 sm:h-6 stroke-[1.75]" />
-              {user && unreadNotifications > 0 && (
-                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#9747FF] text-white text-[10px] font-bold flex items-center justify-center leading-none shadow-2xs pointer-events-none">
-                  {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                </span>
-              )}
-            </button>
-
-            {/* Hamburger Menu (Far Right) */}
-            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-              <SheetTrigger asChild>
-                <button
-                  type="button"
-                  className="p-1.5 sm:p-2 text-gray-800 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white transition-colors cursor-pointer outline-none focus:outline-none"
-                  aria-label="Open menu"
-                >
-                  <Menu className="w-5 h-5 sm:w-6 sm:h-6 stroke-[1.75]" />
-                </button>
-              </SheetTrigger>
-
-              {/* Mobile Drawer (sliding in from right) */}
-              <SheetContent 
-                side="right" 
-                className="w-[82vw] max-w-xs sm:max-w-sm p-0 flex flex-col h-full bg-[#fafafa] dark:bg-[#18191a] border-l border-gray-200/80 dark:border-[#2f3032] [&>button:last-child]:hidden [&>[data-slot=sheet-close]]:hidden"
-              >
-                <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-                <SheetDescription className="sr-only">MyArteLab mobile navigation drawer</SheetDescription>
-
-                {/* Top Section: Title & Close control */}
-                <div className="pt-6 pb-2 px-6 sm:px-7 shrink-0 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Navigation</span>
-                  <button
-                    type="button"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-950 dark:hover:text-white transition-colors cursor-pointer outline-none focus:outline-none"
-                    aria-label="Close menu"
-                  >
-                    <X className="w-5 h-5 stroke-[1.75]" />
-                  </button>
-                </div>
-
-                {/* Navigation Items: Home, Explore, Creators + Auth items */}
-                <div className="flex-1 overflow-y-auto px-6 sm:px-7 pt-3 pb-6">
-                  <nav className="space-y-4 sm:space-y-5">
-                    {visibleMobileNavItems.map((item) => {
-                      const Icon = item.icon;
-                      const active = isCurrentActive(item.path);
-
-                      return (
-                        <button
-                          key={item.path}
-                          type="button"
-                          onClick={() => handleNavClick(item.path)}
-                          className={`w-full flex items-center gap-4 text-left transition-colors cursor-pointer group py-1.5 outline-none focus:outline-none ${
-                            active 
-                              ? 'text-[#9747FF] font-semibold' 
-                              : 'text-gray-700 dark:text-gray-300 hover:text-gray-950 dark:hover:text-white font-normal'
-                          }`}
-                        >
-                          <Icon 
-                            className={`w-5 h-5 shrink-0 transition-colors stroke-[1.75] ${
-                              active 
-                                ? 'text-[#9747FF]' 
-                                : 'text-gray-500 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-gray-200'
-                            }`} 
-                          />
-                          <span className="text-base tracking-normal">
-                            {item.label}
-                          </span>
-                          {item.path === '/messages' && unreadMessages > 0 && (
-                            <span className="ml-auto text-xs bg-[#9747FF] text-white px-2 py-0.5 rounded-full font-bold">
-                              {unreadMessages}
-                            </span>
-                          )}
-                          {item.path === '/notifications' && unreadNotifications > 0 && (
-                            <span className="ml-auto text-xs bg-[#9747FF] text-white px-2 py-0.5 rounded-full font-bold">
-                              {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </nav>
-                </div>
-
-                {/* Bottom Section: Centered Logout / Login */}
-                <div className="mt-auto shrink-0 bg-[#f3f4f6] dark:bg-[#121212] w-full border-t border-gray-200/80 dark:border-[#2f3032] pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] px-6 flex items-center justify-center">
-                  {user ? (
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full text-center text-sm font-semibold text-red-600 dark:text-red-400 hover:text-red-700 transition-colors cursor-pointer py-1.5 outline-none focus:outline-none"
-                    >
-                      Sign out
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleNavClick('/login')}
-                      className="w-full text-center text-sm font-semibold text-[#9747FF] hover:text-[#8534f0] transition-colors cursor-pointer py-1.5 outline-none focus:outline-none"
-                    >
-                      Sign in
-                    </button>
-                  )}
-                </div>
-              </SheetContent>
-            </Sheet>
-          </div>
+          )}
         </div>
+      </div>
 
         {/* Expandable Mobile Search Interface */}
         {mobileSearchOpen && (
+          <div className="lg:hidden">
           <div className="border-t border-gray-150 dark:border-[#2f3032] bg-white dark:bg-[#18191a] px-4 py-3 shadow-xs animate-in slide-in-from-top duration-200">
             <form onSubmit={handleMobileSearchSubmit} className="relative flex items-center gap-2">
               <div className="relative flex-1">
@@ -381,165 +299,8 @@ export function TopNavigation({
               </div>
             )}
           </div>
-        )}
-      </div>
-
-      {/* =========================================================================
-          DESKTOP VIEW: Global Consistent Header Matching media_1792622592203_1f622278.png
-          Consistent across homepage and every page of the application.
-          ========================================================================= */}
-      <header className="hidden lg:block sticky top-0 z-50 w-full bg-white dark:bg-[#18191a] border-b border-gray-200/80 dark:border-[#2f3032] transition-colors">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Left: Original MyArteLab Logo & Wordmark */}
-          <a 
-            href="/home" 
-            onClick={(e) => { e.preventDefault(); handleNavClick('/home'); }}
-            className="flex items-center gap-3 shrink-0 group select-none cursor-pointer"
-          >
-            <img 
-              src="/images/myartelab-logo.png" 
-              alt="MyArteLab" 
-              className="h-10 sm:h-11 md:h-12 w-auto object-contain shrink-0 transition-transform group-hover:scale-105" 
-            />
-            <span className="font-bold text-xl sm:text-2xl tracking-[-0.015em] text-gray-900 dark:text-gray-100 antialiased leading-none">
-              MyArteLab
-            </span>
-          </a>
-
-          {/* Right: Navigation Links & Outlined Auth Button (Login when logged out, Logout when logged in) */}
-          <div className="flex items-center gap-7 lg:gap-8">
-            <nav className="flex items-center gap-7 lg:gap-8 text-sm font-medium">
-              {/* Public navigation links (Always visible) */}
-              <button 
-                type="button" 
-                onClick={() => handleNavClick('/home')} 
-                className={`transition-colors hover:text-[#9747FF] cursor-pointer ${
-                  isCurrentActive('/home') ? 'text-[#9747FF] font-semibold' : 'text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                Home
-              </button>
-              <button 
-                type="button" 
-                onClick={() => handleNavClick('/creators')} 
-                className={`transition-colors hover:text-[#9747FF] cursor-pointer ${
-                  isCurrentActive('/creators') ? 'text-[#9747FF] font-semibold' : 'text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                Creators
-              </button>
-              <button 
-                type="button" 
-                onClick={() => handleNavClick('/projects')} 
-                className={`transition-colors hover:text-[#9747FF] cursor-pointer ${
-                  isCurrentActive('/projects') ? 'text-[#9747FF] font-semibold' : 'text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                Opportunities
-              </button>
-
-              {/* Authenticated navigation options (Visible only when logged in) */}
-              {user && (
-                <>
-                  <button 
-                    type="button" 
-                    onClick={() => handleNavClick('/bookings')} 
-                    className={`transition-colors hover:text-[#9747FF] cursor-pointer ${
-                      isCurrentActive('/bookings') ? 'text-[#9747FF] font-semibold' : 'text-gray-700 dark:text-gray-300'
-                    }`}
-                  >
-                    Bookings
-                  </button>
-                  <button 
-                    type="button" 
-                    onClick={() => handleNavClick('/wallet')} 
-                    className={`transition-colors hover:text-[#9747FF] cursor-pointer ${
-                      isCurrentActive('/wallet') ? 'text-[#9747FF] font-semibold' : 'text-gray-700 dark:text-gray-300'
-                    }`}
-                  >
-                    Wallet
-                  </button>
-                </>
-              )}
-            </nav>
-
-            {/* Authenticated Quick Utilities (Messages, Notifications, User Avatar) */}
-            {user && (
-              <div className="flex items-center gap-1 sm:gap-2 pl-2 border-l border-gray-200 dark:border-gray-800">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative h-9 w-9 text-gray-700 dark:text-gray-300 hover:text-gray-950 dark:hover:text-white"
-                  onClick={() => handleNavClick('/messages')}
-                  aria-label="Messages"
-                >
-                  <MessageSquare className="w-5 h-5" />
-                  {unreadMessages > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[#9747FF] text-white text-[10px] rounded-full flex items-center justify-center font-bold">
-                      {unreadMessages}
-                    </span>
-                  )}
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative h-9 w-9 text-gray-700 dark:text-gray-300 hover:text-gray-950 dark:hover:text-white"
-                  onClick={() => handleNavClick('/notifications')}
-                  aria-label={`Notifications${unreadNotifications > 0 ? ` (${unreadNotifications} unread)` : ''}`}
-                >
-                  <Bell className="w-5 h-5" />
-                  {unreadNotifications > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-[#9747FF] text-white text-[10px] rounded-full flex items-center justify-center font-bold shadow-2xs leading-none">
-                      {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                    </span>
-                  )}
-                </Button>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="flex items-center gap-2 px-1.5 h-9 rounded-full">
-                      <img
-                        src={getAvatarUrl(user?.avatar)}
-                        alt={user?.name || 'User'}
-                        className="w-7 h-7 rounded-full object-cover border border-gray-200 dark:border-gray-700"
-                      />
-                      <span className="font-medium text-sm text-gray-800 dark:text-gray-200">{user?.name || 'User'}</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-52">
-                    <DropdownMenuLabel>Account</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => handleNavClick('/profile')} className="cursor-pointer">
-                      <User className="w-4 h-4 mr-2" />
-                      Profile &amp; settings
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            )}
-
-            {/* Outlined Rounded Authentication Button: Sign in when logged out, Sign out when logged in */}
-            {user ? (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="rounded-full border border-gray-800 dark:border-gray-600 hover:border-black dark:hover:border-gray-400 text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/10 px-6 py-2 text-sm font-medium transition-colors cursor-pointer"
-              >
-                Sign out
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleNavClick('/login')}
-                className="rounded-full border border-gray-800 dark:border-gray-600 hover:border-black dark:hover:border-gray-400 text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/10 px-6 py-2 text-sm font-medium transition-colors cursor-pointer"
-              >
-                Sign in
-              </button>
-            )}
           </div>
-        </div>
+        )}
       </header>
-    </>
   );
 }

@@ -309,7 +309,7 @@ function AppContent() {
         onNavigate={navigate}
       />
       
-      <main className="min-h-[calc(100vh-4rem)] p-3 sm:p-4 lg:p-6 xl:p-8 pb-24 lg:pb-8">
+      <main className="min-h-[calc(100vh-4rem)] px-3 pt-3 sm:px-4 sm:pt-4 lg:p-6 xl:p-8 pb-[calc(76px+env(safe-area-inset-bottom))] lg:pb-8">
         <div className="max-w-7xl mx-auto">
           {renderPage()}
         </div>

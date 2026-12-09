@@ -34,9 +34,7 @@ import {
   Moon,
   Camera,
   Lock,
-  Wallet,
   ChevronRight,
-  Home as HomeIcon,
   Sparkles,
   Users,
   Calendar,
@@ -51,6 +49,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { PwaDiagnosticsModal } from '@/components/pwa/PwaDiagnosticsModal';
 import { cn } from '@/lib/utils';
+import { SidebarNav } from '@/components/layout/Sidebar';
 
 // Reusable responsive settings popup component
 // Adapts between a mobile bottom drawer and a desktop centered modal
@@ -489,39 +488,7 @@ export function Settings() {
             <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-3 mb-2">
               Menu
             </div>
-            <nav className="space-y-1">
-              <a
-                href="/home"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-              >
-                <HomeIcon className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-                <span>Home</span>
-              </a>
-
-              <a
-                href="/creators"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-              >
-                <Users className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Browse Creators</span>
-              </a>
-
-              <a
-                href="/bookings"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-              >
-                <Calendar className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>My Bookings</span>
-              </a>
-
-              <a
-                href="/wallet"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-white/[0.04] transition-colors"
-              >
-                <Wallet className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Wallet &amp; Earnings</span>
-              </a>
-            </nav>
+            <SidebarNav />
           </div>
         </aside>
 

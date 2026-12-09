@@ -24,9 +24,6 @@ import {
   ShieldCheck,
   Pencil,
   Calendar,
-  Sparkles,
-  Users,
-  Wallet,
   Briefcase,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
@@ -45,6 +42,7 @@ import { getAvatarUrl, getImageUrl } from '@/lib/imageUrl';
 import { getCreatorProfileUrl } from '@/lib/utils';
 import { verificationService } from '@/lib/verificationApi';
 import { useSEO } from '@/hooks/useSEO';
+import { SidebarNav } from '@/components/layout/Sidebar';
 
 interface CreatorProfileProps {
   creatorId?: string;
@@ -566,43 +564,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
             <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-3 mb-2">
               Explore
             </div>
-            <nav className="space-y-1">
-              <a
-                href="/home"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-              >
-                <Sparkles className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Home</span>
-              </a>
-
-              <a
-                href="/creators"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-              >
-                <Users className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                <span>Creators</span>
-              </a>
-
-              {currentUser && (
-                <>
-                  <a
-                    href="/bookings"
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-                  >
-                    <Calendar className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                    <span>Bookings</span>
-                  </a>
-
-                  <a
-                    href="/wallet"
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm text-gray-700 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF] hover:bg-gray-100/70 dark:hover:bg-[#1e1f20] transition-colors"
-                  >
-                    <Wallet className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                    <span>Wallet</span>
-                  </a>
-                </>
-              )}
-            </nav>
+            <SidebarNav />
           </div>
         </aside>
 
