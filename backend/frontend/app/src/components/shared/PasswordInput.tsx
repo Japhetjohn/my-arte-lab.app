@@ -77,7 +77,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             ref={ref}
             type={showPassword ? 'text' : 'password'}
             className={cn(
-              'pr-10',
+              'h-[56px] pr-10',
               leftIcon && 'pl-10',
               error && 'border-red-500 focus-visible:ring-red-500',
               className

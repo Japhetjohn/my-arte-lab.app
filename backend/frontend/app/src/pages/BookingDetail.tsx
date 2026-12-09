@@ -385,7 +385,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         <p className="text-xs text-gray-500">{error || 'This project could not be found.'}</p>
         <Button
           onClick={() => (window.location.href = '/bookings')}
-          className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold px-5"
+          className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
         >
           Back to bookings
         </Button>
@@ -528,7 +528,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               size="sm"
               onClick={handleAcceptRequest}
               disabled={isProcessingAction}
-              className="h-8 px-4 text-xs font-semibold rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
+              className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
             >
               {isProcessingAction ? <Spinner size="sm" variant="white" className="mr-1" /> : null}
               Accept booking
@@ -541,7 +541,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 setIsCounterModalOpen(true);
               }}
               disabled={isProcessingAction}
-              className="h-8 px-3 text-xs font-semibold rounded-full border border-[#DADDE1] dark:border-[#2f3032] text-[#9747FF] hover:bg-purple-50 dark:hover:bg-purple-950/30 cursor-pointer"
+              className="h-[56px] px-3 text-[16px] font-semibold rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] text-[#9747FF] hover:bg-purple-50 dark:hover:bg-purple-950/30 cursor-pointer"
             >
               Counter offer
             </Button>
@@ -550,7 +550,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               variant="ghost"
               onClick={handleDeclineRequest}
               disabled={isProcessingAction}
-              className="h-8 px-2.5 text-xs rounded-full text-gray-500 hover:text-rose-600 cursor-pointer"
+              className="h-[56px] px-2.5 text-[16px] rounded-[10px] text-gray-500 hover:text-rose-600 cursor-pointer"
             >
               Decline
             </Button>
@@ -571,7 +571,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               size="sm"
               onClick={handleAcceptCounter}
               disabled={isProcessingAction}
-              className="h-8 px-4 text-xs font-semibold rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
+              className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
             >
               {isProcessingAction ? <Spinner size="sm" variant="white" className="mr-1" /> : null}
               Accept offer
@@ -581,7 +581,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               variant="outline"
               onClick={handleRejectCounter}
               disabled={isProcessingAction}
-              className="h-8 px-3 text-xs font-semibold rounded-full border border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 cursor-pointer"
+              className="h-[56px] px-3 text-[16px] font-semibold rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 cursor-pointer"
             >
               Decline
             </Button>
@@ -603,7 +603,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               fetchWalletBalance();
               setIsFundingModalOpen(true);
             }}
-            className="h-8 px-4 text-xs font-semibold rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
+            className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Fund escrow</span>
@@ -635,7 +635,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               <Button
                 size="sm"
                 onClick={() => setIsSubmitModalOpen(true)}
-                className="h-7 px-3 text-xs font-semibold rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
+                className="h-[56px] px-3 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
               >
                 Submit revised work
               </Button>
@@ -659,7 +659,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             <Button
               size="sm"
               onClick={() => setIsApprovalModalOpen(true)}
-              className="h-8 px-4 text-xs font-semibold rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
+              className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
             >
               Approve &amp; release funds
             </Button>
@@ -667,7 +667,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               size="sm"
               variant="outline"
               onClick={() => setIsRevisionModalOpen(true)}
-              className="h-8 px-3 text-xs font-semibold rounded-full border border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 cursor-pointer"
+              className="h-[56px] px-3 text-[16px] font-semibold rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 mr-1" />
               Request revision
@@ -687,7 +687,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <Button
             size="sm"
             onClick={() => setIsApprovalModalOpen(true)}
-            className="h-8 px-4 text-xs font-semibold rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
+            className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
           >
             <Star className="w-3.5 h-3.5 mr-1 fill-current" />
             Leave a review
@@ -736,7 +736,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 variant="outline"
                 size="sm"
                 onClick={() => (window.location.href = `/messages?user=${otherParty?._id}`)}
-                className="h-7 text-xs rounded-full border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-200"
+                className="h-[56px] text-[16px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-200"
               >
                 <MessageSquare className="w-3.5 h-3.5 mr-1" />
                 Message {otherParty?.name?.split(' ')[0] || ''}
@@ -991,7 +991,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 <Button
                   size="sm"
                   onClick={() => setIsSubmitModalOpen(true)}
-                  className="h-8 px-4 text-xs font-semibold rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                  className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Submit work</span>
@@ -1247,7 +1247,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                   <Button
                     size="sm"
                     onClick={() => (window.location.href = '/wallet')}
-                    className="w-full rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold"
+                    className="min-h-[44px] w-full rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold"
                   >
                     Add funds to wallet
                   </Button>
@@ -1263,14 +1263,14 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                   variant="outline"
                   onClick={() => setIsFundingModalOpen(false)}
                   disabled={isSubmittingFunding}
-                  className="flex-1 rounded-full text-xs border-[#DADDE1] dark:border-[#2f3032]"
+                  className="min-h-[44px] flex-1 rounded-[10px] text-[15px] border-[#DADDE1] dark:border-[#2f3032]"
                 >
                   Cancel
                 </Button>
                 <Button
                   onClick={handleConfirmFunding}
                   disabled={isSubmittingFunding || (walletAvailableBalance !== null && walletAvailableBalance < booking.amount)}
-                  className="flex-1 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold"
+                  className="min-h-[44px] flex-1 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold"
                 >
                   {isSubmittingFunding ? <Spinner size="sm" variant="white" className="mr-1" /> : <Lock className="w-3.5 h-3.5 mr-1" />}
                   Deposit into escrow
@@ -1316,7 +1316,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                   <Button
                     size="sm"
                     onClick={() => (window.location.href = '/wallet')}
-                    className="w-full rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold"
+                    className="min-h-[44px] w-full rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold"
                   >
                     Add funds to wallet
                   </Button>
@@ -1332,14 +1332,14 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                   variant="outline"
                   onClick={() => setIsFundingModalOpen(false)}
                   disabled={isSubmittingFunding}
-                  className="rounded-full text-xs px-4 border-[#DADDE1] dark:border-[#2f3032]"
+                  className="min-h-[44px] rounded-[10px] text-[15px] px-4 border-[#DADDE1] dark:border-[#2f3032]"
                 >
                   Cancel
                 </Button>
                 <Button
                   onClick={handleConfirmFunding}
                   disabled={isSubmittingFunding || (walletAvailableBalance !== null && walletAvailableBalance < booking.amount)}
-                  className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold px-5"
+                  className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
                 >
                   {isSubmittingFunding ? <Spinner size="sm" variant="white" className="mr-1" /> : <Lock className="w-3.5 h-3.5 mr-1" />}
                   Deposit into escrow
@@ -1372,7 +1372,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 placeholder="e.g. Final Vector Package & Style Guide v1"
                 value={submissionTitle}
                 onChange={(e) => setSubmissionTitle(e.target.value)}
-                className="h-9 text-xs"
+                className="h-[56px] text-[16px]"
               />
             </div>
 
@@ -1386,7 +1386,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 placeholder="Explain the updates made, file structure, or how to inspect the work..."
                 value={submissionDesc}
                 onChange={(e) => setSubmissionDesc(e.target.value)}
-                className="text-xs resize-none"
+                className="text-[16px] resize-none"
               />
             </div>
 
@@ -1422,7 +1422,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 placeholder="https://www.figma.com/file/..., https://github.com/..."
                 value={submissionLinks}
                 onChange={(e) => setSubmissionLinks(e.target.value)}
-                className="text-xs font-mono resize-none"
+                className="text-[16px] font-mono resize-none"
               />
             </div>
 
@@ -1432,7 +1432,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 size="sm"
                 onClick={() => setIsSubmitModalOpen(false)}
                 disabled={isSubmittingWork}
-                className="rounded-full border-[#DADDE1] dark:border-[#2f3032] text-xs px-4"
+                className="min-h-[44px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[15px] px-4"
               >
                 Cancel
               </Button>
@@ -1440,7 +1440,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 size="sm"
                 onClick={handleSubmitWork}
                 disabled={isSubmittingWork}
-                className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold px-5"
+                className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
               >
                 {isSubmittingWork ? <Spinner size="sm" variant="white" className="mr-1" /> : <Send className="w-3.5 h-3.5 mr-1" />}
                 Submit work
@@ -1473,7 +1473,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 placeholder="Describe what needs adjustment (e.g., color tweaks, missing asset formats, copy changes)..."
                 value={revisionNotes}
                 onChange={(e) => setRevisionNotes(e.target.value)}
-                className="text-xs resize-none"
+                className="text-[16px] resize-none"
               />
             </div>
 
@@ -1483,7 +1483,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 size="sm"
                 onClick={() => setIsRevisionModalOpen(false)}
                 disabled={isSubmittingRevision}
-                className="rounded-full border-[#DADDE1] dark:border-[#2f3032] text-xs px-4"
+                className="min-h-[44px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[15px] px-4"
               >
                 Cancel
               </Button>
@@ -1491,7 +1491,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 size="sm"
                 onClick={handleRequestRevision}
                 disabled={isSubmittingRevision}
-                className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold px-5"
+                className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
               >
                 {isSubmittingRevision ? <Spinner size="sm" variant="white" className="mr-1" /> : <RotateCcw className="w-3.5 h-3.5 mr-1" />}
                 Send revision request
@@ -1556,7 +1556,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 placeholder="Share a few words about the quality, communication, and overall experience..."
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
-                className="text-xs resize-none"
+                className="text-[16px] resize-none"
               />
             </div>
 
@@ -1566,7 +1566,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 size="sm"
                 onClick={() => setIsApprovalModalOpen(false)}
                 disabled={isSubmittingApproval}
-                className="rounded-full border-[#DADDE1] dark:border-[#2f3032] text-xs px-4"
+                className="min-h-[44px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[15px] px-4"
               >
                 Cancel
               </Button>
@@ -1574,7 +1574,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 size="sm"
                 onClick={handleApproveProject}
                 disabled={isSubmittingApproval}
-                className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold px-5"
+                className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
               >
                 {isSubmittingApproval ? <Spinner size="sm" variant="white" className="mr-1" /> : <CheckCircle2 className="w-3.5 h-3.5 mr-1" />}
                 Approve and release payment
@@ -1619,7 +1619,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                   placeholder="Enter revised amount"
                   value={counterAmount}
                   onChange={(e) => setCounterAmount(e.target.value)}
-                  className="pl-6 text-xs font-semibold"
+                  className="h-[56px] pl-6 text-[16px] font-semibold"
                 />
               </div>
             </div>
@@ -1630,7 +1630,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 size="sm"
                 onClick={() => setIsCounterModalOpen(false)}
                 disabled={isSubmittingCounter}
-                className="rounded-full border-[#DADDE1] dark:border-[#2f3032] text-xs px-4"
+                className="min-h-[44px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[15px] px-4"
               >
                 Cancel
               </Button>
@@ -1638,7 +1638,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 size="sm"
                 onClick={handleSendCounter}
                 disabled={isSubmittingCounter}
-                className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold px-5"
+                className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
               >
                 {isSubmittingCounter ? <Spinner size="sm" variant="white" className="mr-1" /> : <Send className="w-3.5 h-3.5 mr-1" />}
                 Send counter offer
@@ -1669,7 +1669,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               onChange={(e) => setDeclineReason(e.target.value)}
               placeholder="e.g. Schedule conflict, project scope outside current focus..."
               rows={3}
-              className="w-full text-xs resize-none"
+              className="w-full text-[16px] resize-none"
             />
           </div>
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
@@ -1677,7 +1677,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               type="button"
               variant="outline"
               onClick={() => setIsDeclineModalOpen(false)}
-              className="text-xs h-9 px-4 rounded-xl cursor-pointer"
+              className="text-[16px] h-[56px] px-4 rounded-[10px] cursor-pointer"
               disabled={isProcessingAction}
             >
               Cancel
@@ -1686,7 +1686,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               type="button"
               onClick={handleConfirmDecline}
               disabled={isProcessingAction}
-              className="bg-red-600 hover:bg-red-700 text-white font-semibold text-xs h-9 px-4 rounded-xl cursor-pointer"
+              className="bg-red-600 hover:bg-red-700 text-white font-semibold text-[16px] h-[56px] px-4 rounded-[10px] cursor-pointer"
             >
               {isProcessingAction ? <Spinner size="sm" variant="white" className="mr-1" /> : null}
               Decline booking

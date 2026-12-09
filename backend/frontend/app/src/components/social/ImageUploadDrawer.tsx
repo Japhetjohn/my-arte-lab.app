@@ -45,7 +45,7 @@ export function ImageUploadDrawer({
         <Button
           type="button"
           onClick={onClose}
-          className="w-full sm:w-auto bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-xl px-6 py-2.5 transition-colors shadow-xs"
+          className="min-h-[44px] w-full sm:w-auto bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-[10px] px-6 py-2.5 transition-colors shadow-xs"
         >
           Done ({images.length} selected)
         </Button>

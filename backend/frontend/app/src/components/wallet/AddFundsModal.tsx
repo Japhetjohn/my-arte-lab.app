@@ -511,7 +511,7 @@ export function AddFundsModal({
               else if (selectedMethod === 'crypto') setStep('crypto-transfer');
             }}
             disabled={!selectedMethod || (selectedMethod === 'bank' && !isBankSupported)}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             <span>Continue</span>
           </button>
@@ -523,7 +523,7 @@ export function AddFundsModal({
             type="button"
             onClick={handleFetchQuote}
             disabled={isLoadingQuote || !amount || parseFloat(amount) <= 0}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             {isLoadingQuote ? (
               <>
@@ -542,7 +542,7 @@ export function AddFundsModal({
             type="button"
             onClick={handleInitiateFunding}
             disabled={isInitiating}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             {isInitiating ? (
               <>
@@ -561,7 +561,7 @@ export function AddFundsModal({
             type="button"
             onClick={handleIHavePaid}
             disabled={isSubmittingPaid}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-2xs"
           >
             {isSubmittingPaid ? (
               <>
@@ -579,7 +579,7 @@ export function AddFundsModal({
           <button
             type="button"
             onClick={handleModalClose}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center cursor-pointer shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-2xs"
           >
             Close
           </button>
@@ -600,7 +600,7 @@ export function AddFundsModal({
             <button
               type="button"
               onClick={handleBack}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+              className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
               aria-label="Back"
             >
               <ChevronLeft className="w-5 h-5" />
@@ -611,7 +611,7 @@ export function AddFundsModal({
         <button
           type="button"
           onClick={handleModalClose}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -858,7 +858,7 @@ export function AddFundsModal({
                       onClick={() =>
                         copyToClipboard(activeFunding.deposit.accountNumber!, 'Account Number')
                       }
-                      className="h-7 px-2.5 text-xs text-[#9747FF] hover:bg-purple-50 rounded-md flex items-center gap-1 font-semibold transition-colors cursor-pointer"
+                      className="h-[56px] px-2.5 text-[16px] text-[#9747FF] hover:bg-purple-50 rounded-[10px] flex items-center gap-1 font-semibold transition-colors cursor-pointer"
                       aria-label="Copy account number"
                     >
                       {copiedField === 'Account Number' ? (
@@ -920,7 +920,7 @@ export function AddFundsModal({
                   type="button"
                   onClick={() => copyToClipboard(depositAddress, 'Deposit Address')}
                   disabled={!depositAddress}
-                  className="h-8 px-3 shrink-0 text-xs bg-white border border-gray-200 text-gray-800 hover:bg-gray-100 rounded-lg flex items-center gap-1.5 font-medium transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+                  className="h-[56px] px-3 shrink-0 text-[16px] bg-white border border-gray-200 text-gray-800 hover:bg-gray-100 rounded-[10px] flex items-center gap-1.5 font-medium transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
                   aria-label="Copy deposit address"
                 >
                   {copiedField === 'Deposit Address' ? (

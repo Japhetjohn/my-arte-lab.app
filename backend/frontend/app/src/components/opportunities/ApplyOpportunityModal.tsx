@@ -120,7 +120,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
         <button
           type="button"
           onClick={onClose}
-          className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          className="w-11 h-11 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -145,7 +145,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
                 step="5"
                 value={proposedAmount}
                 onChange={(e) => setProposedAmount(e.target.value)}
-                className="pl-14 rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-xs font-semibold"
+                className="h-[56px] pl-14 rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px] font-semibold"
                 required
               />
             </div>
@@ -160,7 +160,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
               placeholder="e.g. 5 days, 2 weeks"
               value={proposedTimeline}
               onChange={(e) => setProposedTimeline(e.target.value)}
-              className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-xs"
+              className="h-[56px] rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px]"
               required
             />
           </div>
@@ -180,7 +180,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
             placeholder="Introduce yourself, explain how you will approach their goals, and cite relevant visual experience..."
             value={coverLetter}
             onChange={(e) => setCoverLetter(e.target.value)}
-            className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-xs resize-none leading-relaxed"
+            className="rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px] resize-none leading-relaxed"
             required
           />
         </div>
@@ -196,14 +196,14 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
               placeholder="https://myartelab.com/post/... or your site"
               value={portfolioLink}
               onChange={(e) => setPortfolioLink(e.target.value)}
-              className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-xs"
+              className="h-[56px] rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px]"
             />
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleAddLink}
-              className="rounded-xl border-[#9747FF]/30 text-[#9747FF] hover:bg-[#9747FF]/10 shrink-0 text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] rounded-[10px] border-[#9747FF]/30 text-[#9747FF] hover:bg-[#9747FF]/10 shrink-0 text-[15px] font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 mr-1" />
               Add
@@ -247,7 +247,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white px-6 text-xs font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2"
+          className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white px-6 text-[15px] font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2"
         >
           {isSubmitting ? (
             <>

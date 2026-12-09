@@ -282,7 +282,7 @@ export function Notifications() {
                   variant="ghost"
                   size="sm"
                   onClick={markAllAsRead}
-                  className="h-8 px-2.5 text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF]"
+                  className="h-[56px] px-2.5 text-[16px] font-medium text-gray-600 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF]"
                   title="Mark all as read"
                 >
                   <CheckCheck className="w-3.5 h-3.5 mr-1 text-[#9747FF]" />
@@ -294,7 +294,7 @@ export function Notifications() {
                   variant="ghost"
                   size="sm"
                   onClick={deleteAllRead}
-                  className="h-8 px-2.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-rose-600"
+                  className="h-[56px] px-2.5 text-[16px] font-medium text-gray-500 dark:text-gray-400 hover:text-rose-600"
                   title="Clear read notifications"
                 >
                   <Trash2 className="w-3.5 h-3.5 mr-1" />
@@ -306,7 +306,7 @@ export function Notifications() {
                   variant="ghost"
                   size="sm"
                   onClick={clearAllNotifications}
-                  className="h-8 px-2.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-rose-600"
+                  className="h-[56px] px-2.5 text-[16px] font-medium text-gray-500 dark:text-gray-400 hover:text-rose-600"
                   title="Clear all notifications"
                 >
                   <Trash2 className="w-3.5 h-3.5 mr-1" />

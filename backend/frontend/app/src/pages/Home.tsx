@@ -391,7 +391,7 @@ export function Home() {
               <button
                 type="button"
                 onClick={handleLoadNewPosts}
-                className="px-4 py-2 bg-[#9747FF] text-white text-xs font-semibold rounded-full shadow-lg shadow-purple-500/25 flex items-center gap-2 hover:bg-[#8534f0] transition-transform active:scale-95 cursor-pointer"
+                className="min-h-[44px] px-4 bg-[#9747FF] text-white text-[15px] font-semibold rounded-[10px] shadow-lg shadow-purple-500/25 flex items-center gap-2 hover:bg-[#8534f0] transition-transform active:scale-95 cursor-pointer"
               >
                 <ArrowUp className="w-3.5 h-3.5" />
                 <span>{newPostsCount} new {newPostsCount === 1 ? 'post' : 'posts'}</span>
@@ -421,7 +421,7 @@ export function Home() {
               <button
                 type="button"
                 onClick={() => setIsClientPostModalOpen(true)}
-                className="flex-1 min-w-0 bg-gray-100/90 dark:bg-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-700 active:bg-gray-200 text-left px-4 py-2.5 rounded-full text-xs sm:text-sm text-gray-500 dark:text-gray-400 transition-colors cursor-pointer select-none truncate focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
+                className="min-h-[44px] flex-1 min-w-0 bg-gray-100/90 dark:bg-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-700 active:bg-gray-200 text-left px-4 py-2.5 rounded-[10px] text-[15px] text-gray-500 dark:text-gray-400 transition-colors cursor-pointer select-none truncate focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
                 aria-label="Describe a project you need done..."
               >
                 Describe a project you need done...
@@ -462,7 +462,7 @@ export function Home() {
               <button
                 type="button"
                 onClick={() => handleOpenMobileComposer(false)}
-                className="flex-1 min-w-0 bg-gray-100/90 dark:bg-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-700 active:bg-gray-200 text-left px-4 py-2.5 rounded-full text-xs sm:text-sm text-gray-500 dark:text-gray-400 transition-colors cursor-pointer select-none truncate focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
+                className="min-h-[44px] flex-1 min-w-0 bg-gray-100/90 dark:bg-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-700 active:bg-gray-200 text-left px-4 py-2.5 rounded-[10px] text-[15px] text-gray-500 dark:text-gray-400 transition-colors cursor-pointer select-none truncate focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
                 aria-label="What are you working on?"
               >
                 What are you working on?
@@ -508,7 +508,7 @@ export function Home() {
                   <button
                     type="button"
                     onClick={() => setIsClientPostModalOpen(true)}
-                    className="w-full text-left py-2.5 px-3.5 rounded-xl bg-gray-50 dark:bg-[#242526] hover:bg-gray-100 dark:hover:bg-[#2f3032] text-gray-500 dark:text-gray-400 text-sm transition-colors cursor-pointer"
+                    className="min-h-[44px] w-full text-left py-2.5 px-3.5 rounded-[10px] bg-gray-50 dark:bg-[#242526] hover:bg-gray-100 dark:hover:bg-[#2f3032] text-gray-500 dark:text-gray-400 text-[15px] transition-colors cursor-pointer"
                   >
                     Need creative work done? Post an opportunity for verified African talent...
                   </button>
@@ -533,7 +533,7 @@ export function Home() {
                     <Button
                       type="button"
                       onClick={() => setIsClientPostModalOpen(true)}
-                      className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold h-9 px-5 shadow-xs cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+                      className="rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold h-[56px] px-5 shadow-xs cursor-pointer inline-flex items-center gap-1.5 shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Post Opportunity</span>
@@ -573,7 +573,7 @@ export function Home() {
                   <Button
                     type="button"
                     onClick={openInstallFlow}
-                    className="shrink-0 h-8 px-3 rounded-xl bg-[#9747FF] hover:bg-[#8534f0] text-white text-[11px] font-semibold shadow-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    className="shrink-0 h-[56px] px-3 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold shadow-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Download className="w-3 h-3" />
                     <span>Download</span>
@@ -600,7 +600,7 @@ export function Home() {
               <Button
                 type="button"
                 onClick={() => (window.location.href = '/creators')}
-                className="bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-xl text-xs font-semibold px-4 py-2"
+                className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] text-[15px] font-semibold px-4"
               >
                 Explore creators
               </Button>
@@ -627,7 +627,7 @@ export function Home() {
                     onClick={handleLoadMore}
                     disabled={isLoadingMore}
                     variant="outline"
-                    className="border-gray-200 dark:border-gray-700 hover:border-[#9747FF] text-gray-700 dark:text-gray-300 hover:text-[#9747FF] rounded-xl px-6 py-2 text-xs font-semibold shadow-xs"
+                    className="min-h-[44px] border-gray-200 dark:border-gray-700 hover:border-[#9747FF] text-gray-700 dark:text-gray-300 hover:text-[#9747FF] rounded-[10px] px-6 text-[15px] font-semibold shadow-xs"
                   >
                     {isLoadingMore ? (
                       <>
@@ -689,7 +689,7 @@ export function Home() {
               <button
                 type="button"
                 onClick={openInstallFlow}
-                className="mt-3 w-full h-10 rounded-lg border border-gray-300 dark:border-gray-700 text-sm font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
+                className="mt-3 w-full h-[56px] rounded-[10px] border border-gray-300 dark:border-gray-700 text-[16px] font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
               >
                 Install app
               </button>

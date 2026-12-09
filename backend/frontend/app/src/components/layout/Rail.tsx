@@ -142,7 +142,7 @@ export function AppSidebar() {
           <RailText className="mt-1 mb-3">Book African creatives, or showcase your work and get booked.</RailText>
           <a
             href="/login"
-            className="inline-flex items-center justify-center w-full h-10 rounded-lg bg-[#9747FF] hover:bg-[#8534f0] text-white text-sm font-semibold transition-colors"
+            className="inline-flex items-center justify-center w-full h-[56px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold transition-colors"
           >
             Sign in
           </a>

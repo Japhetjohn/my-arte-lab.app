@@ -904,7 +904,7 @@ export function WithdrawModal({
               else if (selectedMethod === 'crypto') setStep('wallet-amount');
             }}
             disabled={!selectedMethod || (selectedMethod === 'bank' && !isBankSupported)}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             <span>Continue</span>
           </button>
@@ -916,7 +916,7 @@ export function WithdrawModal({
             type="button"
             onClick={handleProceedFromBankAmount}
             disabled={!amountUsdc || parseFloat(amountUsdc) < 1 || parseFloat(amountUsdc) > availableBalance}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             <span>Continue</span>
           </button>
@@ -936,7 +936,7 @@ export function WithdrawModal({
               !isAccValid ||
               !verifiedName
             }
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             {isLoadingQuote ? (
               <>
@@ -961,7 +961,7 @@ export function WithdrawModal({
             type="button"
             onClick={handleConfirmBankWithdrawal}
             disabled={isSubmitting || (quoteSecondsLeft !== null && quoteSecondsLeft <= 0)}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             {isSubmitting ? (
               <>
@@ -979,7 +979,7 @@ export function WithdrawModal({
           <button
             type="button"
             onClick={handleModalClose}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center cursor-pointer shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-2xs"
           >
             Done
           </button>
@@ -998,7 +998,7 @@ export function WithdrawModal({
             type="button"
             onClick={handleProceedToWalletReview}
             disabled={!isValidAmount || !isValidAddr}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             <span>Continue</span>
           </button>
@@ -1011,7 +1011,7 @@ export function WithdrawModal({
             type="button"
             onClick={handleConfirmSolanaWithdrawal}
             disabled={isSubmittingSolana}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
           >
             {isSubmittingSolana ? (
               <>
@@ -1039,7 +1039,7 @@ export function WithdrawModal({
             <button
               type="button"
               onClick={handleBack}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+              className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
               aria-label="Back"
             >
               <ChevronLeft className="w-5 h-5" />
@@ -1050,7 +1050,7 @@ export function WithdrawModal({
         <button
           type="button"
           onClick={handleModalClose}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -1171,7 +1171,7 @@ export function WithdrawModal({
                     setAmountUsdc(String(maxVal > 0 ? maxVal : ''));
                     setErrorMessage(null);
                   }}
-                  className="text-xs font-semibold text-[#9747FF] hover:text-[#8535ed] bg-purple-50 hover:bg-purple-100/80 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                  className="min-h-[44px] text-[15px] font-semibold text-[#9747FF] hover:text-[#8535ed] bg-purple-50 hover:bg-purple-100/80 px-2 rounded-[10px] transition-colors cursor-pointer"
                 >
                   Max
                 </button>
@@ -1231,7 +1231,7 @@ export function WithdrawModal({
               <button
                 type="button"
                 onClick={() => setIsBankPickerOpen((prev) => !prev)}
-                className="w-full h-11 px-3.5 bg-white border border-gray-200 rounded-xl text-left text-sm flex items-center justify-between hover:border-gray-300 focus:outline-none focus:border-[#9747FF] focus:ring-1 focus:ring-[#9747FF] transition-colors cursor-pointer"
+                className="w-full h-[56px] px-3.5 bg-white border border-gray-200 rounded-[10px] text-left text-[16px] flex items-center justify-between hover:border-gray-300 focus:outline-none focus:border-[#9747FF] focus:ring-1 focus:ring-[#9747FF] transition-colors cursor-pointer"
                 aria-expanded={isBankPickerOpen}
                 aria-haspopup="listbox"
               >
@@ -1267,7 +1267,7 @@ export function WithdrawModal({
                         value={bankSearch}
                         onChange={(e) => setBankSearch(e.target.value)}
                         placeholder="Search banks"
-                        className="w-full h-9 pl-9 pr-8 text-xs bg-white rounded-lg border border-gray-200 focus:outline-none focus:border-[#9747FF] focus:ring-1 focus:ring-[#9747FF] placeholder:text-gray-400"
+                        className="w-full h-[56px] pl-9 pr-8 text-[16px] bg-white rounded-[10px] border border-gray-200 focus:outline-none focus:border-[#9747FF] focus:ring-1 focus:ring-[#9747FF] placeholder:text-gray-400"
                       />
                       {bankSearch && (
                         <button
@@ -1307,7 +1307,7 @@ export function WithdrawModal({
                               setVerificationError(null);
                             }}
                             className={cn(
-                              'w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-xs',
+                              'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px]',
                               selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800'
                             )}
                           >
@@ -1350,7 +1350,7 @@ export function WithdrawModal({
                                   setVerificationError(null);
                                 }}
                                 className={cn(
-                                  'w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-xs',
+                                  'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px]',
                                   selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800'
                                 )}
                               >
@@ -1386,7 +1386,7 @@ export function WithdrawModal({
                                 setVerificationError(null);
                               }}
                               className={cn(
-                                'w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-xs',
+                                'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px]',
                                 selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800'
                               )}
                             >
@@ -1444,7 +1444,7 @@ export function WithdrawModal({
                   setErrorMessage(null);
                 }}
                 placeholder={selectedCountry === 'NG' ? '10-digit account number' : 'Enter account number'}
-                className="w-full h-10 px-0 bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none text-sm font-mono tracking-wider focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:tracking-normal placeholder:text-gray-400 transition-colors"
+                className="w-full h-10 px-0 bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none text-[16px] font-mono tracking-wider focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:tracking-normal placeholder:text-gray-400 transition-colors"
               />
             </div>
 
@@ -1467,7 +1467,7 @@ export function WithdrawModal({
                   value={isVerifyingAccount ? '' : verifiedName || ''}
                   placeholder={isVerifyingAccount ? 'Verifying account...' : 'Account name will appear after verification'}
                   className={cn(
-                    'w-full h-11 px-3.5 rounded-xl text-sm font-medium transition-colors select-none cursor-default pr-10',
+                    'w-full h-[56px] px-3.5 rounded-[10px] text-[16px] font-medium transition-colors select-none cursor-default pr-10',
                     verifiedName
                       ? 'bg-emerald-50/50 border border-emerald-200/80 text-emerald-950 font-semibold tracking-wide uppercase'
                       : 'bg-gray-50/80 border border-gray-200 text-gray-500 placeholder:text-gray-400 placeholder:font-normal placeholder:normal-case'
@@ -1676,7 +1676,7 @@ export function WithdrawModal({
                     setWalletAmount(String(maxVal > 0 ? maxVal : ''));
                     setErrorMessage(null);
                   }}
-                  className="text-xs font-semibold text-[#9747FF] hover:text-[#8535ed] bg-purple-50 hover:bg-purple-100/80 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                  className="min-h-[44px] text-[15px] font-semibold text-[#9747FF] hover:text-[#8535ed] bg-purple-50 hover:bg-purple-100/80 px-2 rounded-[10px] transition-colors cursor-pointer"
                 >
                   Max
                 </button>
@@ -1726,7 +1726,7 @@ export function WithdrawModal({
                     setErrorMessage(null);
                   }}
                   placeholder="Enter or paste Solana address"
-                  className="w-full h-10 pl-0 pr-20 bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none text-xs sm:text-sm font-mono focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:text-gray-400 transition-colors"
+                  className="w-full h-10 pl-0 pr-20 bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none text-[16px] font-mono focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:text-gray-400 transition-colors"
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                   {destinationAddress ? (
@@ -1746,7 +1746,7 @@ export function WithdrawModal({
                   <button
                     type="button"
                     onClick={handlePasteAddress}
-                    className="px-2.5 py-1 text-xs font-semibold text-[#9747FF] bg-purple-50 hover:bg-purple-100/80 rounded-lg transition-colors cursor-pointer"
+                    className="min-h-[44px] px-2.5 text-[15px] font-semibold text-[#9747FF] bg-purple-50 hover:bg-purple-100/80 rounded-[10px] transition-colors cursor-pointer"
                   >
                     Paste
                   </button>

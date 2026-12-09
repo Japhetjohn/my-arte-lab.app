@@ -47,7 +47,7 @@ export function SuccessModal({
         <div className="mt-4 pt-4 border-t border-[#DADDE1] dark:border-[#2f3032]">
           <Button
             onClick={onAction || onClose}
-            className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-xl h-12 font-semibold shadow-xs cursor-pointer"
+            className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] h-[56px] font-semibold shadow-xs cursor-pointer"
           >
             {actionLabel}
           </Button>

@@ -787,7 +787,7 @@ export function SocialFeedCard({
           type="button"
           onClick={() => setShowComments((prev) => !prev)}
           className={cn(
-            'flex-1 flex items-center justify-center gap-2 py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer select-none active:scale-95',
+            'min-h-[44px] flex-1 flex items-center justify-center gap-2 px-2 rounded-[10px] text-[15px] font-medium transition-colors cursor-pointer select-none active:scale-95',
             showComments
               ? 'text-[#9747FF] bg-purple-50/60 dark:bg-purple-950/40 font-semibold'
               : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-gray-100 active:bg-gray-200/60'

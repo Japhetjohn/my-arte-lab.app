@@ -77,7 +77,7 @@ export function Wallet() {
             fetchWallet();
             fetchTransactions();
           }}
-          className="px-4 py-2 bg-[#9747FF] text-white rounded-xl text-sm font-medium hover:bg-[#8534f0] transition-colors inline-flex items-center gap-2 cursor-pointer"
+          className="min-h-[44px] px-4 bg-[#9747FF] text-white rounded-[10px] text-[15px] font-medium hover:bg-[#8534f0] transition-colors inline-flex items-center gap-2 cursor-pointer"
         >
           <RefreshCw className="w-4 h-4" />
           <span>Try again</span>

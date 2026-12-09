@@ -192,11 +192,11 @@ export function Explore() {
         <h1 className="text-2xl font-bold text-gray-900">Explore creators</h1>
         <div className="flex items-center gap-2">
           <Button variant={viewMode === 'grid' ? 'default' : 'outline'} size="icon" onClick={() => setViewMode('grid')}
-            className={`h-10 w-10 sm:h-9 sm:w-9 ${viewMode === 'grid' ? 'bg-[#9747FF]' : ''}`}>
+            className={`h-11 w-11 sm:h-9 sm:w-9 ${viewMode === 'grid' ? 'bg-[#9747FF]' : ''}`}>
             <Grid3X3 className="w-5 h-5 sm:w-4 sm:h-4" />
           </Button>
           <Button variant={viewMode === 'list' ? 'default' : 'outline'} size="icon" onClick={() => setViewMode('list')}
-            className={`h-10 w-10 sm:h-9 sm:w-9 ${viewMode === 'list' ? 'bg-[#9747FF]' : ''}`}>
+            className={`h-11 w-11 sm:h-9 sm:w-9 ${viewMode === 'list' ? 'bg-[#9747FF]' : ''}`}>
             <List className="w-5 h-5 sm:w-4 sm:h-4" />
           </Button>
         </div>
@@ -211,7 +211,7 @@ export function Explore() {
               type="text"
               variant="line"
               placeholder="Search creators, skills, category, city..."
-              className="pl-7 pr-8 h-10 text-sm"
+              className="pl-7 pr-8 h-[56px] text-[16px]"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setShowHistory(true)}
@@ -242,7 +242,7 @@ export function Explore() {
               <div className="flex flex-wrap gap-2">
                 {searchHistory.map((query, idx) => (
                   <button key={idx} onClick={() => doSearch(query)}
-                    className="group flex items-center gap-1 px-3 py-1.5 bg-gray-100 hover:bg-[#9747FF]/10 rounded-full text-sm text-gray-700 hover:text-[#9747FF] transition-colors">
+                    className="min-h-[44px] group flex items-center gap-1 px-3 bg-gray-100 hover:bg-[#9747FF]/10 rounded-[10px] text-[15px] text-gray-700 hover:text-[#9747FF] transition-colors">
                     <Clock className="w-3 h-3 text-gray-400" />
                     <span>{query}</span>
                     <span onClick={(e) => { e.stopPropagation(); removeFromSearchHistory(query); setSearchHistory(getSearchHistory()); }}

@@ -223,7 +223,7 @@ export function PwaDiagnosticsModal({ isOpen, onClose }: PwaDiagnosticsModalProp
           <div className="space-y-2 pt-1">
             <Button
               onClick={handleTriggerPrompt}
-              className="w-full h-9 bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-none"
+              className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] text-[16px] font-semibold flex items-center justify-center gap-1.5 shadow-none"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Trigger Install Flow Now</span>
@@ -232,7 +232,7 @@ export function PwaDiagnosticsModal({ isOpen, onClose }: PwaDiagnosticsModalProp
             <Button
               variant="outline"
               onClick={handleReset}
-              className="w-full h-9 border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.04] rounded-xl text-xs font-medium flex items-center justify-center gap-1.5"
+              className="w-full h-[56px] border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.04] rounded-[10px] text-[16px] font-medium flex items-center justify-center gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset State &amp; Clear Cooldown</span>

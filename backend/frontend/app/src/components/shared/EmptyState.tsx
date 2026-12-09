@@ -109,7 +109,7 @@ export function EmptyState({ image, icon, title, description, actionLabel, onAct
       {actionLabel && onAction && (
         <Button 
           onClick={onAction}
-          className="bg-[#8A2BE2] hover:bg-[#7B1FD1] text-white"
+          className="min-h-[44px] bg-[#8A2BE2] hover:bg-[#7B1FD1] text-white"
         >
           {actionLabel}
         </Button>

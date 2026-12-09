@@ -215,7 +215,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
         <button
           type="button"
           onClick={onClose}
-          className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          className="w-11 h-11 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 flex items-center justify-center transition-colors cursor-pointer shrink-0"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -235,7 +235,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
             placeholder="e.g. Brand Identity & Logo Suite for African FinTech"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-sm focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
+            className="h-[56px] rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px] focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
             required
           />
         </div>
@@ -249,7 +249,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
             id="opp-category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full h-10 px-3 rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-gray-900 dark:text-gray-100 text-sm focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
+            className="w-full h-[56px] px-3 rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-gray-900 dark:text-gray-100 text-[16px] focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
           >
             {CREATOR_CATEGORIES.map((cat) => (
               <option key={cat.id} value={cat.id}>
@@ -277,7 +277,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
             maxLength={3000}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full resize-none rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] p-3 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 leading-relaxed focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
+            className="w-full resize-none rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] p-3 text-[16px] text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 leading-relaxed focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
             required
           />
         </div>
@@ -337,14 +337,14 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
                   handleAddDeliverable();
                 }
               }}
-              className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-xs"
+              className="h-[56px] rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px]"
             />
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleAddDeliverable}
-              className="rounded-xl border-[#9747FF]/30 text-[#9747FF] hover:bg-[#9747FF]/10 shrink-0 text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] rounded-[10px] border-[#9747FF]/30 text-[#9747FF] hover:bg-[#9747FF]/10 shrink-0 text-[15px] font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 mr-1" />
               Add
@@ -387,7 +387,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
                 placeholder="Min (USDC)"
                 value={minBudget}
                 onChange={(e) => setMinBudget(e.target.value)}
-                className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-xs font-semibold"
+                className="h-[56px] rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px] font-semibold"
                 required
               />
               <span className="text-gray-400 text-xs font-bold">-</span>
@@ -398,7 +398,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
                 placeholder="Max (USDC)"
                 value={maxBudget}
                 onChange={(e) => setMaxBudget(e.target.value)}
-                className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-xs font-semibold"
+                className="h-[56px] rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px] font-semibold"
                 required
               />
             </div>
@@ -412,7 +412,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
               id="opp-timeline"
               value={timeline}
               onChange={(e) => setTimeline(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-gray-900 dark:text-gray-100 text-xs focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
+              className="w-full h-[56px] px-3 rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-gray-900 dark:text-gray-100 text-[16px] focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
             >
               {TIMELINE_OPTIONS.map((t) => (
                 <option key={t} value={t}>
@@ -434,7 +434,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
             placeholder="e.g. Figma, Adobe Illustrator, 3D Rendering, Cinema 4D"
             value={skillsInput}
             onChange={(e) => setSkillsInput(e.target.value)}
-            className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-xs"
+            className="h-[56px] rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a] text-[16px]"
           />
         </div>
       </div>
@@ -465,7 +465,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white px-6 text-xs font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2"
+            className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white px-6 text-[15px] font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2"
           >
             {isSubmitting ? (
               <>

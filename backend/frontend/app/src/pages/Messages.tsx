@@ -793,7 +793,7 @@ export function Messages() {
                       placeholder="Search conversations..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-transparent text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-xs border-none outline-none py-1"
+                      className="w-full bg-transparent text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 text-[16px] border-none outline-none py-1"
                     />
                     {searchQuery && (
                       <button
@@ -827,7 +827,7 @@ export function Messages() {
                         type="button"
                         onClick={() => handleSelectConversation(conversation)}
                         className={cn(
-                          'w-full px-3.5 py-3 flex items-start gap-3 hover:bg-gray-50/80 dark:hover:bg-white/[0.03] transition-colors text-left cursor-pointer group',
+                          'min-h-[44px] w-full px-3.5 py-3 flex items-start gap-3 hover:bg-gray-50/80 dark:hover:bg-white/[0.03] transition-colors text-left cursor-pointer group',
                           isSelected && 'bg-[#9747FF]/5 dark:bg-[#9747FF]/10 border-l-2 border-[#9747FF]'
                         )}
                       >
@@ -929,7 +929,7 @@ export function Messages() {
                       <button
                         type="button"
                         onClick={handleBackToList}
-                        className="w-9 h-9 flex items-center justify-center text-gray-700 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white rounded-full hover:bg-gray-100 dark:hover:bg-[#252628] transition-colors lg:hidden cursor-pointer shrink-0 -ml-1 min-h-0 min-w-0"
+                        className="w-11 h-11 flex items-center justify-center text-gray-700 dark:text-gray-200 hover:text-gray-950 dark:hover:text-white rounded-full hover:bg-gray-100 dark:hover:bg-[#252628] transition-colors lg:hidden cursor-pointer shrink-0 -ml-1 min-h-0 min-w-0"
                         aria-label="Back to conversations"
                       >
                         <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -981,7 +981,7 @@ export function Messages() {
                         <DropdownMenuTrigger asChild>
                           <button
                             type="button"
-                            className="w-9 h-9 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-[#252628] transition-colors cursor-pointer min-h-0 min-w-0"
+                            className="w-11 h-11 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-[#252628] transition-colors cursor-pointer min-h-0 min-w-0"
                             aria-label="Conversation options"
                           >
                             <Info className="w-5 h-5" />
@@ -1087,7 +1087,7 @@ export function Messages() {
                                           key={emoji}
                                           type="button"
                                           onClick={() => handleToggleReaction(message._id, emoji)}
-                                          className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-white/[0.08] text-base transition-transform active:scale-125 cursor-pointer"
+                                          className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-white/[0.08] text-base transition-transform active:scale-125 cursor-pointer"
                                         >
                                           {emoji}
                                         </button>
@@ -1149,7 +1149,7 @@ export function Messages() {
                                         type="button"
                                         onClick={() => handleToggleReaction(message._id, g.emoji)}
                                         className={cn(
-                                          'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs transition-all border cursor-pointer active:scale-95',
+                                          'min-h-[44px] inline-flex items-center gap-1 px-2 rounded-[10px] text-[15px] transition-all border cursor-pointer active:scale-95',
                                           g.hasReacted
                                             ? 'bg-purple-100 border-[#9747FF]/40 text-[#9747FF] dark:bg-purple-950/50 dark:border-purple-600/60 font-semibold'
                                             : 'bg-gray-100/90 border-gray-200/90 text-gray-700 hover:bg-gray-200/80 dark:bg-[#252628] dark:border-gray-700/80 dark:text-gray-300'
@@ -1264,7 +1264,7 @@ export function Messages() {
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
                             disabled={isSending}
-                            className="w-10 h-10 rounded-full flex items-center justify-center text-gray-500 hover:text-[#9747FF] dark:text-gray-400 dark:hover:text-[#9747FF] hover:bg-gray-100 dark:hover:bg-[#252628] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                            className="w-11 h-11 rounded-full flex items-center justify-center text-gray-500 hover:text-[#9747FF] dark:text-gray-400 dark:hover:text-[#9747FF] hover:bg-gray-100 dark:hover:bg-[#252628] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                             aria-label="Attach photo"
                           >
                             <ImagePlus className="w-5 h-5" />
@@ -1280,7 +1280,7 @@ export function Messages() {
                               onChange={handleTextareaChange}
                               onKeyDown={handleTextareaKeyDown}
                               disabled={isSending}
-                              className="w-full bg-transparent border-0 outline-none resize-none text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 py-1.5 leading-relaxed max-h-28 overflow-y-auto"
+                              className="w-full bg-transparent border-0 outline-none resize-none text-[16px] text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 py-1.5 leading-relaxed max-h-28 overflow-y-auto"
                             />
                           </div>
 
@@ -1288,7 +1288,7 @@ export function Messages() {
                           <button
                             type="submit"
                             disabled={isSending || (!newMessage.trim() && !selectedImageFile)}
-                            className="w-10 h-10 rounded-full bg-[#9747FF] hover:bg-[#8534f0] disabled:opacity-40 disabled:hover:bg-[#9747FF] text-white flex items-center justify-center shrink-0 shadow-xs transition-all active:scale-95 cursor-pointer"
+                            className="w-11 h-11 rounded-full bg-[#9747FF] hover:bg-[#8534f0] disabled:opacity-40 disabled:hover:bg-[#9747FF] text-white flex items-center justify-center shrink-0 shadow-xs transition-all active:scale-95 cursor-pointer"
                             aria-label="Send message"
                           >
                             {isSending ? (
@@ -1317,7 +1317,7 @@ export function Messages() {
                   <Button
                     type="button"
                     onClick={() => (window.location.href = '/creators')}
-                    className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold rounded-xl px-4 py-2 shadow-xs cursor-pointer"
+                    className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px] px-4 shadow-xs cursor-pointer"
                   >
                     Browse creators
                   </Button>

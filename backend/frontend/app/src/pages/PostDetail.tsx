@@ -153,14 +153,14 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
                 <div className="flex items-center gap-2 mt-4">
                   <a
                     href={profileHref}
-                    className="flex-1 inline-flex items-center justify-center h-10 rounded-lg bg-[#9747FF] hover:bg-[#8534f0] text-white text-sm font-semibold transition-colors"
+                    className="flex-1 inline-flex items-center justify-center h-[56px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold transition-colors"
                   >
                     {isOwner ? 'View your profile' : 'View profile'}
                   </a>
                   {!isOwner && (
                     <a
                       href={`/messages?user=${post.creator._id}`}
-                      className="inline-flex items-center justify-center h-10 px-4 rounded-lg border border-gray-300 dark:border-gray-700 text-sm font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors"
+                      className="inline-flex items-center justify-center h-[56px] px-4 rounded-[10px] border border-gray-300 dark:border-gray-700 text-[16px] font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors"
                     >
                       Message
                     </a>

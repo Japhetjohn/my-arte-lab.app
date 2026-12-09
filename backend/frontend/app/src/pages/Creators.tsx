@@ -325,7 +325,7 @@ export function Creators() {
                             type="button"
                             onClick={() => handleBook(creator)}
                             size="sm"
-                            className="h-8 px-3.5 text-xs font-semibold rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-xs cursor-pointer transition-all"
+                            className="h-[56px] px-3.5 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-xs cursor-pointer transition-all"
                           >
                             Book
                           </Button>

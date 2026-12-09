@@ -98,7 +98,7 @@ export function ConfirmationModal({
               variant="outline"
               onClick={onClose}
               disabled={isLoading}
-              className="flex-1 sm:flex-none text-xs h-9 px-4 rounded-xl border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-none text-[16px] h-[56px] px-4 rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
             >
               {cancelLabel}
             </Button>
@@ -110,7 +110,7 @@ export function ConfirmationModal({
             }}
             disabled={isLoading}
             className={cn(
-              'flex-1 sm:flex-none text-xs font-semibold h-9 px-5 rounded-xl shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5',
+              'flex-1 sm:flex-none text-[16px] font-semibold h-[56px] px-5 rounded-[10px] shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5',
               getConfirmButtonClasses()
             )}
           >

@@ -91,7 +91,7 @@ function SettingsSheetModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-gray-100 flex items-center justify-center transition-colors cursor-pointer shrink-0 -mt-1 -mr-1"
+          className="w-11 h-11 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-gray-100 flex items-center justify-center transition-colors cursor-pointer shrink-0 -mt-1 -mr-1"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -486,7 +486,7 @@ export function Settings() {
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isLoading}
                 title="Change profile picture"
-                className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#9747FF] text-white flex items-center justify-center border-2 border-white dark:border-[#121212] shadow-xs hover:bg-[#8534f0] transition-colors cursor-pointer disabled:opacity-50"
+                className="absolute bottom-0 right-0 w-11 h-11 rounded-full bg-[#9747FF] text-white flex items-center justify-center border-2 border-white dark:border-[#121212] shadow-xs hover:bg-[#8534f0] transition-colors cursor-pointer disabled:opacity-50"
                 aria-label="Upload photo"
               >
                 {isLoading ? (
@@ -526,7 +526,7 @@ export function Settings() {
             <button
               type="button"
               onClick={() => setIsEditProfileOpen(true)}
-              className="mt-4 px-6 py-1.5 sm:py-2 rounded-full border border-[#9747FF] text-[#9747FF] hover:bg-[#9747FF]/10 font-semibold text-xs sm:text-sm transition-all duration-150 active:scale-98 cursor-pointer inline-flex items-center gap-1.5"
+              className="min-h-[44px] mt-4 px-6 sm:py-2 rounded-[10px] border border-[#9747FF] text-[#9747FF] hover:bg-[#9747FF]/10 font-semibold text-[15px] transition-all duration-150 active:scale-98 cursor-pointer inline-flex items-center gap-1.5"
             >
               <span>Edit profile</span>
             </button>
@@ -896,7 +896,7 @@ export function Settings() {
                 {isCreator ? (
                   <Button
                     onClick={() => (window.location.href = '/home')}
-                    className="mt-3 bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs rounded-full px-5 h-8 font-semibold shadow-2xs cursor-pointer"
+                    className="mt-3 bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] rounded-[10px] px-5 h-[56px] font-semibold shadow-2xs cursor-pointer"
                   >
                     Create a Post on Home Feed
                   </Button>
@@ -965,7 +965,7 @@ export function Settings() {
               type="button"
               variant="outline"
               onClick={() => setIsEditProfileOpen(false)}
-              className="text-xs h-9 px-4 rounded-xl cursor-pointer dark:border-gray-700 dark:text-gray-200"
+              className="text-[16px] h-[56px] px-4 rounded-[10px] cursor-pointer dark:border-gray-700 dark:text-gray-200"
             >
               Cancel
             </Button>
@@ -973,7 +973,7 @@ export function Settings() {
               type="button"
               onClick={handleSaveProfile}
               disabled={isSaving}
-              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-xs h-9 px-5 rounded-xl shadow-xs cursor-pointer"
+              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-[16px] h-[56px] px-5 rounded-[10px] shadow-xs cursor-pointer"
             >
               {isSaving ? (
                 <>
@@ -1031,7 +1031,7 @@ export function Settings() {
                   setProfileForm((prev) => ({ ...prev, firstName: e.target.value }))
                 }
                 placeholder="First name"
-                className="h-9 text-sm"
+                className="h-[56px] text-[16px]"
               />
             </div>
             <div className="space-y-1.5">
@@ -1046,7 +1046,7 @@ export function Settings() {
                   setProfileForm((prev) => ({ ...prev, lastName: e.target.value }))
                 }
                 placeholder="Last name"
-                className="h-9 text-sm"
+                className="h-[56px] text-[16px]"
               />
             </div>
           </div>
@@ -1062,7 +1062,7 @@ export function Settings() {
                 variant="line"
                 value={profileForm.email}
                 disabled
-                className="h-9 text-sm opacity-60 cursor-not-allowed"
+                className="h-[56px] text-[16px] opacity-60 cursor-not-allowed"
               />
             </div>
             <div className="space-y-1.5">
@@ -1077,7 +1077,7 @@ export function Settings() {
                   setProfileForm((prev) => ({ ...prev, phoneNumber: e.target.value }))
                 }
                 placeholder="+1 (555) 000-0000"
-                className="h-9 text-sm"
+                className="h-[56px] text-[16px]"
               />
             </div>
           </div>
@@ -1093,14 +1093,14 @@ export function Settings() {
                 onChange={(e) =>
                   setProfileForm((prev) => ({ ...prev, localArea: e.target.value }))
                 }
-                className="h-9 text-sm"
+                className="h-[56px] text-[16px]"
               />
               <Input
                 variant="line"
                 placeholder="State"
                 value={profileForm.state}
                 onChange={(e) => setProfileForm((prev) => ({ ...prev, state: e.target.value }))}
-                className="h-9 text-sm"
+                className="h-[56px] text-[16px]"
               />
               <Input
                 variant="line"
@@ -1109,7 +1109,7 @@ export function Settings() {
                 onChange={(e) =>
                   setProfileForm((prev) => ({ ...prev, country: e.target.value }))
                 }
-                className="h-9 text-sm"
+                className="h-[56px] text-[16px]"
               />
             </div>
           </div>
@@ -1126,7 +1126,7 @@ export function Settings() {
               id="edit-bio"
               value={profileForm.bio}
               onChange={(e) => setProfileForm((prev) => ({ ...prev, bio: e.target.value }))}
-              className="w-full min-h-[70px] px-0 py-2 border-0 border-b border-[#DADDE1] dark:border-[#2f3032] bg-transparent text-gray-900 dark:text-gray-100 rounded-none text-sm focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-colors resize-none placeholder:text-gray-400 dark:placeholder:text-gray-500"
+              className="w-full min-h-[70px] px-0 py-2 border-0 border-b border-[#DADDE1] dark:border-[#2f3032] bg-transparent text-gray-900 dark:text-gray-100 rounded-none text-[16px] focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-colors resize-none placeholder:text-gray-400 dark:placeholder:text-gray-500"
               placeholder="Share a short bio about your creative expertise and background..."
               maxLength={500}
             />
@@ -1143,7 +1143,7 @@ export function Settings() {
               value={profileForm.skills.join(', ')}
               onChange={(e) => handleSkillsChange(e.target.value)}
               placeholder="e.g. Digital Art, Branding, 3D Design, Photography"
-              className="h-9 text-sm"
+              className="h-[56px] text-[16px]"
             />
           </div>
         </div>
@@ -1162,7 +1162,7 @@ export function Settings() {
               type="button"
               variant="outline"
               onClick={() => setIsPasswordDialogOpen(false)}
-              className="text-xs h-9 px-4 rounded-xl cursor-pointer dark:border-gray-700 dark:text-gray-200"
+              className="text-[16px] h-[56px] px-4 rounded-[10px] cursor-pointer dark:border-gray-700 dark:text-gray-200"
             >
               Cancel
             </Button>
@@ -1170,7 +1170,7 @@ export function Settings() {
               type="button"
               onClick={handleChangePassword}
               disabled={isLoading}
-              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-xs h-9 px-5 rounded-xl shadow-xs cursor-pointer"
+              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-[16px] h-[56px] px-5 rounded-[10px] shadow-xs cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -1195,7 +1195,7 @@ export function Settings() {
                 setPasswordForm((prev) => ({ ...prev, currentPassword: e.target.value }))
               }
               placeholder="Enter current password"
-              className="h-9 text-sm"
+              className="h-[56px] text-[16px]"
             />
           </div>
 
@@ -1209,7 +1209,7 @@ export function Settings() {
                 setPasswordForm((prev) => ({ ...prev, newPassword: e.target.value }))
               }
               placeholder="Enter new password"
-              className="h-9 text-sm"
+              className="h-[56px] text-[16px]"
             />
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
               Minimum 8 characters with at least one uppercase and one lowercase letter.
@@ -1226,7 +1226,7 @@ export function Settings() {
                 setPasswordForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
               }
               placeholder="Confirm new password"
-              className="h-9 text-sm"
+              className="h-[56px] text-[16px]"
             />
           </div>
         </div>
@@ -1247,7 +1247,7 @@ export function Settings() {
                 toast.success('Notification preferences updated.');
                 setIsNotificationsModalOpen(false);
               }}
-              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-xs h-9 px-5 rounded-xl shadow-xs cursor-pointer"
+              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-[16px] h-[56px] px-5 rounded-[10px] shadow-xs cursor-pointer"
             >
               Done
             </Button>
@@ -1322,7 +1322,7 @@ export function Settings() {
               type="button"
               variant="outline"
               onClick={() => setIsPrivacyModalOpen(false)}
-              className="text-xs h-9 px-4 rounded-xl cursor-pointer dark:border-gray-700 dark:text-gray-200"
+              className="text-[16px] h-[56px] px-4 rounded-[10px] cursor-pointer dark:border-gray-700 dark:text-gray-200"
             >
               Cancel
             </Button>
@@ -1330,7 +1330,7 @@ export function Settings() {
               type="button"
               onClick={handleSavePrivacy}
               disabled={isSaving}
-              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-xs h-9 px-5 rounded-xl shadow-xs cursor-pointer"
+              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-[16px] h-[56px] px-5 rounded-[10px] shadow-xs cursor-pointer"
             >
               {isSaving ? (
                 <>
@@ -1399,7 +1399,7 @@ export function Settings() {
               type="button"
               variant="outline"
               onClick={() => setIsBecomeCreatorOpen(false)}
-              className="text-xs h-9 px-4 rounded-xl cursor-pointer dark:border-gray-700 dark:text-gray-200"
+              className="text-[16px] h-[56px] px-4 rounded-[10px] cursor-pointer dark:border-gray-700 dark:text-gray-200"
             >
               Later
             </Button>
@@ -1409,7 +1409,7 @@ export function Settings() {
                 setIsBecomeCreatorOpen(false);
                 window.location.href = '/register?role=creator';
               }}
-              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-xs h-9 px-5 rounded-xl shadow-xs cursor-pointer"
+              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-[16px] h-[56px] px-5 rounded-[10px] shadow-xs cursor-pointer"
             >
               Get started as a creator
             </Button>

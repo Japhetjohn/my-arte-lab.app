@@ -231,7 +231,7 @@ export function MobileWallet({
             type="button"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="w-8 h-8 rounded-full bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 active:scale-95 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 flex items-center justify-center transition-all cursor-pointer"
+            className="w-11 h-11 rounded-full bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 active:scale-95 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 flex items-center justify-center transition-all cursor-pointer"
             aria-label="Refresh wallet"
             title="Refresh wallet"
           >
@@ -268,7 +268,7 @@ export function MobileWallet({
                 type="button"
                 onClick={handleRefresh}
                 disabled={isRefreshing}
-                className="px-3 py-1 bg-white dark:bg-gray-800 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 rounded-lg text-xs font-medium hover:bg-red-50/50 dark:hover:bg-gray-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-3 bg-white dark:bg-gray-800 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 rounded-[10px] text-[15px] font-medium hover:bg-red-50/50 dark:hover:bg-gray-700 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={cn('w-3 h-3', isRefreshing && 'animate-spin')} />
                 <span>Retry</span>
@@ -292,7 +292,7 @@ export function MobileWallet({
           <button
             type="button"
             onClick={onAddFunds}
-            className="flex-1 h-10 px-4 rounded-full bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.04] border border-[#DADDE1] dark:border-[#2f3032] active:scale-[0.98] text-gray-800 dark:text-gray-200 hover:border-[#9747FF] hover:text-[#9747FF] font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer focus:outline-none"
+            className="flex-1 h-[56px] px-4 rounded-[10px] bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.04] border border-[#DADDE1] dark:border-[#2f3032] active:scale-[0.98] text-gray-800 dark:text-gray-200 hover:border-[#9747FF] hover:text-[#9747FF] font-semibold text-[16px] flex items-center justify-center gap-1.5 transition-all cursor-pointer focus:outline-none"
           >
             <ArrowDownLeft className="w-3.5 h-3.5" />
             <span>Add funds</span>
@@ -301,7 +301,7 @@ export function MobileWallet({
           <button
             type="button"
             onClick={onWithdraw}
-            className="flex-1 h-10 px-4 rounded-full bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.04] border border-[#DADDE1] dark:border-[#2f3032] active:scale-[0.98] text-gray-800 dark:text-gray-200 hover:border-[#9747FF] hover:text-[#9747FF] font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer focus:outline-none"
+            className="flex-1 h-[56px] px-4 rounded-[10px] bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.04] border border-[#DADDE1] dark:border-[#2f3032] active:scale-[0.98] text-gray-800 dark:text-gray-200 hover:border-[#9747FF] hover:text-[#9747FF] font-semibold text-[16px] flex items-center justify-center gap-1.5 transition-all cursor-pointer focus:outline-none"
           >
             <ArrowUpRight className="w-3.5 h-3.5" />
             <span>Withdraw</span>
@@ -409,7 +409,7 @@ export function MobileWallet({
                 type="button"
                 onClick={handleRefresh}
                 disabled={isRefreshing}
-                className="px-3 py-1 bg-white dark:bg-gray-800 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 rounded-lg text-xs font-medium hover:bg-red-50/50 dark:hover:bg-gray-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-3 bg-white dark:bg-gray-800 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 rounded-[10px] text-[15px] font-medium hover:bg-red-50/50 dark:hover:bg-gray-700 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={cn('w-3 h-3', isRefreshing && 'animate-spin')} />
                 <span>Retry</span>
@@ -535,7 +535,7 @@ export function MobileWallet({
                   type="button"
                   onClick={onLoadMore}
                   disabled={isLoadingMore}
-                  className="px-4 py-2 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-xl text-xs sm:text-sm font-medium transition-all inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-4 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 rounded-[10px] text-[15px] font-medium transition-all inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {isLoadingMore && <Spinner size="sm" variant="primary" />}
                   <span>{isLoadingMore ? 'Loading older transactions...' : 'Load older transactions'}</span>

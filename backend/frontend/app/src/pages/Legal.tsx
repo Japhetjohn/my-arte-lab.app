@@ -198,7 +198,7 @@ export function Legal() {
             variant="ghost"
             size="icon"
             onClick={() => navigate(-1)}
-            className="h-9 w-9 text-gray-700 hover:text-gray-900"
+            className="h-11 w-11 text-gray-700 hover:text-gray-900"
             aria-label="Go back"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -209,7 +209,7 @@ export function Legal() {
         <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
           <button
             onClick={() => setActiveTab('privacy')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] flex items-center gap-2 px-4 rounded-[10px] font-medium whitespace-nowrap transition-colors ${
               activeTab === 'privacy'
                 ? 'bg-[#8A2BE2] text-white'
                 : 'bg-white text-gray-700 hover:bg-gray-100'
@@ -220,7 +220,7 @@ export function Legal() {
           </button>
           <button
             onClick={() => setActiveTab('terms')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] flex items-center gap-2 px-4 rounded-[10px] font-medium whitespace-nowrap transition-colors ${
               activeTab === 'terms'
                 ? 'bg-[#8A2BE2] text-white'
                 : 'bg-white text-gray-700 hover:bg-gray-100'
@@ -231,7 +231,7 @@ export function Legal() {
           </button>
           <button
             onClick={() => setActiveTab('cookies')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] flex items-center gap-2 px-4 rounded-[10px] font-medium whitespace-nowrap transition-colors ${
               activeTab === 'cookies'
                 ? 'bg-[#8A2BE2] text-white'
                 : 'bg-white text-gray-700 hover:bg-gray-100'

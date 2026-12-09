@@ -485,14 +485,14 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                   <>
                     <Button
                       onClick={() => setIsEditProfileOpen(true)}
-                      className="w-full h-10 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 bg-white dark:bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.05] text-sm font-medium shadow-none transition-colors cursor-pointer"
+                      className="w-full h-[56px] rounded-[10px] border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 bg-white dark:bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.05] text-[16px] font-medium shadow-none transition-colors cursor-pointer"
                     >
                       Edit profile
                     </Button>
                     {!isVerifiedLive && (
                       <Button
                         onClick={() => setShowVerifyDialog(true)}
-                        className="w-full h-10 rounded-lg bg-[#9747FF] text-white hover:bg-[#8534f0] text-sm font-semibold shadow-none transition-colors cursor-pointer"
+                        className="w-full h-[56px] rounded-[10px] bg-[#9747FF] text-white hover:bg-[#8534f0] text-[16px] font-semibold shadow-none transition-colors cursor-pointer"
                       >
                         Get verified
                       </Button>
@@ -508,7 +508,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                         }
                         window.location.href = `/bookings?creator=${creator.id}`;
                       }}
-                      className="w-full h-10 rounded-lg bg-[#9747FF] text-white hover:bg-[#8534f0] text-sm font-semibold shadow-none transition-colors cursor-pointer"
+                      className="w-full h-[56px] rounded-[10px] bg-[#9747FF] text-white hover:bg-[#8534f0] text-[16px] font-semibold shadow-none transition-colors cursor-pointer"
                     >
                       Book creator
                     </Button>
@@ -516,7 +516,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                       <Button
                         variant="outline"
                         asChild
-                        className="flex-1 h-10 rounded-lg border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] text-sm font-medium shadow-none cursor-pointer"
+                        className="flex-1 h-[56px] rounded-[10px] border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] text-[16px] font-medium shadow-none cursor-pointer"
                       >
                         <a href={`/messages?user=${creator.id}`}>Message</a>
                       </Button>
@@ -527,7 +527,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                         title={isFavorited ? 'Remove saved' : 'Save creator'}
                         aria-label={isFavorited ? 'Remove saved' : 'Save creator'}
                         aria-pressed={isFavorited}
-                        className={`h-10 w-10 rounded-lg border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shadow-none cursor-pointer shrink-0 ${
+                        className={`h-11 w-11 rounded-lg border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shadow-none cursor-pointer shrink-0 ${
                           isFavorited ? 'text-[#9747FF] border-[#9747FF]/40' : ''
                         }`}
                       >
@@ -539,7 +539,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                         onClick={handleShare}
                         title="Share profile"
                         aria-label="Share profile"
-                        className="h-10 w-10 rounded-lg border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shadow-none cursor-pointer shrink-0"
+                        className="h-11 w-11 rounded-lg border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shadow-none cursor-pointer shrink-0"
                       >
                         <Share2 className="h-4 w-4" />
                       </Button>
@@ -601,7 +601,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                 {isOwner ? (
                   <Button
                     onClick={() => setIsEditProfileOpen(true)}
-                    className="h-8 px-5 rounded-full border border-[#9747FF] text-[#9747FF] bg-white dark:bg-transparent hover:bg-[#9747FF]/10 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                    className="h-[56px] px-5 rounded-[10px] border border-[#9747FF] text-[#9747FF] bg-white dark:bg-transparent hover:bg-[#9747FF]/10 text-[16px] font-semibold shadow-2xs transition-colors cursor-pointer"
                   >
                     <Pencil className="mr-1.5 h-3.5 w-3.5 text-[#9747FF]" />
                     Edit profile
@@ -610,7 +610,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                   <>
                     <Button
                       onClick={() => (window.location.href = `/bookings?creator=${creator.id}`)}
-                      className="h-8 px-5 rounded-full bg-[#9747FF] text-white hover:bg-[#8534f0] text-xs font-semibold shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      className="h-[56px] px-5 rounded-[10px] bg-[#9747FF] text-white hover:bg-[#8534f0] text-[16px] font-semibold shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <Calendar className="h-3.5 w-3.5" />
                       <span>Book creator</span>
@@ -618,7 +618,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                     <Button
                       variant="outline"
                       asChild
-                      className="h-8 px-4 rounded-full border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800/60 text-xs font-medium shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
+                      className="h-[56px] px-4 rounded-[10px] border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800/60 text-[16px] font-medium shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <a href={`/messages?user=${creator.id}`}>
                         <MessageSquare className="h-3.5 w-3.5 text-gray-600 dark:text-gray-300" />
@@ -630,7 +630,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                       size="icon"
                       onClick={handleShare}
                       title="Share profile"
-                      className="h-8 w-8 rounded-full border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-[#9747FF] hover:border-[#9747FF] dark:hover:border-[#9747FF] cursor-pointer"
+                      className="h-11 w-11 rounded-full border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-[#9747FF] hover:border-[#9747FF] dark:hover:border-[#9747FF] cursor-pointer"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                     </Button>
@@ -666,7 +666,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                 {isOwner && (
                   <Button
                     onClick={() => (window.location.href = '/home')}
-                    className="mt-4 bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs rounded-full px-5 h-8 font-semibold shadow-2xs cursor-pointer"
+                    className="mt-4 bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] rounded-[10px] px-5 h-[56px] font-semibold shadow-2xs cursor-pointer"
                   >
                     Create post
                   </Button>
@@ -713,7 +713,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                     type="button"
                     onClick={() => setSelectedItem(item)}
                     aria-label={item.title ? `Open ${item.title}` : 'Open portfolio item'}
-                    className="aspect-square rounded-md overflow-hidden bg-gray-100 dark:bg-gray-800 hover:opacity-90 transition-opacity cursor-pointer"
+                    className="min-h-[44px] aspect-square rounded-[10px] overflow-hidden bg-gray-100 dark:bg-gray-800 hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     <img src={getImageUrl(item.image)} alt={item.title} className="w-full h-full object-cover" />
                   </button>
@@ -777,7 +777,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                 value={profileForm.category}
                 onChange={(e) => setProfileForm((prev) => ({ ...prev, category: e.target.value }))}
                 placeholder="e.g., Digital Art, Graphic Design"
-                className="mt-1 h-9 text-sm"
+                className="mt-1 h-[56px] text-[16px]"
               />
             </div>
             <div>
@@ -792,7 +792,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                   }))
                 }
                 placeholder="e.g., Photoshop, Blender, Figma"
-                className="mt-1 h-9 text-sm"
+                className="mt-1 h-[56px] text-[16px]"
               />
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
@@ -805,7 +805,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               </Button>
               <Button
                 onClick={handleUpdateProfile}
-                className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold rounded-xl"
+                className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px]"
               >
                 Save changes
               </Button>
@@ -845,7 +845,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                 Cancel
               </Button>
               <Button
-                className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold rounded-xl"
+                className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px]"
                 disabled={isVerifying}
                 onClick={async () => {
                   try {
@@ -925,7 +925,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           </ImageDialogDescription>
           <button
             onClick={() => setSelectedItem(null)}
-            className="absolute top-4 right-4 z-50 w-10 h-10 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors cursor-pointer"
+            className="absolute top-4 right-4 z-50 w-11 h-11 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors cursor-pointer"
           >
             ✕
           </button>

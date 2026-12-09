@@ -219,7 +219,7 @@ export function Projects() {
                   }
                   setIsPostModalOpen(true);
                 }}
-                className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold rounded-full px-5 h-9 shadow-xs cursor-pointer inline-flex items-center gap-2 shrink-0"
+                className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold rounded-[10px] px-5 h-[56px] shadow-xs cursor-pointer inline-flex items-center gap-2 shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Post Opportunity</span>
@@ -233,7 +233,7 @@ export function Projects() {
                   type="button"
                   onClick={() => setActiveTab('my')}
                   className={cn(
-                    'px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer',
+                    'min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold transition-colors cursor-pointer',
                     activeTab === 'my'
                       ? 'bg-[#9747FF] text-white'
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
@@ -246,7 +246,7 @@ export function Projects() {
                 type="button"
                 onClick={() => setActiveTab('explore')}
                 className={cn(
-                  'px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer',
+                  'min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold transition-colors cursor-pointer',
                   activeTab === 'explore'
                     ? 'bg-[#9747FF] text-white'
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
@@ -267,7 +267,7 @@ export function Projects() {
                   placeholder="Search opportunities by title, scope, or skill..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 h-9 rounded-full border-[#DADDE1] dark:border-[#2f3032] text-xs bg-gray-50/50 dark:bg-black/20"
+                  className="pl-10 h-[56px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[16px] bg-gray-50/50 dark:bg-black/20"
                 />
               </div>
 
@@ -277,7 +277,7 @@ export function Projects() {
                   type="button"
                   onClick={() => setSelectedCategory('all')}
                   className={cn(
-                    'px-3 py-1 rounded-full text-xs font-medium shrink-0 transition-colors cursor-pointer',
+                    'min-h-[44px] px-3 rounded-[10px] text-[15px] font-medium shrink-0 transition-colors cursor-pointer',
                     selectedCategory === 'all'
                       ? 'bg-[#9747FF] text-white'
                       : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -291,7 +291,7 @@ export function Projects() {
                     type="button"
                     onClick={() => setSelectedCategory(cat.id)}
                     className={cn(
-                      'px-3 py-1 rounded-full text-xs font-medium shrink-0 transition-colors cursor-pointer',
+                      'min-h-[44px] px-3 rounded-[10px] text-[15px] font-medium shrink-0 transition-colors cursor-pointer',
                       selectedCategory === cat.id
                         ? 'bg-[#9747FF] text-white'
                         : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -327,7 +327,7 @@ export function Projects() {
                     <Button
                       type="button"
                       onClick={() => setIsPostModalOpen(true)}
-                      className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold rounded-full px-5 py-2 cursor-pointer shadow-xs"
+                      className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px] px-5 cursor-pointer shadow-xs"
                     >
                       Post Your First Opportunity
                     </Button>
@@ -393,7 +393,7 @@ export function Projects() {
                                   size="sm"
                                   disabled={payingProjectId === project._id}
                                   onClick={() => handlePayEscrow(project._id)}
-                                  className="bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-full text-xs font-semibold px-4 cursor-pointer"
+                                  className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] text-[15px] font-semibold px-4 cursor-pointer"
                                 >
                                   {payingProjectId === project._id ? (
                                     <Spinner size="xs" variant="white" />
@@ -410,7 +410,7 @@ export function Projects() {
                                   size="sm"
                                   disabled={releasingProjectId === project._id}
                                   onClick={() => handleReleaseFunds(project._id)}
-                                  className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-semibold px-4 cursor-pointer"
+                                  className="min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-[10px] text-[15px] font-semibold px-4 cursor-pointer"
                                 >
                                   {releasingProjectId === project._id ? (
                                     <Spinner size="xs" variant="white" />
@@ -426,7 +426,7 @@ export function Projects() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => toggleViewApplications(project._id)}
-                                className="rounded-full text-xs font-semibold border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:text-[#9747FF] cursor-pointer inline-flex items-center gap-1.5"
+                                className="min-h-[44px] rounded-[10px] text-[15px] font-semibold border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:text-[#9747FF] cursor-pointer inline-flex items-center gap-1.5"
                               >
                                 <Users className="w-3.5 h-3.5" />
                                 <span>Proposals ({project.applicantCount || 0})</span>
@@ -531,7 +531,7 @@ export function Projects() {
                                             size="sm"
                                             disabled={acceptingApplicationId === app._id}
                                             onClick={() => handleAcceptProposal(app._id, project._id)}
-                                            className="bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-full text-xs font-semibold px-4 cursor-pointer"
+                                            className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] text-[15px] font-semibold px-4 cursor-pointer"
                                           >
                                             {acceptingApplicationId === app._id ? (
                                               <Spinner size="xs" variant="white" />
@@ -568,7 +568,7 @@ export function Projects() {
                     <Button
                       type="button"
                       onClick={() => setActiveTab('explore')}
-                      className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold rounded-full px-5 py-2 cursor-pointer shadow-xs"
+                      className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px] px-5 cursor-pointer shadow-xs"
                     >
                       Browse Opportunities
                     </Button>
@@ -632,7 +632,7 @@ export function Projects() {
                       setSearchQuery('');
                     }}
                     variant="outline"
-                    className="rounded-full text-xs font-semibold cursor-pointer border-[#DADDE1] dark:border-[#2f3032]"
+                    className="min-h-[44px] rounded-[10px] text-[15px] font-semibold cursor-pointer border-[#DADDE1] dark:border-[#2f3032]"
                   >
                     Clear Filters
                   </Button>
@@ -704,7 +704,7 @@ export function Projects() {
                             }
                             setSelectedProjectForApply(project);
                           }}
-                          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold rounded-full px-5 h-8.5 shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold rounded-[10px] px-5 h-[56px] shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                         >
                           <Briefcase className="w-3.5 h-3.5" />
                           <span>Submit Proposal</span>

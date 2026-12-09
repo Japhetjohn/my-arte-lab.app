@@ -214,7 +214,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               }}
               placeholder="What are you working on?"
               rows={2}
-              className="w-full resize-none border-none bg-transparent text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 text-sm sm:text-base leading-relaxed focus:outline-none focus:ring-0 p-0"
+              className="w-full resize-none border-none bg-transparent text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 text-[16px] leading-relaxed focus:outline-none focus:ring-0 p-0"
             />
 
             {/* Optional booking or portfolio direct link field */}
@@ -226,7 +226,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
                   value={directLink}
                   onChange={(e) => setDirectLink(e.target.value)}
                   placeholder="https://example.com or project link"
-                  className="flex-1 bg-transparent border-none text-xs sm:text-sm text-gray-800 dark:text-gray-200 focus:outline-none placeholder-gray-400 dark:placeholder-gray-500"
+                  className="flex-1 bg-transparent border-none text-[16px] text-gray-800 dark:text-gray-200 focus:outline-none placeholder-gray-400 dark:placeholder-gray-500"
                 />
               </div>
             )}
@@ -278,7 +278,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               type="button"
               onClick={handleOpenImageUploader}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer',
+                'min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-[10px] text-[15px] font-medium transition-colors cursor-pointer',
                 images.length > 0
                   ? 'bg-purple-100 dark:bg-purple-950/60 text-[#9747FF]'
                   : 'text-gray-600 dark:text-gray-300 hover:text-[#9747FF] hover:bg-purple-50/70 dark:hover:bg-purple-950/40'
@@ -293,7 +293,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               type="button"
               onClick={() => setShowDirectLink((prev) => !prev)}
               className={cn(
-                'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors cursor-pointer',
+                'min-h-[44px] inline-flex items-center gap-1.5 px-2.5 rounded-[10px] text-[15px] font-medium transition-colors cursor-pointer',
                 showDirectLink || directLink
                   ? 'bg-purple-100 dark:bg-purple-950/60 text-[#9747FF]'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
@@ -366,7 +366,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
             <Button
               type="submit"
               disabled={isSubmitting || isOverLimit || (!description.trim() && images.length === 0)}
-              className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-full px-5 py-2 text-xs sm:text-sm shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-[10px] px-5 text-[15px] shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <>

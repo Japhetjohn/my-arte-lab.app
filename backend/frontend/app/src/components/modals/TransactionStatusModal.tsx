@@ -115,7 +115,7 @@ export function TransactionStatusModal({
           <Button
             onClick={onClose}
             className={cn(
-              'w-full rounded-xl font-semibold',
+              'min-h-[44px] w-full rounded-[10px] font-semibold',
               status === 'completed'
                 ? 'bg-[#9747FF] hover:bg-[#8534f0] text-white'
                 : 'bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100'

@@ -204,7 +204,7 @@ export function RescueTokenModal({
         <button
           type="button"
           onClick={handleModalClose}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -217,7 +217,7 @@ export function RescueTokenModal({
           type="button"
           onClick={() => setActiveTab('rescue')}
           className={cn(
-            'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            'min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold transition-all cursor-pointer',
             activeTab === 'rescue'
               ? 'bg-[#9747FF] text-white'
               : 'text-gray-600 hover:bg-gray-100'
@@ -229,7 +229,7 @@ export function RescueTokenModal({
           type="button"
           onClick={() => setActiveTab('history')}
           className={cn(
-            'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            'min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold transition-all cursor-pointer',
             activeTab === 'history'
               ? 'bg-[#9747FF] text-white'
               : 'text-gray-600 hover:bg-gray-100'
@@ -344,14 +344,14 @@ export function RescueTokenModal({
               <button
                 type="button"
                 onClick={handleResetForm}
-                className="flex-1 h-11 bg-gray-100 hover:bg-gray-200 text-gray-900 font-medium rounded-xl text-xs sm:text-sm transition-all cursor-pointer"
+                className="flex-1 h-[56px] bg-gray-100 hover:bg-gray-200 text-gray-900 font-medium rounded-[10px] text-[16px] transition-all cursor-pointer"
               >
                 Rescue another token
               </button>
               <button
                 type="button"
                 onClick={handleModalClose}
-                className="flex-1 h-11 bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-xl text-xs sm:text-sm transition-all cursor-pointer shadow-2xs"
+                className="flex-1 h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all cursor-pointer shadow-2xs"
               >
                 Done
               </button>
@@ -395,7 +395,7 @@ export function RescueTokenModal({
                     setRecipient('');
                     setErrorMessage(null);
                   }}
-                  className="w-full h-10 px-0 bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 appearance-none focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-all cursor-pointer pr-8"
+                  className="w-full h-10 px-0 bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none text-[16px] font-medium text-gray-900 dark:text-gray-100 appearance-none focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-all cursor-pointer pr-8"
                 >
                   {chains.map((chain) => (
                     <option key={chain.id} value={chain.id} className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100">
@@ -423,7 +423,7 @@ export function RescueTokenModal({
                 onChange={(e) => setTokenAddress(e.target.value)}
                 placeholder={selectedChain.example}
                 className={cn(
-                  'w-full h-10 px-0 bg-transparent border-0 border-b rounded-none text-xs font-mono text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-0 transition-all',
+                  'w-full h-10 px-0 bg-transparent border-0 border-b rounded-none text-[16px] font-mono text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-0 transition-all',
                   tokenAddress && !isTokenValid
                     ? 'border-red-500 focus:border-red-500'
                     : 'border-[#DADDE1] dark:border-[#2f3032] focus:border-[#9747FF]'
@@ -452,7 +452,7 @@ export function RescueTokenModal({
                 onChange={(e) => setRecipient(e.target.value)}
                 placeholder="Paste destination wallet address"
                 className={cn(
-                  'w-full h-10 px-0 bg-transparent border-0 border-b rounded-none text-xs font-mono text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-0 transition-all',
+                  'w-full h-10 px-0 bg-transparent border-0 border-b rounded-none text-[16px] font-mono text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-0 transition-all',
                   (recipient && !isRecipientValid) || isSelfSend
                     ? 'border-red-500 focus:border-red-500'
                     : 'border-[#DADDE1] dark:border-[#2f3032] focus:border-[#9747FF]'
@@ -496,7 +496,7 @@ export function RescueTokenModal({
             type="button"
             onClick={handleRescueSubmit}
             disabled={!isFormValid || isSubmitting}
-            className="w-full h-12 bg-[#9747FF] hover:bg-[#8535ed] text-white font-semibold rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-semibold rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
           >
             {isSubmitting ? (
               <>

@@ -120,7 +120,7 @@ export function CreatorCard({ creator, onViewProfile, onBook }: CreatorCardProps
                 variant="outline"
                 size="sm"
                 onClick={handleView}
-                className="w-full border-gray-200 text-[10px] sm:text-xs h-7 sm:h-8 font-medium hover:text-[#9747FF] hover:border-[#9747FF]"
+                className="w-full border-gray-200 text-[16px] h-[56px] font-medium hover:text-[#9747FF] hover:border-[#9747FF]"
               >
                 View your profile
               </Button>
@@ -130,14 +130,14 @@ export function CreatorCard({ creator, onViewProfile, onBook }: CreatorCardProps
                   variant="outline"
                   size="sm"
                   onClick={handleView}
-                  className="flex-1 border-gray-200 text-[10px] sm:text-xs h-7 sm:h-8"
+                  className="flex-1 border-gray-200 text-[16px] h-[56px]"
                 >
                   View
                 </Button>
                 <Button
                   size="sm"
                   onClick={handleBook}
-                  className="flex-1 bg-[#9747FF] hover:bg-[#8534f0] text-white text-[10px] sm:text-xs h-7 sm:h-8"
+                  className="flex-1 bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] h-[56px]"
                 >
                   Book
                 </Button>

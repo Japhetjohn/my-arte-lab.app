@@ -325,7 +325,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                 placeholder="e.g. Brand identity and design system"
                 value={form.serviceTitle}
                 onChange={(e) => setForm({ ...form, serviceTitle: e.target.value })}
-                className="h-10 text-sm"
+                className="h-[56px] text-[16px]"
               />
             </div>
 
@@ -340,7 +340,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
                 placeholder="e.g. Graphic design, 3D art, video"
-                className="h-10 text-sm"
+                className="h-[56px] text-[16px]"
               />
             </div>
 
@@ -356,7 +356,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                 placeholder="Describe your goals, visual style, key requirements, references, and what you expect from the creator..."
                 value={form.serviceDescription}
                 onChange={(e) => setForm({ ...form, serviceDescription: e.target.value })}
-                className="text-sm resize-none"
+                className="text-[16px] resize-none"
               />
             </div>
 
@@ -376,7 +376,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                   variant="outline"
                   size="sm"
                   onClick={handleAddDeliverable}
-                  className="h-7 text-xs rounded-full border-[#DADDE1] dark:border-[#2f3032] text-[#9747FF] hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                  className="h-[56px] text-[16px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[#9747FF] hover:bg-purple-50 dark:hover:bg-purple-950/40"
                 >
                   <Plus className="w-3.5 h-3.5 mr-1" />
                   Add item
@@ -412,14 +412,14 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                           placeholder="Deliverable title (e.g. Primary logo vector)"
                           value={item.title}
                           onChange={(e) => handleDeliverableChange(index, 'title', e.target.value)}
-                          className="h-8 text-xs"
+                          className="h-[56px] text-[16px]"
                         />
                       </div>
                       <div>
                         <select
                           value={item.format}
                           onChange={(e) => handleDeliverableChange(index, 'format', e.target.value)}
-                          className="w-full h-8 text-xs bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none px-0 py-1 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-colors"
+                          className="w-full h-8 text-[16px] bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none px-0 py-1 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-colors"
                         >
                           {DELIVERABLE_FORMATS.map((fmt) => (
                             <option key={fmt} value={fmt} className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100">
@@ -435,7 +435,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                       placeholder="Requirements or acceptance criteria (optional)"
                       value={item.description}
                       onChange={(e) => handleDeliverableChange(index, 'description', e.target.value)}
-                      className="h-8 text-xs"
+                      className="h-[56px] text-[16px]"
                     />
                   </div>
                 ))}
@@ -462,7 +462,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                       variant="line"
                       value={form.startDate}
                       onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                      className="pl-6 h-9 text-xs"
+                      className="pl-6 h-[56px] text-[16px]"
                     />
                   </div>
                 </div>
@@ -476,7 +476,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                       variant="line"
                       value={form.endDate}
                       onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                      className="pl-6 h-9 text-xs"
+                      className="pl-6 h-[56px] text-[16px]"
                     />
                   </div>
                 </div>
@@ -499,7 +499,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                   placeholder="e.g. 250"
                   value={form.amount}
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                  className="pl-6 h-10 text-sm font-semibold"
+                  className="pl-6 h-[56px] text-[16px] font-semibold"
                 />
               </div>
 
@@ -546,7 +546,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                   size="sm"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading}
-                  className="h-7 text-xs rounded-full border-[#DADDE1] dark:border-[#2f3032] text-[#9747FF]"
+                  className="h-[56px] text-[16px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[#9747FF]"
                 >
                   {isUploading ? (
                     <Spinner size="sm" variant="primary" className="mr-1" />
@@ -601,7 +601,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                 placeholder="Preferred communication channels, revision preferences, or other notes..."
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                className="text-xs resize-none"
+                className="text-[16px] resize-none"
               />
             </div>
           </div>
@@ -721,7 +721,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
           size="sm"
           onClick={() => setCurrentStep((prev) => (prev - 1) as any)}
           disabled={isLoading}
-          className="rounded-full border-[#DADDE1] dark:border-[#2f3032] text-[11px] sm:text-xs font-semibold h-7.5 sm:h-8 px-3 sm:px-4 cursor-pointer"
+          className="rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[16px] font-semibold h-[56px] px-3 sm:px-4 cursor-pointer"
         >
           <ChevronLeft className="w-3.5 h-3.5 mr-1" />
           Back
@@ -733,7 +733,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
           size="sm"
           onClick={handleClose}
           disabled={isLoading}
-          className="rounded-full text-[11px] sm:text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 h-7.5 sm:h-8 px-3 cursor-pointer"
+          className="rounded-[10px] text-[16px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 h-[56px] px-3 cursor-pointer"
         >
           Cancel
         </Button>
@@ -744,7 +744,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
           type="button"
           size="sm"
           onClick={handleNextStep}
-          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[11px] sm:text-xs font-semibold rounded-full h-7.5 sm:h-8 px-3.5 sm:px-5 cursor-pointer shadow-xs"
+          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold rounded-[10px] h-[56px] px-3.5 sm:px-5 cursor-pointer shadow-xs"
         >
           Continue
           <ChevronRight className="w-3.5 h-3.5 ml-1" />
@@ -755,7 +755,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
           size="sm"
           onClick={handleSubmitBooking}
           disabled={isLoading}
-          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[11px] sm:text-xs font-semibold rounded-full h-7.5 sm:h-8 px-4 sm:px-6 cursor-pointer shadow-xs"
+          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold rounded-[10px] h-[56px] px-4 sm:px-6 cursor-pointer shadow-xs"
         >
           {isLoading ? (
             <>

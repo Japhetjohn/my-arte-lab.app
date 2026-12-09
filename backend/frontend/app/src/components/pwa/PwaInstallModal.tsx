@@ -219,7 +219,7 @@ export function PwaInstallModal({
                 type="button"
                 variant="outline"
                 onClick={handleManualClose}
-                className="flex-1 sm:flex-none text-xs h-9 px-4 rounded-xl border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none text-[16px] h-[56px] px-4 rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
               >
                 Cancel
               </Button>
@@ -227,7 +227,7 @@ export function PwaInstallModal({
               <Button
                 type="button"
                 onClick={handleInstallClick}
-                className="flex-1 sm:flex-none text-xs font-semibold h-9 px-5 rounded-xl bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                className="flex-1 sm:flex-none text-[16px] font-semibold h-[56px] px-5 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Install</span>
@@ -237,7 +237,7 @@ export function PwaInstallModal({
             <Button
               type="button"
               onClick={handleManualClose}
-              className="w-full text-xs font-semibold h-9 px-4 rounded-xl bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-xs transition-colors cursor-pointer flex items-center justify-center"
+              className="w-full text-[16px] font-semibold h-[56px] px-4 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-xs transition-colors cursor-pointer flex items-center justify-center"
             >
               <span>{effectiveMode === 'installed' ? 'Close' : 'Got it'}</span>
             </Button>

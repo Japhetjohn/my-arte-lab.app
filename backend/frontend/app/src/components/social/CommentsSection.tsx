@@ -213,7 +213,7 @@ export function CommentsSection({
             type="button"
             onClick={() => setSortOrder('latest')}
             className={cn(
-              'px-2.5 py-0.5 rounded-md transition-all cursor-pointer',
+              'min-h-[44px] px-2.5 rounded-[10px] transition-all cursor-pointer',
               sortOrder === 'latest'
                 ? 'bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 shadow-2xs font-semibold'
                 : 'hover:text-gray-900 dark:hover:text-gray-200'
@@ -225,7 +225,7 @@ export function CommentsSection({
             type="button"
             onClick={() => setSortOrder('popular')}
             className={cn(
-              'px-2.5 py-0.5 rounded-md transition-all cursor-pointer',
+              'min-h-[44px] px-2.5 rounded-[10px] transition-all cursor-pointer',
               sortOrder === 'popular'
                 ? 'bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 shadow-2xs font-semibold'
                 : 'hover:text-gray-900 dark:hover:text-gray-200'
@@ -272,7 +272,7 @@ export function CommentsSection({
               }}
               placeholder="Write a comment..."
               rows={2}
-              className="w-full resize-none border-none bg-transparent text-xs sm:text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none p-0"
+              className="w-full resize-none border-none bg-transparent text-[16px] text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none p-0"
             />
 
             <div className="flex items-center justify-between pt-1.5 border-t border-gray-200/50 dark:border-gray-700/50 mt-1">
@@ -288,7 +288,7 @@ export function CommentsSection({
               <Button
                 type="submit"
                 disabled={isSubmitting || !commentText.trim()}
-                className="bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-lg px-3 py-1 text-xs font-semibold h-auto shadow-2xs disabled:opacity-50"
+                className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] px-3 text-[15px] font-semibold h-auto shadow-2xs disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <Spinner size="xs" variant="white" />
