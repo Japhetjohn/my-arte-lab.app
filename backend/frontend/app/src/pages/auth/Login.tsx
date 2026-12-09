@@ -158,21 +158,22 @@ export function Login() {
       title="Good to see you"
       subtitle="Sign in to pick up where you left off."
       illustration="/images/auth-illustration.svg"
+      compactDesktopBrand
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 lg:space-y-5">
         {/* Email Input */}
-        <div className="space-y-1.5">
-          <Label htmlFor="email" className="text-xs font-semibold text-gray-700">
+        <div className="space-y-1.5 lg:space-y-2">
+          <Label htmlFor="email" className="text-xs lg:text-sm font-semibold text-gray-700">
             Email
           </Label>
           <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <Mail className="absolute left-3.5 lg:left-4 top-1/2 -translate-y-1/2 w-4 h-4 lg:w-[18px] lg:h-[18px] text-gray-400 pointer-events-none" />
             <Input
               id="email"
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
-              className="pl-10 h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm"
+              className="pl-10 h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm lg:h-14 lg:pl-12 lg:rounded-lg lg:border-gray-300 lg:text-base"
               {...register('email')}
             />
           </div>
@@ -182,16 +183,16 @@ export function Login() {
         </div>
 
         {/* Password Input with show/hide control */}
-        <div className="space-y-1.5">
-          <Label htmlFor="password" className="text-xs font-semibold text-gray-700">
+        <div className="space-y-1.5 lg:space-y-2">
+          <Label htmlFor="password" className="text-xs lg:text-sm font-semibold text-gray-700">
             Password
           </Label>
           <PasswordInput
             id="password"
             autoComplete="current-password"
             placeholder="Your password"
-            leftIcon={<Lock className="w-4 h-4" />}
-            className="h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm"
+            leftIcon={<Lock className="w-4 h-4 lg:w-[18px] lg:h-[18px]" />}
+            className="h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm lg:h-14 lg:pl-12 lg:pr-12 lg:rounded-lg lg:border-gray-300 lg:text-base"
             {...register('password')}
           />
           {errors.password && (
@@ -202,7 +203,7 @@ export function Login() {
           <div className="flex justify-end pt-1">
             <Link
               to="/forgot-password"
-              className="text-xs font-medium text-[#9747FF] hover:text-[#8534f0] hover:underline transition-colors"
+              className="text-xs lg:text-sm font-medium text-[#9747FF] hover:text-[#8534f0] hover:underline transition-colors"
             >
               Forgot password?
             </Link>
@@ -213,7 +214,7 @@ export function Login() {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full h-11 sm:h-12 bg-[#9747FF] hover:bg-[#8534f0] active:bg-[#7427dc] text-white font-semibold text-sm sm:text-base rounded-xl transition-all shadow-2xs hover:shadow-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer mt-1"
+          className="w-full h-11 sm:h-12 bg-[#9747FF] hover:bg-[#8534f0] active:bg-[#7427dc] text-white font-semibold text-sm sm:text-base rounded-xl transition-all shadow-2xs hover:shadow-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer mt-1 lg:mt-2 lg:h-14 lg:rounded-lg lg:text-[17px]"
         >
           {isLoading ? (
             <>
@@ -226,7 +227,7 @@ export function Login() {
         </button>
 
         {/* Subtle divider labelled "or" */}
-        <div className="relative my-4 sm:my-5">
+        <div className="relative my-4 sm:my-5 lg:my-6">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-gray-200" />
           </div>
@@ -236,10 +237,14 @@ export function Login() {
         </div>
 
         {/* Full-width Continue with Google button */}
-        <GoogleAuthButton text="Continue with Google" disabled={isLoading} />
+        <GoogleAuthButton
+          text="Continue with Google"
+          disabled={isLoading}
+          className="lg:h-14 lg:rounded-lg lg:border-gray-300 lg:text-[17px]"
+        />
 
         {/* Account navigation link */}
-        <p className="text-center text-xs sm:text-sm text-gray-500 pt-3 sm:pt-4">
+        <p className="text-center text-xs sm:text-sm text-gray-500 pt-3 sm:pt-4 lg:pt-3">
           Don&apos;t have an account?{' '}
           <Link
             to={
