@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { getAvatarUrl } from '@/lib/imageUrl';
+import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { SidebarNav } from './Sidebar';
 
 /*
@@ -118,7 +119,9 @@ export function AppSidebar() {
   const { user } = useAuth();
   const displayName =
     user?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Your account';
-  const handle = user?.email ? `@${user.email.split('@')[0]}` : '';
+  const username = (user as { username?: string } | null)?.username;
+  const handle = username ? `@${username}` : '';
+  const isVerified = !!(user?.isVerified || (user as { isFounder?: boolean } | null)?.isFounder);
 
   return (
     <>
@@ -129,8 +132,11 @@ export function AppSidebar() {
         >
           <RailAvatar src={user.avatar} name={displayName} size={40} />
           <span className="min-w-0">
-            <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{displayName}</span>
-            <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[15px] font-semibold text-gray-900 dark:text-gray-100 truncate">{displayName}</span>
+              {isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
+            </span>
+            <span className="block text-[13px] text-gray-500 dark:text-gray-400 truncate">
               {user.role === 'creator' ? 'Creator' : 'Client'}
               {handle && ` · ${handle}`}
             </span>

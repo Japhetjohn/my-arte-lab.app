@@ -39,6 +39,8 @@ function AppContent() {
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const { user, isAuthenticated, isLoading, logout } = useAuth();
+  // Must run on every render (before the early returns below) to keep React's hook order stable.
+  const { isDark } = useTheme();
 
   // PWA Service Worker & Install Prompt Controller
   useServiceWorker();
@@ -296,8 +298,6 @@ function AppContent() {
         );
     }
   };
-
-  const { isDark } = useTheme();
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#121212] text-gray-900 dark:text-gray-100 transition-colors duration-150">

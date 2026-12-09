@@ -121,17 +121,9 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
   const [showCancelVerifyDialog, setShowCancelVerifyDialog] = useState(false);
 
   // Single authoritative verification status from backend
-  const isVerifiedLive = (() => {
-    if (!creator) return false;
-    if ((creator as any).isFounder) return true;
-    if (creator.verificationSubscription?.expiresAt) {
-      return (
-        new Date(creator.verificationSubscription.expiresAt).getTime() > Date.now() &&
-        creator.verificationSubscription.active !== false
-      );
-    }
-    return !!creator.isVerified;
-  })();
+  // The API computes isVerified with the authoritative rule (founders, active subscriptions, expiry);
+  // re-deriving it here from subscription dates disagreed with the rest of the app.
+  const isVerifiedLive = !!creator && (!!creator.isVerified || !!(creator as any).isFounder);
 
   // Fetch creator's posts
   const fetchCreatorPosts = useCallback(async (targetId: string) => {

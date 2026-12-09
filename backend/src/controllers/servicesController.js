@@ -55,47 +55,42 @@ function calculatePostScore({ post, tab, userBlockedIds, targetCategory }) {
 }
 
 /**
- * Creator-exposure balancing:
- * 1. Prevents more than 2 consecutive posts from the same creator.
- * 2. Caps a single creator's share of page 1 to <= 25% (when >= 4 creators exist).
- * 3. Reserves exploration slots for underexposed creators.
+ * Creator-exposure balancing (keeps ranking order, only re-orders to spread creators):
+ * 1. Prefers a different creator from the previous post; never 3 in a row unless nothing else is left.
+ * 2. Caps a single creator's share of page 1: at most 2 posts when >= 6 creators exist
+ *    (max(2, 25%) when 4-5 exist), so a few prolific accounts cannot fill the first screen.
+ * 3. When every remaining candidate is constrained, relaxes the rules and takes the best-scored post.
  */
 function balanceCreatorExposure(rankedPosts, limitNum) {
   if (rankedPosts.length <= 1) return rankedPosts;
 
   const distinctCreators = new Set(rankedPosts.map(p => p.creator._id.toString()));
-  const maxCreatorShare = distinctCreators.size >= 4 ? Math.max(2, Math.floor(limitNum * 0.25)) : limitNum;
+  const maxCreatorShare =
+    distinctCreators.size >= 6 ? 2
+      : distinctCreators.size >= 4 ? Math.max(2, Math.floor(limitNum * 0.25))
+        : limitNum;
 
   const balanced = [];
   const creatorCounts = new Map();
   const remaining = [...rankedPosts];
 
-  while (remaining.length > 0 && balanced.length < rankedPosts.length) {
-    let candidateIndex = -1;
-
+  const pick = (allowRepeatOfLast) => {
+    const last1 = balanced.length > 0 ? balanced[balanced.length - 1].creator._id.toString() : null;
+    const last2 = balanced.length > 1 ? balanced[balanced.length - 2].creator._id.toString() : null;
     for (let i = 0; i < remaining.length; i++) {
-      const candidate = remaining[i];
-      const cId = candidate.creator._id.toString();
-      const currentCount = creatorCounts.get(cId) || 0;
-
-      // Check consecutive posts constraint (max 2 consecutive from same creator)
-      const last1 = balanced.length > 0 ? balanced[balanced.length - 1].creator._id.toString() : null;
-      const last2 = balanced.length > 1 ? balanced[balanced.length - 2].creator._id.toString() : null;
-      const wouldBeThirdConsecutive = (last1 === cId && last2 === cId);
-
-      // Check first-page cap constraint
-      const exceedsFirstPageShare = (balanced.length < limitNum && currentCount >= maxCreatorShare);
-
-      if (!wouldBeThirdConsecutive && !exceedsFirstPageShare) {
-        candidateIndex = i;
-        break;
-      }
+      const cId = remaining[i].creator._id.toString();
+      const exceedsFirstPageShare = balanced.length < limitNum && (creatorCounts.get(cId) || 0) >= maxCreatorShare;
+      if (exceedsFirstPageShare) continue;
+      if (cId === last1 && (!allowRepeatOfLast || cId === last2)) continue;
+      return i;
     }
+    return -1;
+  };
 
-    // If all candidates are temporarily constrained, relax the constraint and pick the highest scored
-    if (candidateIndex === -1) {
-      candidateIndex = 0;
-    }
+  while (remaining.length > 0) {
+    let candidateIndex = pick(false);
+    if (candidateIndex === -1) candidateIndex = pick(true);
+    if (candidateIndex === -1) candidateIndex = 0;
 
     const [selected] = remaining.splice(candidateIndex, 1);
     balanced.push(selected);

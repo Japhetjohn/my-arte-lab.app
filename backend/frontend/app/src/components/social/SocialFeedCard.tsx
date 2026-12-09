@@ -4,7 +4,6 @@ import {
   ThumbsUp,
   MessageCircle,
   Forward,
-  Globe,
   MoreHorizontal,
   Copy,
   Calendar,
@@ -27,6 +26,7 @@ import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
 import { isPostAuthor } from '@/lib/ownership';
 import { CommentsSection } from './CommentsSection';
 import { cn } from '@/lib/utils';
+import { formatCategory } from '@/lib/formatCategory';
 
 export interface FeedPost {
   _id: string;
@@ -130,6 +130,10 @@ function renderCaptionWithLinks(text: string) {
   });
 }
 
+// Like / Comment / Share share one size and shape (44px touch target, login-style corners).
+const ACTION_BUTTON_CLASS =
+  'min-h-[44px] flex-1 flex items-center justify-center gap-2 px-2 rounded-[10px] text-[15px] font-medium transition-colors cursor-pointer select-none active:scale-95';
+
 export function SocialFeedCard({
   post,
   className,
@@ -198,6 +202,18 @@ export function SocialFeedCard({
 
   // Caption expansion state
   const [isCaptionExpanded, setIsCaptionExpanded] = useState(false);
+  // Whether the clamped caption actually hides text (measured, so short captions never show "Read more").
+  const [isCaptionClamped, setIsCaptionClamped] = useState(false);
+  const captionRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = captionRef.current;
+    if (!el || isCaptionExpanded) return;
+    const measure = () => setIsCaptionClamped(el.scrollHeight - el.clientHeight > 2);
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [isCaptionExpanded]);
 
   // Horizontal Swipeable Gallery Index (no arrows)
   const [activeGalleryIndex, setActiveGalleryIndex] = useState(0);
@@ -454,13 +470,12 @@ export function SocialFeedCard({
     (post.creator as any)?.seoSlug ||
     '';
 
-  // Calculate if caption requires truncation
-  // Text-only: first 5 lines visible + "Read more"
-  // With images: first 3 lines visible + "...see more"
-  const isLongCaption = hasImages
-    ? descriptionText.length > 140 || descriptionText.split('\n').length > 3
-    : descriptionText.length > 280 || descriptionText.split('\n').length > 5;
+  const creatorSpecialty = (() => {
+    const raw = (post.creator as any)?.category ?? post.creator?.categories?.[0];
+    return formatCategory(raw);
+  })();
 
+  // Captions clamp to 3 lines with media, 5 without; Read more appears only when text is actually hidden.
   if (isDeleted) {
     return null;
   }
@@ -470,19 +485,19 @@ export function SocialFeedCard({
       id={`post-${serviceId}`}
       ref={cardRef}
       className={cn(
-        'w-full bg-white dark:bg-[#18191a] border-b border-[#DADDE1] dark:border-[#2f3032] transition-colors',
-        isHighlighted && 'ring-2 ring-[#9747FF]/70 bg-purple-50/20 dark:bg-purple-950/20 rounded-md',
+        'w-full bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-xl overflow-hidden transition-colors',
+        isHighlighted && 'ring-2 ring-[#9747FF]/70',
         className
       )}
     >
       {/* 1. Creator Identity and Post Controls Row */}
-      <div className="px-4 pt-3.5 pb-2 flex items-center justify-between">
+      <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-3">
         <a
           href={`/creators/${post.creator._id}`}
-          className="flex items-center gap-2.5 sm:gap-3 group cursor-pointer min-w-0"
+          className="flex items-center gap-3 group cursor-pointer min-w-0"
         >
           {/* Creator Avatar */}
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 flex items-center justify-center shrink-0 border border-gray-200/80 dark:border-gray-700 group-hover:ring-2 group-hover:ring-[#9747FF]/30 transition-all">
+          <div className="w-11 h-11 rounded-full overflow-hidden bg-gray-100 dark:bg-white/10 flex items-center justify-center shrink-0">
             {post.creator.avatar ? (
               <img
                 src={getAvatarUrl(post.creator.avatar)}
@@ -490,7 +505,7 @@ export function SocialFeedCard({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <span className="text-[#9747FF] font-bold text-sm sm:text-base">
+              <span className="text-gray-600 dark:text-gray-300 font-semibold text-base">
                 {creatorInitial}
               </span>
             )}
@@ -500,27 +515,20 @@ export function SocialFeedCard({
           <div className="flex flex-col min-w-0">
             {/* First line: Display name + Verification badge */}
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-bold text-[15px] sm:text-base text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors leading-tight truncate">
+              <span className="font-semibold text-[16px] text-gray-900 dark:text-gray-100 group-hover:underline leading-tight truncate">
                 {creatorDisplayName}
               </span>
               {post.creator.isVerified && (
-                <VerifiedBadge className="w-4 h-4 shrink-0 inline-block align-middle" showTooltip={false} />
+                <VerifiedBadge size="md" showTooltip={false} />
               )}
             </div>
 
-            {/* Second line: Username/handle directly underneath */}
-            {creatorUsername && (
-              <span className="text-xs text-gray-500 dark:text-gray-400 font-normal leading-tight truncate mt-0.5">
-                @{creatorUsername}
-              </span>
-            )}
-
-            {/* Timestamp & Public Visibility Globe */}
-            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-gray-400 dark:text-gray-400 leading-none mt-1">
-              <span>{formatTimestamp(post.createdAt)}</span>
-              <span>•</span>
-              <Globe className="w-3 h-3 text-gray-400 shrink-0" aria-label="Public artwork" />
-            </div>
+            {/* Second line: specialty (or handle) and time */}
+            <span className="text-[13px] text-gray-500 dark:text-gray-400 leading-tight truncate mt-1">
+              {creatorSpecialty || (creatorUsername ? `@${creatorUsername}` : 'Creator')}
+              <span aria-hidden="true"> · </span>
+              <time dateTime={String(post.createdAt)}>{formatTimestamp(post.createdAt)}</time>
+            </span>
           </div>
         </a>
 
@@ -530,7 +538,7 @@ export function SocialFeedCard({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="p-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors cursor-pointer outline-none focus:outline-none"
+                className="w-10 h-10 -mr-2 flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
                 aria-label="Artwork options"
               >
                 <MoreHorizontal className="w-5 h-5 stroke-[2]" />
@@ -587,10 +595,11 @@ export function SocialFeedCard({
 
       {/* 2. Caption and Description */}
       {descriptionText && (
-        <div className={cn('px-4 pt-1', hasImages ? 'pb-2.5' : 'pb-4')}>
+        <div className={cn('px-4 pt-1', hasImages ? 'pb-3' : 'pb-4')}>
           <p
+            ref={captionRef}
             className={cn(
-              'text-[15px] sm:text-base text-gray-900 dark:text-gray-100 leading-relaxed whitespace-pre-line break-words',
+              'text-[15px] sm:text-[16px] text-gray-800 dark:text-gray-100 leading-[1.6] whitespace-pre-line break-words',
               !isCaptionExpanded && (hasImages ? 'line-clamp-3' : 'line-clamp-5')
             )}
           >
@@ -598,21 +607,23 @@ export function SocialFeedCard({
           </p>
 
           {/* "...see more" (with images) or "Read more" (text-only 5-line limit) */}
-          {isLongCaption && !isCaptionExpanded && (
+          {isCaptionClamped && !isCaptionExpanded && (
             <button
               type="button"
               onClick={() => setIsCaptionExpanded(true)}
-              className="text-[14px] sm:text-[15px] font-semibold text-gray-500 dark:text-gray-400 hover:text-[#9747FF] cursor-pointer mt-0.5 inline-block"
+              aria-expanded={false}
+              className="mt-1 text-[15px] font-semibold text-gray-600 dark:text-gray-300 hover:text-[#9747FF] cursor-pointer"
             >
-              {hasImages ? '...see more' : 'Read more'}
+              Read more
             </button>
           )}
 
-          {isLongCaption && isCaptionExpanded && (
+          {isCaptionClamped && isCaptionExpanded && (
             <button
               type="button"
               onClick={() => setIsCaptionExpanded(false)}
-              className="text-xs font-medium text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer mt-1 block"
+              aria-expanded={true}
+              className="mt-1 text-[15px] font-semibold text-gray-600 dark:text-gray-300 hover:text-[#9747FF] cursor-pointer"
             >
               Show less
             </button>
@@ -626,7 +637,7 @@ export function SocialFeedCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                className="text-xs sm:text-sm text-[#9747FF] hover:underline break-all inline-block"
+                className="text-[15px] text-[#9747FF] hover:underline break-all inline-block"
               >
                 {post.directLink}
               </a>
@@ -644,7 +655,7 @@ export function SocialFeedCard({
               <img
                 src={getImageUrl(images[0])}
                 alt={post.title || 'Artwork'}
-                className="w-full h-auto max-h-[620px] object-cover sm:object-contain"
+                className="w-full h-auto max-h-[620px] object-contain"
                 loading="lazy"
               />
             </div>
@@ -709,7 +720,7 @@ export function SocialFeedCard({
                     <img
                       src={getImageUrl(imgUrl)}
                       alt={post.title || `Artwork ${idx + 1}`}
-                      className="w-full h-auto max-h-[620px] object-cover sm:object-contain pointer-events-none select-none"
+                      className="w-full h-auto max-h-[620px] object-contain pointer-events-none select-none"
                       draggable={false}
                       loading={idx === 0 ? 'eager' : 'lazy'}
                     />
@@ -766,7 +777,7 @@ export function SocialFeedCard({
           onClick={handleToggleLike}
           disabled={isLiking}
           className={cn(
-            'flex-1 flex items-center justify-center gap-2 py-2 px-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer select-none active:scale-95',
+            ACTION_BUTTON_CLASS,
             isLiked
               ? 'text-[#9747FF] hover:bg-purple-50/70 dark:hover:bg-purple-950/40 font-semibold'
               : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-gray-100 active:bg-gray-200/60'
@@ -775,7 +786,7 @@ export function SocialFeedCard({
         >
           <ThumbsUp
             className={cn(
-              'w-4 h-4 sm:w-4.5 sm:h-4.5 transition-transform duration-200',
+              'w-[18px] h-[18px] transition-transform duration-200',
               isLiked ? 'fill-[#9747FF] text-[#9747FF] scale-110' : 'text-gray-500 dark:text-gray-400'
             )}
           />
@@ -787,14 +798,14 @@ export function SocialFeedCard({
           type="button"
           onClick={() => setShowComments((prev) => !prev)}
           className={cn(
-            'min-h-[44px] flex-1 flex items-center justify-center gap-2 px-2 rounded-[10px] text-[15px] font-medium transition-colors cursor-pointer select-none active:scale-95',
+            ACTION_BUTTON_CLASS,
             showComments
               ? 'text-[#9747FF] bg-purple-50/60 dark:bg-purple-950/40 font-semibold'
               : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-gray-100 active:bg-gray-200/60'
           )}
           aria-label="View comments"
         >
-          <MessageCircle className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-gray-500 dark:text-gray-400" />
+          <MessageCircle className="w-[18px] h-[18px] text-gray-500 dark:text-gray-400" />
           <span>{commentsCount > 0 ? formatCount(commentsCount) : 'Comment'}</span>
         </button>
 
@@ -802,10 +813,10 @@ export function SocialFeedCard({
         <button
           type="button"
           onClick={handleShare}
-          className="flex-1 flex items-center justify-center gap-2 py-2 px-2 rounded-lg text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-gray-100 active:bg-gray-200/60 transition-colors cursor-pointer select-none active:scale-95"
+          className={cn(ACTION_BUTTON_CLASS, 'text-gray-600 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-gray-100 active:bg-gray-200/60')}
           aria-label="Share post"
         >
-          <Forward className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-gray-500 dark:text-gray-400" />
+          <Forward className="w-[18px] h-[18px] text-gray-500 dark:text-gray-400" />
           <span>Share</span>
         </button>
       </div>

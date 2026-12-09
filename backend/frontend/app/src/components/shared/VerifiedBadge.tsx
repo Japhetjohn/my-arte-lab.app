@@ -9,51 +9,49 @@ interface VerifiedBadgeProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
+// Scalloped seal: reads clearly as a verification mark at 14–20px, unlike a detailed illustration.
+const SEAL_PATH =
+  'M12 .8Q14.43 2.91 17.6 2.3Q18.65 5.35 21.7 6.4Q21.09 9.57 23.2 12Q21.09 14.43 21.7 17.6Q18.65 18.65 17.6 21.7Q14.43 21.09 12 23.2Q9.57 21.09 6.4 21.7Q5.35 18.65 2.3 17.6Q2.91 14.43 .8 12Q2.91 9.57 2.3 6.4Q5.35 5.35 6.4 2.3Q9.57 2.91 12 .8Z';
+
+const SIZE_PX = { sm: 14, md: 16, lg: 20 } as const;
+
 export function VerifiedBadge({ className, expiresAt, showTooltip = true, onClick, size = 'md' }: VerifiedBadgeProps) {
-  const formatExpiry = (dateStr?: string) => {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
+  const label = expiresAt
+    ? `Verified until ${new Date(expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+    : 'Verified';
+  const px = SIZE_PX[size];
 
-  const tooltipText = expiresAt
-    ? `Verified until ${formatExpiry(expiresAt)}`
-    : 'Verified Creator';
-
-  const sizePixels = size === 'sm' ? 14 : size === 'lg' ? 18 : 16;
-
-  const sizeClasses = {
-    sm: 'w-3.5 h-3.5 max-w-[14px] max-h-[14px]',
-    md: 'w-4 h-4 max-w-[16px] max-h-[16px]',
-    lg: 'w-[18px] h-[18px] max-w-[18px] max-h-[18px]',
-  };
-
-  const img = (
-    <img 
-      src="/images/verified-badge.png" 
-      alt="Verified" 
-      style={{ width: `${sizePixels}px`, height: `${sizePixels}px`, minWidth: `${sizePixels}px`, minHeight: `${sizePixels}px` }}
-      className={cn('inline-block cursor-pointer shrink-0 align-middle object-contain', sizeClasses[size], className)}
+  const badge = (
+    <svg
+      viewBox="0 0 24 24"
+      width={px}
+      height={px}
+      role="img"
+      aria-label={label}
       onClick={onClick}
-    />
+      // Explicit width/height props set the default size; a w-/h- class passed by the caller still wins.
+      className={cn('inline-block shrink-0 align-middle', onClick && 'cursor-pointer', className)}
+    >
+      <path d={SEAL_PATH} fill="#1D9BF0" />
+      <path
+        d="M7.6 12.3l2.9 2.9 5.9-6.1"
+        fill="none"
+        stroke="#fff"
+        strokeWidth={2.3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 
-  if (!showTooltip) {
-    return img;
-  }
+  if (!showTooltip) return badge;
 
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger asChild>
-          {img}
-        </TooltipTrigger>
+        <TooltipTrigger asChild>{badge}</TooltipTrigger>
         <TooltipContent>
-          <p>{tooltipText}</p>
+          <p>{label}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

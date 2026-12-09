@@ -15,6 +15,7 @@ import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import { NAV, formatBadge, type NavDestination } from './navConfig';
 import { Wordmark } from './Wordmark';
+import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 
 interface TopNavigationProps {
   user: UserType | null;
@@ -36,6 +37,7 @@ export function TopNavigation({
   onLogout,
   onNavigate,
 }: TopNavigationProps) {
+  const isVerifiedUser = !!(user?.isVerified || (user as { isFounder?: boolean } | null)?.isFounder);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileSearchQuery, setMobileSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -150,15 +152,19 @@ export function TopNavigation({
               profileActive ? 'border-[#9747FF]' : 'border-gray-200 dark:border-gray-700'
             )}
           />
-          <span className="hidden lg:block max-w-[140px] truncate text-sm font-medium text-gray-800 dark:text-gray-200">
-            {user?.name || 'Account'}
+          <span className="hidden lg:flex items-center gap-1 max-w-[160px] text-sm font-medium text-gray-800 dark:text-gray-200">
+            <span className="truncate">{user?.name || 'Account'}</span>
+            {isVerifiedUser && <VerifiedBadge size="sm" showTooltip={false} />}
           </span>
           <ChevronDown className="hidden lg:block w-4 h-4 text-gray-400" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-60 p-1.5 rounded-xl">
         <DropdownMenuLabel className="px-2.5 py-2 font-normal">
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{user?.name || 'Account'}</p>
+          <p className="flex items-center gap-1.5 text-[15px] font-semibold text-gray-900 dark:text-gray-100 min-w-0">
+            <span className="truncate">{user?.name || 'Account'}</span>
+            {isVerifiedUser && <VerifiedBadge size="sm" showTooltip={false} />}
+          </p>
           {user?.email && <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{user.email}</p>}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

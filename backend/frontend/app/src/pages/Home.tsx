@@ -16,7 +16,6 @@ import { useSEO } from '@/hooks/useSEO';
 import { PostComposer } from '@/components/social/PostComposer';
 import { PostOpportunityModal } from '@/components/opportunities/PostOpportunityModal';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
-import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import {
   Drawer,
   DrawerContent,
@@ -27,11 +26,14 @@ import { socialService, creatorService } from '@/lib/api';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import type { Creator } from '@/types';
-import { AppSidebar, RailSection, RailText, RailAvatar } from '@/components/layout/Rail';
+import { AppSidebar, RailSection, RailText } from '@/components/layout/Rail';
+import { OpenOpportunities, FeaturedCreators, RecentWork } from '@/components/home/HomeRail';
+import { rotateFeatured } from '@/lib/homeFeed';
 
 export function Home() {
   const { user } = useAuth();
   const isClient = user?.role === 'client';
+  const isCreatorAccount = user?.role === 'creator';
   const { isStandalone, openInstallFlow } = usePwaInstall();
   const [isClientPostModalOpen, setIsClientPostModalOpen] = useState(false);
 
@@ -50,7 +52,7 @@ export function Home() {
 
   // Invariant: Exclude current user from suggested creators
   const displayedSuggestedCreators = useMemo(() => {
-    return suggestedCreators.filter((c) => !isSameAccount(user, c));
+    return rotateFeatured(suggestedCreators.filter((c) => !isSameAccount(user, c)), 5, 2);
   }, [suggestedCreators, user]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [page, setPage] = useState(1);
@@ -189,9 +191,10 @@ export function Home() {
   useEffect(() => {
     const fetchSuggested = async () => {
       try {
-        const res = await creatorService.getCreators({ limit: 5 });
+        // Activity-ranked pool; rotateFeatured() picks 5 from it so the module isn't always the same accounts.
+        const res = await creatorService.getCreators({ limit: 20 });
         const list = res.data?.data?.results || res.data?.data || [];
-        setSuggestedCreators(list.slice(0, 5));
+        setSuggestedCreators(Array.isArray(list) ? list.slice(0, 20) : []);
       } catch (err) {
         console.error('Error fetching suggested creators:', err);
       }
@@ -356,7 +359,7 @@ export function Home() {
             CENTER COLUMN (lg:col-span-6, full width on mobile)
             Post Composer and Continuous Social Feed Stream (Border-to-border continuous)
            ========================================================================= */}
-        <section className="col-span-1 lg:col-span-6 flex flex-col gap-0">
+        <section className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-[680px] mx-auto flex flex-col gap-0">
           {/* Subtle Pull-to-Refresh & Natural Refresh Indicator */}
           {pullDistance > 0 && !isRefreshing && (
             <div
@@ -401,7 +404,7 @@ export function Home() {
 
           {/* MOBILE POST / OPPORTUNITY COMPOSER (sm:hidden) */}
           {isClient ? (
-            <div className="sm:hidden -mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-t border-b border-[#DADDE1] dark:border-[#2f3032] px-4 py-3 flex items-center gap-3">
+            <div className="sm:hidden -mx-3 mb-2 bg-white dark:bg-[#18191a] border-y border-[#DADDE1] dark:border-[#2f3032] px-4 py-3 flex items-center gap-3">
               {/* Left: Client Avatar */}
               <div className="w-10 h-10 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 border border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0">
                 {user?.avatar ? (
@@ -442,7 +445,7 @@ export function Home() {
               </button>
             </div>
           ) : (
-            <div className="sm:hidden -mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-t border-b border-[#DADDE1] dark:border-[#2f3032] px-4 py-3 flex items-center gap-3">
+            <div className="sm:hidden -mx-3 mb-2 bg-white dark:bg-[#18191a] border-y border-[#DADDE1] dark:border-[#2f3032] px-4 py-3 flex items-center gap-3">
               {/* Left: Creator Avatar */}
               <div className="w-10 h-10 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 border border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0">
                 {user?.avatar ? (
@@ -476,7 +479,7 @@ export function Home() {
                 aria-label="Attach photo"
                 title="Photo"
               >
-                <ImageIcon className="w-5 h-5 text-emerald-500 group-hover:scale-105 transition-transform" />
+                <ImageIcon className="w-[22px] h-[22px] text-gray-600 dark:text-gray-300 group-hover:text-[#9747FF] transition-colors" />
                 <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 group-hover:text-[#9747FF] leading-none">
                   Photo
                 </span>
@@ -486,7 +489,7 @@ export function Home() {
 
           {/* Desktop Post Composer (Client Commissioning / Creator Post Composer) */}
           {isClient ? (
-            <div className="hidden sm:block bg-white dark:bg-[#18191a] border-b border-[#DADDE1] dark:border-[#2f3032] p-4 sm:p-5 transition-colors">
+            <div className="hidden sm:block mb-4 bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-xl p-5 transition-colors">
               <div className="flex gap-3 sm:gap-4 items-start">
                 {/* Client Avatar */}
                 <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center shrink-0 border border-purple-200/60 dark:border-purple-800/40 shadow-xs">
@@ -543,28 +546,29 @@ export function Home() {
               </div>
             </div>
           ) : (
-            <div className="hidden sm:block">
-              <PostComposer onPostCreated={handlePostCreated} />
+            <div className="hidden sm:block mb-4">
+              <PostComposer
+                onPostCreated={handlePostCreated}
+                className="border border-[#DADDE1] dark:border-[#2f3032] rounded-xl"
+              />
             </div>
           )}
 
           {/* Mobile Download MyArteLab Section (Thin straight green separator line & clean rounded container) */}
           {!isStandalone && (
-            <div className="sm:hidden -mx-3 mb-2 px-3 pt-2">
-              <div className="bg-white dark:bg-[#18191a] rounded-2xl border border-[#DADDE1] dark:border-[#2f3032] overflow-hidden shadow-xs">
-                {/* Thin, straight green separator line (Not rounded at ends) */}
-                <div className="h-[2px] w-full bg-emerald-500" />
+            <div className="sm:hidden -mx-3 mb-2">
+              <div className="bg-white dark:bg-[#18191a] border-y border-[#DADDE1] dark:border-[#2f3032]">
 
                 <div className="p-3.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center shrink-0">
-                      <Download className="w-4 h-4 text-[#9747FF]" />
+                    <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center shrink-0">
+                      <Download className="w-[18px] h-[18px] text-gray-600 dark:text-gray-300" />
                     </div>
                     <div className="min-w-0">
-                      <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 tracking-tight truncate">
+                      <h4 className="font-semibold text-[15px] text-gray-900 dark:text-gray-100 truncate">
                         Download MyArteLab
                       </h4>
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                      <p className="text-[13px] text-gray-500 dark:text-gray-400 truncate">
                         Fast access & offline support
                       </p>
                     </div>
@@ -573,10 +577,9 @@ export function Home() {
                   <Button
                     type="button"
                     onClick={openInstallFlow}
-                    className="shrink-0 h-[56px] px-3 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold shadow-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    className="shrink-0 h-[44px] px-4 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold shadow-none transition-colors cursor-pointer"
                   >
-                    <Download className="w-3 h-3" />
-                    <span>Download</span>
+                    Install
                   </Button>
                 </div>
               </div>
@@ -585,16 +588,16 @@ export function Home() {
 
           {/* Social Feed Post Stream — Clean Continuous Stream (No Rectangular Cards) */}
           {isLoading ? (
-            <div className="bg-white dark:bg-[#18191a] border-b border-[#DADDE1] dark:border-[#2f3032] p-12 flex items-center justify-center">
+            <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-xl p-12 flex items-center justify-center">
               <Spinner size="md" variant="primary" />
             </div>
           ) : posts.length === 0 ? (
-            <div className="bg-white dark:bg-[#18191a] border-b border-[#DADDE1] dark:border-[#2f3032] p-12 text-center flex flex-col items-center">
+            <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-xl p-12 text-center flex flex-col items-center">
               <div className="w-14 h-14 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center mb-3">
                 <Sparkles className="w-7 h-7" />
               </div>
               <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base mb-1">Nothing here yet</h3>
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-sm mb-4">
+              <p className="text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mb-4">
                 Share your latest piece to get the community feed started.
               </p>
               <Button
@@ -606,7 +609,7 @@ export function Home() {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col gap-0 -mx-3 sm:mx-0 bg-white dark:bg-[#18191a]">
+            <div className="flex flex-col gap-2 sm:gap-4 -mx-3 sm:mx-0">
               {posts.map((post) => (
                 <SocialFeedCard
                   key={post._id}
@@ -648,39 +651,10 @@ export function Home() {
             RIGHT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Top Creators
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* Featured creators */}
-          {displayedSuggestedCreators.length > 0 && (
-          <RailSection title="Featured creators" action={{ label: 'View all', href: '/creators' }}>
-            <ul className="space-y-1">
-              {displayedSuggestedCreators.map((creator) => (
-                <li key={creator.id} className="flex items-center justify-between gap-3">
-                  <a href={`/creators/${creator.id}`} className="flex items-center gap-3 min-w-0 py-1.5 group">
-                    <RailAvatar src={creator.avatar} name={creator.name} />
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-1 min-w-0">
-                        <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:underline truncate">
-                          {creator.name || 'Creator'}
-                        </span>
-                        {creator.isVerified && (
-                          <VerifiedBadge className="w-3.5 h-3.5 shrink-0" showTooltip={false} />
-                        )}
-                      </span>
-                      <span className="block text-xs text-gray-500 dark:text-gray-400 truncate capitalize">
-                        {(Array.isArray(creator.category) ? creator.category[0] : creator.category || 'Creator')
-                          ?.toString()
-                          .replace(/_/g, ' ')}
-                      </span>
-                    </span>
-                  </a>
-                  <a href={`/creators/${creator.id}`} className="shrink-0 text-sm font-medium text-[#9747FF] hover:underline">
-                    Book
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </RailSection>
-          )}
+        <aside className="hidden xl:flex flex-col gap-6 xl:col-span-3 sticky top-20">
+          {isCreatorAccount && <OpenOpportunities />}
+          <FeaturedCreators creators={displayedSuggestedCreators} actionLabel={isCreatorAccount ? 'View' : 'Book'} />
+          {!isCreatorAccount && <RecentWork posts={posts} />}
 
           {/* Install the app (hidden when already installed) */}
           {!isStandalone && (
@@ -689,7 +663,7 @@ export function Home() {
               <button
                 type="button"
                 onClick={openInstallFlow}
-                className="mt-3 w-full h-[56px] rounded-[10px] border border-gray-300 dark:border-gray-700 text-[16px] font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
+                className="mt-3 w-full h-[48px] rounded-[10px] border border-gray-300 dark:border-gray-700 text-[16px] font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
               >
                 Install app
               </button>
