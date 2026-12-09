@@ -5,6 +5,7 @@ const { ErrorHandler, catchAsync } = require('../utils/errorHandler');
 const { escapeRegex } = require('../utils/sanitize');
 const recommendationEngine = require('../services/recommendationEngine');
 const { isUserVerified, isFounder } = require('../utils/verificationHelper');
+const { toPublicCreator } = require('../utils/publicCreator');
 
 // Simple stemmer: removes common suffixes to match word roots
 // e.g., "photographer" -> "photograph", "designers" -> "design"
@@ -179,7 +180,7 @@ exports.getAllCreators = catchAsync(async (req, res, next) => {
     const profileScore = recommendationEngine.calculateProfileCompleteness(creator);
     const activityScore = recommendationEngine.calculateActivityScore(creator.lastActive);
     
-    return {
+    return toPublicCreator({
       ...creator,
       id: creator._id.toString(),
       name: `${creator.firstName || ''} ${creator.lastName || ''}`.trim(),
@@ -187,7 +188,7 @@ exports.getAllCreators = catchAsync(async (req, res, next) => {
       isFounder: isFounder(creator),
       _profileScore: Math.round(profileScore * 100),
       _activityScore: Math.round(activityScore * 100)
-    };
+    });
   });
 
   paginatedResponse(res, 200, 'Creators retrieved successfully', creatorsWithMeta, {
@@ -214,7 +215,7 @@ exports.getRecommendedCreators = catchAsync(async (req, res, next) => {
       .lean();
 
     return successResponse(res, 200, 'Creators retrieved', {
-      creators: creators.map(c => ({
+      creators: creators.map(c => toPublicCreator({
         ...c,
         id: c._id.toString(),
         name: `${c.firstName || ''} ${c.lastName || ''}`.trim(),
@@ -247,7 +248,7 @@ exports.getRecommendedCreators = catchAsync(async (req, res, next) => {
   );
 
   // Format response
-  const creators = recommendations.map(({ creator, totalScore, distance }) => ({
+  const creators = recommendations.map(({ creator, totalScore, distance }) => toPublicCreator({
     ...creator,
     id: creator._id.toString(),
     name: `${creator.firstName || ''} ${creator.lastName || ''}`.trim(),
@@ -288,7 +289,7 @@ exports.getTrendingCreators = catchAsync(async (req, res, next) => {
     }
   );
 
-  const creators = trending.map(({ creator, trendScore, activityScore, profileScore }) => ({
+  const creators = trending.map(({ creator, trendScore, activityScore, profileScore }) => toPublicCreator({
     ...creator,
     id: creator._id.toString(),
     name: `${creator.firstName || ''} ${creator.lastName || ''}`.trim(),
@@ -329,7 +330,7 @@ exports.getCreatorProfile = catchAsync(async (req, res, next) => {
     .lean();
 
   successResponse(res, 200, 'Creator profile retrieved successfully', {
-    creator: creator.getPublicProfile(),
+    creator: toPublicCreator(creator.getPublicProfile()),
     reviews
   });
 });
@@ -355,7 +356,7 @@ exports.getCreatorProfileBySlug = catchAsync(async (req, res, next) => {
     .lean();
 
   successResponse(res, 200, 'Creator profile retrieved successfully', {
-    creator: creator.getPublicProfile(),
+    creator: toPublicCreator(creator.getPublicProfile()),
     reviews
   });
 });
@@ -382,7 +383,7 @@ exports.getFeaturedCreators = catchAsync(async (req, res, next) => {
   const verifiedFeatured = creators
     .filter(c => isUserVerified(c))
     .slice(0, parseInt(limit))
-    .map(creator => ({
+    .map(creator => toPublicCreator({
       ...creator,
       id: creator._id.toString(),
       name: `${creator.firstName || ''} ${creator.lastName || ''}`.trim(),

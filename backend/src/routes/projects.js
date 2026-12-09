@@ -33,7 +33,7 @@ router.get('/', optionalAuth, async (req, res) => {
     }
 
     const projects = await Project.find(query)
-      .populate('clientId', 'firstName lastName avatar name email')
+      .populate('clientId', 'firstName lastName avatar name')
       .sort({ createdAt: -1 })
       .limit(100);
 

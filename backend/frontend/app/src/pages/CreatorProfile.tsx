@@ -432,7 +432,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               </h3>
 
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate max-w-full">
-                @{(creator as any).username || creator.email?.split('@')[0] || 'creator'}
+                @{(creator as any).username || (creator as any).seoSlug || 'creator'}
               </p>
 
               <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">

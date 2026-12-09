@@ -709,6 +709,8 @@ userSchema.methods.updateWalletBalance = async function (amount, type = 'add') {
 
 userSchema.methods.getPublicProfile = function () {
   const obj = this.toObject();
+  // Wallet key material is never sent to any client, including the account owner.
+  require('../utils/publicCreator').stripWalletSecrets(obj);
 
   // Add virtual fields
   obj.id = obj._id.toString();

@@ -118,7 +118,6 @@ export function Creators() {
   const getUsername = (creator: any) => {
     if (creator.username) return creator.username;
     if (creator.seoSlug) return creator.seoSlug;
-    if (creator.email) return creator.email.split('@')[0];
     return null;
   };
 
