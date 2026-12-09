@@ -15,16 +15,13 @@ import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCar
 import { isSameAccount } from '@/lib/ownership';
 import {
   Star,
-  MapPin,
   MessageSquare,
   Bookmark,
   Share2,
   Plus,
   BadgeCheck,
-  ShieldCheck,
   Pencil,
   Calendar,
-  Briefcase,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
@@ -43,6 +40,7 @@ import { getCreatorProfileUrl } from '@/lib/utils';
 import { verificationService } from '@/lib/verificationApi';
 import { useSEO } from '@/hooks/useSEO';
 import { SidebarNav } from '@/components/layout/Sidebar';
+import { RailSection, RailStat, RailText } from '@/components/layout/Rail';
 
 interface CreatorProfileProps {
   creatorId?: string;
@@ -395,9 +393,9 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
           {/* Creator Identity Card */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
+          <div>
             <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3 relative">
+              <div className="w-20 h-20 rounded-full overflow-hidden bg-gray-100 dark:bg-white/10 flex items-center justify-center mb-3 relative">
                 <img
                   src={getAvatarUrl(creator.avatar)}
                   alt={creator.name}
@@ -445,28 +443,24 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                 @{(creator as any).username || creator.email?.split('@')[0] || 'creator'}
               </p>
 
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-[#9747FF]/15 text-[#9747FF] text-xs font-semibold mt-2.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#9747FF]"></span>
+              <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">
                 {categoryLabel ? `${categoryLabel}` : 'Creative Specialist'}
-              </div>
+              </p>
 
               {/* Rating & Location Meta */}
-              <div className="mt-3 flex items-center justify-center gap-3 text-xs text-gray-600 dark:text-gray-400">
-                <div className="flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                  <span>{ratingAverage.toFixed(1)}</span>
-                  <span className="text-gray-400 dark:text-gray-500 font-normal">({ratingCount})</span>
-                </div>
-                <span className="h-3 w-px bg-gray-300 dark:bg-gray-700" aria-hidden="true" />
-                <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
-                  <MapPin className="h-3.5 w-3.5 text-gray-400 shrink-0" />
-                  <span className="truncate max-w-[150px]">{locationString}</span>
-                </div>
+              <div className="mt-2 flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <span className="inline-flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
+                  <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  {ratingAverage.toFixed(1)}
+                  <span className="text-gray-500 dark:text-gray-400 font-normal">({ratingCount})</span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate max-w-[150px]">{locationString}</span>
               </div>
 
               {/* Bio */}
               {creator.bio && (
-                <p className="mt-3 text-xs text-gray-600 dark:text-gray-300 leading-relaxed text-center">
+                <p className="mt-3 text-sm text-gray-600 dark:text-gray-300 leading-relaxed text-center">
                   {creator.bio}
                 </p>
               )}
@@ -477,7 +471,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                   {(creator.skills || []).map((skill) => (
                     <span
                       key={skill}
-                      className="rounded-full bg-purple-50 dark:bg-[#9747FF]/15 text-[#9747FF] text-[11px] font-medium px-2.5 py-0.5"
+                      className="rounded-md bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300 text-xs font-medium px-2 py-0.5"
                     >
                       {skill}
                     </span>
@@ -491,17 +485,15 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                   <>
                     <Button
                       onClick={() => setIsEditProfileOpen(true)}
-                      className="w-full h-8 rounded-full border border-[#9747FF] text-[#9747FF] bg-white dark:bg-transparent hover:bg-[#9747FF]/10 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="w-full h-10 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 bg-white dark:bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.05] text-sm font-medium shadow-none transition-colors cursor-pointer"
                     >
-                      <Pencil className="mr-1.5 h-3.5 w-3.5 text-[#9747FF]" />
                       Edit profile
                     </Button>
                     {!isVerifiedLive && (
                       <Button
                         onClick={() => setShowVerifyDialog(true)}
-                        className="w-full h-8 rounded-full bg-[#9747FF] text-white hover:bg-[#8534f0] text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                        className="w-full h-10 rounded-lg bg-[#9747FF] text-white hover:bg-[#8534f0] text-sm font-semibold shadow-none transition-colors cursor-pointer"
                       >
-                        <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
                         Get verified
                       </Button>
                     )}
@@ -516,41 +508,40 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                         }
                         window.location.href = `/bookings?creator=${creator.id}`;
                       }}
-                      className="w-full h-8 rounded-full bg-[#9747FF] text-white hover:bg-[#8534f0] text-xs font-semibold shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      className="w-full h-10 rounded-lg bg-[#9747FF] text-white hover:bg-[#8534f0] text-sm font-semibold shadow-none transition-colors cursor-pointer"
                     >
-                      <Calendar className="h-3.5 w-3.5" />
-                      <span>Book creator</span>
+                      Book creator
                     </Button>
                     <div className="flex items-center gap-2 w-full">
                       <Button
                         variant="outline"
                         asChild
-                        className="flex-1 h-8 rounded-full border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800/60 text-xs font-medium shadow-2xs cursor-pointer inline-flex items-center justify-center gap-1.5"
+                        className="flex-1 h-10 rounded-lg border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] text-sm font-medium shadow-none cursor-pointer"
                       >
-                        <a href={`/messages?user=${creator.id}`}>
-                          <MessageSquare className="h-3.5 w-3.5 text-gray-600 dark:text-gray-300" />
-                          <span>Message</span>
-                        </a>
+                        <a href={`/messages?user=${creator.id}`}>Message</a>
                       </Button>
                       <Button
                         variant="outline"
                         size="icon"
                         onClick={handleToggleFavorite}
                         title={isFavorited ? 'Remove saved' : 'Save creator'}
-                        className={`h-8 w-8 rounded-full border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-[#9747FF] hover:border-[#9747FF] dark:hover:border-[#9747FF] cursor-pointer shrink-0 ${
-                          isFavorited ? 'text-amber-500 border-amber-300 dark:border-amber-500/50' : ''
+                        aria-label={isFavorited ? 'Remove saved' : 'Save creator'}
+                        aria-pressed={isFavorited}
+                        className={`h-10 w-10 rounded-lg border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shadow-none cursor-pointer shrink-0 ${
+                          isFavorited ? 'text-[#9747FF] border-[#9747FF]/40' : ''
                         }`}
                       >
-                        <Bookmark className={`h-3.5 w-3.5 ${isFavorited ? 'fill-current' : ''}`} />
+                        <Bookmark className={`h-4 w-4 ${isFavorited ? 'fill-current' : ''}`} />
                       </Button>
                       <Button
                         variant="outline"
                         size="icon"
                         onClick={handleShare}
                         title="Share profile"
-                        className="h-8 w-8 rounded-full border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-[#9747FF] hover:border-[#9747FF] dark:hover:border-[#9747FF] cursor-pointer shrink-0"
+                        aria-label="Share profile"
+                        className="h-10 w-10 rounded-lg border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shadow-none cursor-pointer shrink-0"
                       >
-                        <Share2 className="h-3.5 w-3.5" />
+                        <Share2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </>
@@ -559,11 +550,8 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
             </div>
           </div>
 
-          {/* Quick Platform Navigation Menu */}
-          <div className="pb-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-3 mb-2">
-              Explore
-            </div>
+          {/* Primary navigation */}
+          <div className="border-t border-gray-200 dark:border-[#2f3032] pt-4">
             <SidebarNav />
           </div>
         </aside>
@@ -710,114 +698,52 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
             Creator Services & Supporting Sidebar (Quiet, borderless, ash-gray dividers)
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* Rate card & Booking card */}
-          <div className="pb-4 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <div className="pb-2.5 mb-3">
-              <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100 tracking-tight flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-[#9747FF]" />
-                <span>Services &amp; pricing</span>
-              </h4>
-            </div>
+          <RailSection title={isOwner ? 'Your rate card' : 'Services & pricing'}>
+            <RailStat label="Starting price" value={`$${creator.startingPrice || 50} USDC`} emphasis />
+            <RailStat label="Category" value={<span className="capitalize">{categoryLabel || 'General'}</span>} />
+            <RailStat label="Completed bookings" value={(creator as any).completedBookings || 0} />
+          </RailSection>
 
-            <div className="space-y-3 text-xs text-gray-600 dark:text-gray-400">
-              <div className="flex items-center justify-between py-1">
-                <span className="text-gray-500 dark:text-gray-400">Starting price</span>
-                <span className="font-bold text-gray-950 dark:text-gray-100 text-sm">
-                  ${creator.startingPrice || 50} USDC
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between py-1">
-                <span className="text-gray-500 dark:text-gray-400">Category</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100 capitalize">
-                  {categoryLabel || 'General'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between py-1">
-                <span className="text-gray-500 dark:text-gray-400">Completed bookings</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100">
-                  {(creator as any).completedBookings || 0}
-                </span>
-              </div>
-
-              <div className="pt-2">
-                {!isOwner ? (
-                  <Button
-                    onClick={() => {
-                      if (!currentUser) {
-                        window.location.href = `/login?redirect=${encodeURIComponent(`/bookings?creator=${creator.id}`)}`;
-                        return;
-                      }
-                      window.location.href = `/bookings?creator=${creator.id}`;
-                    }}
-                    className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-xl text-xs py-2 shadow-xs cursor-pointer"
-                  >
-                    Book creator
-                  </Button>
-                ) : (
-                  <div className="text-xs text-gray-400 dark:text-gray-500 italic text-center py-1">
-                    Your public rate card
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Portfolio highlights if any */}
           {portfolio.length > 0 && (
-            <div className="pb-4 border-b border-[#DADDE1] dark:border-[#2f3032]">
-              <div className="flex items-center justify-between pb-2 mb-2">
-                <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100 tracking-tight">Portfolio</h4>
-                <span className="text-xs text-gray-400 dark:text-gray-500">{portfolio.length} items</span>
-              </div>
+            <RailSection title={`Portfolio · ${portfolio.length}`}>
               <div className="grid grid-cols-3 gap-2">
                 {portfolio.slice(0, 6).map((item, idx) => (
                   <button
                     key={item._id || idx}
                     type="button"
                     onClick={() => setSelectedItem(item)}
-                    className="aspect-square rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800 hover:opacity-90 transition-opacity cursor-pointer"
+                    aria-label={item.title ? `Open ${item.title}` : 'Open portfolio item'}
+                    className="aspect-square rounded-md overflow-hidden bg-gray-100 dark:bg-gray-800 hover:opacity-90 transition-opacity cursor-pointer"
                   >
-                    <img
-                      src={getImageUrl(item.image)}
-                      alt={item.title}
-                      className="w-full h-full object-cover"
-                    />
+                    <img src={getImageUrl(item.image)} alt={item.title} className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
-            </div>
+            </RailSection>
           )}
 
-          {/* Client Reviews Overview */}
           {reviews.length > 0 && (
-            <div className="pb-4">
-              <div className="flex items-center justify-between pb-2 mb-2.5">
-                <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100 tracking-tight">Recent reviews</h4>
-                <div className="flex items-center gap-1 text-xs font-semibold text-amber-500">
-                  <Star className="w-3.5 h-3.5 fill-current" />
-                  <span>{ratingAverage.toFixed(1)}</span>
-                </div>
-              </div>
-              <div className="space-y-2.5">
+            <RailSection title="Recent reviews">
+              <p className="text-sm text-gray-900 dark:text-gray-100 mb-3">
+                <span className="font-semibold">{ratingAverage.toFixed(1)}</span>
+                <span className="text-gray-500 dark:text-gray-400"> average from {ratingCount} reviews</span>
+              </p>
+              <ul className="space-y-3">
                 {reviews.slice(0, 3).map((rev) => (
-                  <div key={rev._id} className="text-xs border-b border-gray-100 dark:border-gray-800 pb-2">
-                    <div className="flex items-center justify-between font-medium text-gray-800 dark:text-gray-200">
-                      <span>{rev.reviewer?.name || 'Client'}</span>
-                      <div className="flex items-center text-amber-400 text-[10px]">
-                        {Array.from({ length: rev.rating || 5 }).map((_, i) => (
-                          <Star key={i} className="w-2.5 h-2.5 fill-current" />
-                        ))}
-                      </div>
+                  <li key={rev._id}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                        {rev.reviewer?.name || 'Client'}
+                      </span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums shrink-0">
+                        {rev.rating || 5}/5
+                      </span>
                     </div>
-                    <p className="text-gray-500 dark:text-gray-400 mt-1 line-clamp-2 leading-relaxed">
-                      "{rev.comment}"
-                    </p>
-                  </div>
+                    {rev.comment && <RailText className="mt-0.5 line-clamp-2">{rev.comment}</RailText>}
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </RailSection>
           )}
         </aside>
       </div>

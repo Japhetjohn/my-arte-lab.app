@@ -11,7 +11,6 @@ import {
   MessageSquare,
   X,
   ExternalLink,
-  Sparkles,
   ImagePlus,
   Smile,
   Check,
@@ -33,7 +32,7 @@ import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
 import { uploadService } from '@/lib/api';
 import { isSameAccount } from '@/lib/ownership';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar } from '@/components/layout/Rail';
 
 interface Participant {
   _id: string;
@@ -724,9 +723,6 @@ export function Messages() {
   // Identify index of the last sent message by the current user to display read receipt
   const lastSentMessageIndex = messages.map((m) => isMyMessage(m)).lastIndexOf(true);
 
-  const currentUserUsername = currentUser?.email
-    ? currentUser.email.split('@')[0]
-    : 'user';
 
   if (isLoading) {
     return (
@@ -744,71 +740,8 @@ export function Messages() {
             LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Profile summary & platform navigation
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* User Profile Section */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            {currentUser ? (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3">
-                  {currentUser.avatar ? (
-                    <img
-                      src={getAvatarUrl(currentUser.avatar)}
-                      alt={currentUser.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-xl">
-                      {(currentUser.name || currentUser.firstName || 'U')[0].toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center justify-center gap-1.5 max-w-full">
-                  <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight truncate">
-                    {currentUser.name ||
-                      `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() ||
-                      'Member'}
-                  </h3>
-                  {(currentUser as any)?.isVerified && (
-                    <VerifiedBadge
-                      className="w-4 h-4 shrink-0 inline-block align-middle"
-                      showTooltip={false}
-                    />
-                  )}
-                </div>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-                  @{currentUserUsername}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9747FF]"></span>
-                  {currentUser.role === 'creator' ? 'Creator' : 'Client'}
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-2">
-                <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center mx-auto mb-3">
-                  <Sparkles className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base">
-                  Messages
-                </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 mb-4 leading-relaxed">
-                  Sign in to connect, collaborate, and chat directly with creators and clients.
-                </p>
-                <Button
-                  type="button"
-                  onClick={() => (window.location.href = '/login?redirect=/messages')}
-                  className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-xl text-xs py-2 shadow-xs cursor-pointer"
-                >
-                  Sign in
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Navigation Menu */}
-          <div className="pb-2">
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================

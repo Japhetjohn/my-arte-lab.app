@@ -49,7 +49,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { PwaDiagnosticsModal } from '@/components/pwa/PwaDiagnosticsModal';
 import { cn } from '@/lib/utils';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar, RailSection, RailStat, RailText, RailLink } from '@/components/layout/Rail';
 
 // Reusable responsive settings popup component
 // Adapts between a mobile bottom drawer and a desktop centered modal
@@ -452,44 +452,8 @@ export function Settings() {
             LEFT COLUMN (lg:col-span-3, hidden on mobile)
             Platform Navigation and Profile Preview
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* User Profile Preview Card (Continuous borderless styling) */}
-          <div className="pb-5 border-b border-[#DADDE1]">
-            <div className="flex flex-col items-center text-center">
-              <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-100 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3 relative">
-                {currentUser?.avatar ? (
-                  <img
-                    src={getAvatarUrl(currentUser.avatar)}
-                    alt={displayName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-[#9747FF] font-bold text-xl">
-                    {displayName[0]?.toUpperCase() || 'U'}
-                  </span>
-                )}
-              </div>
-              <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight flex items-center gap-1 justify-center">
-                <span>{displayName}</span>
-                {isVerifiedUser && (
-                  <VerifiedBadge className="w-4 h-4 inline-block align-middle" showTooltip={false} />
-                )}
-              </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{userEmail}</p>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#9747FF]"></span>
-                {isCreator ? 'Creator Account' : 'Client Account'}
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Platform Navigation Links */}
-          <div className="pb-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-3 mb-2">
-              Menu
-            </div>
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================
@@ -964,67 +928,21 @@ export function Settings() {
             Account Status & Support Information (Quiet, borderless, ash-gray dividers)
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <div className="pb-4">
-            <div className="pb-2.5 border-b border-[#DADDE1] dark:border-[#2f3032] mb-3.5">
-              <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100 tracking-tight">
-                Account Summary
-              </h4>
-            </div>
+          <RailSection title="Account">
+            <RailStat label="Account type" value={<span className="capitalize">{currentUser?.role || 'Member'}</span>} />
+            <RailStat label="Verification" value={isVerifiedUser ? 'Verified' : 'Not verified'} />
+            {currentUser?.createdAt && (
+              <RailStat
+                label="Member since"
+                value={new Date(currentUser.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+              />
+            )}
+          </RailSection>
 
-            <div className="space-y-3.5 text-xs text-gray-600 dark:text-gray-300">
-              <div className="flex items-center justify-between py-1">
-                <span className="text-gray-500 dark:text-gray-400">Account Type</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100 capitalize">
-                  {currentUser?.role || 'Member'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between py-1">
-                <span className="text-gray-500 dark:text-gray-400">Security</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Protected
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between py-1">
-                <span className="text-gray-500 dark:text-gray-400">Verification</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100">
-                  {isVerifiedUser ? 'Verified' : 'Standard'}
-                </span>
-              </div>
-
-              {currentUser?.createdAt && (
-                <div className="flex items-center justify-between py-1">
-                  <span className="text-gray-500 dark:text-gray-400">Member Since</span>
-                  <span className="font-semibold text-gray-900 dark:text-gray-100">
-                    {new Date(currentUser.createdAt).toLocaleDateString('en-US', {
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Need help support section */}
-          <div className="pt-2 pb-4 border-t border-[#DADDE1] dark:border-[#2f3032]">
-            <div className="flex items-center gap-2 mb-2 text-gray-900 dark:text-gray-100 font-semibold text-xs">
-              <HelpCircle className="w-4 h-4 text-[#9747FF]" />
-              <span>Need Assistance?</span>
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-3">
-              Have questions about your account, creator verification, or payouts?
-            </p>
-            <a
-              href="mailto:support@myartelab.com"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9747FF] hover:underline"
-            >
-              <span>Contact support</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
+          <RailSection title="Help">
+            <RailText>Questions about your account, verification or payouts?</RailText>
+            <RailLink href="mailto:support@myartelab.com">Contact support</RailLink>
+          </RailSection>
         </aside>
       </div>
 

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -17,7 +17,7 @@ interface AuthLayoutProps {
 }
 
 const DISPLAY_HEADING_CLASS =
-  "font-['Andada_Pro',Georgia,serif] font-semibold leading-[1.08] tracking-[0.005em] text-gray-900";
+  "font-display font-semibold leading-[1.08] tracking-[0.005em] text-gray-900";
 
 export function AuthLayout({
   children,
@@ -26,16 +26,6 @@ export function AuthLayout({
   illustration = '/images/auth-illustration.svg',
   minimal = false,
 }: AuthLayoutProps) {
-  // Minimal mode's display heading uses Andada Pro; load it only when needed.
-  useEffect(() => {
-    if (!minimal || document.getElementById('auth-display-font')) return;
-    const link = document.createElement('link');
-    link.id = 'auth-display-font';
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Andada+Pro:wght@500;600&display=swap';
-    document.head.appendChild(link);
-  }, [minimal]);
-
   return (
     <div
       className={`min-h-[100dvh] w-full bg-white flex flex-col selection:bg-purple-100 selection:text-[#9747FF] ${

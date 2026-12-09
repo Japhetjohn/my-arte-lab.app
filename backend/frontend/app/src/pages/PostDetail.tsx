@@ -2,15 +2,13 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ArrowLeft } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { Button } from '@/components/ui/button';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { socialService } from '@/lib/api';
-import { getAvatarUrl } from '@/lib/imageUrl';
 import { isPostAuthor } from '@/lib/ownership';
 import { useSEO } from '@/hooks/useSEO';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar, RailSection, RailText, RailAvatar } from '@/components/layout/Rail';
 
 interface PostDetailProps {
   postId?: string;
@@ -75,34 +73,8 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
             LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Platform Navigation and User Context
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            {user && (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3">
-                  {user.avatar ? (
-                    <img src={getAvatarUrl(user.avatar)} alt={user.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-xl">
-                      {(user.name || user.firstName || 'U')[0].toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight">
-                  {user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Creative Member'}
-                </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-                  @{user.email.split('@')[0]}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9747FF]"></span>
-                  {user.role === 'creator' ? 'Verified Creator' : 'Client'}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <SidebarNav />
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================
@@ -155,82 +127,46 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
           {post?.creator && (() => {
             const isOwner = isPostAuthor(user, post);
+            const profileHref = `/creators/${post.creator._id}`;
+            const category =
+              (post.creator as any)?.category ||
+              (Array.isArray(post.creator.categories) ? post.creator.categories.join(', ') : 'Creator');
             return (
-              <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032] space-y-4">
-                <h4 className="font-bold text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  {isOwner ? 'Your Post' : 'About the Creator'}
-                </h4>
-
-                <div className="flex items-center gap-3">
-                  <a
-                    href={`/creators/${post.creator._id}`}
-                    className="w-12 h-12 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/40 shrink-0"
-                  >
-                    {post.creator.avatar ? (
-                      <img src={getAvatarUrl(post.creator.avatar)} alt={post.creator.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center font-bold text-[#9747FF] text-sm">
-                        {(post.creator.name || 'C')[0]?.toUpperCase()}
-                      </div>
-                    )}
-                  </a>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1 min-w-0">
-                      <a
-                        href={`/creators/${post.creator._id}`}
-                        className="font-bold text-sm text-gray-900 dark:text-gray-100 hover:text-[#9747FF] truncate block"
-                      >
+              <RailSection title={isOwner ? 'Your post' : 'About the creator'}>
+                <a href={profileHref} className="flex items-center gap-3 py-1.5 group">
+                  <RailAvatar src={post.creator.avatar} name={post.creator.name} size={44} />
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1 min-w-0">
+                      <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:underline">
                         {post.creator.name}
-                      </a>
+                      </span>
                       {post.creator.isVerified && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" showTooltip={false} />}
-                    </div>
-                    {(post.creator as any)?.username && (
-                      <p className="text-xs text-gray-500 dark:text-gray-400 font-normal truncate mt-0.5 leading-tight">
-                        @{(post.creator as any).username}
-                      </p>
-                    )}
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      {(post.creator as any)?.category || (Array.isArray(post.creator.categories) ? post.creator.categories.join(' • ') : 'Creator')}
-                    </p>
-                  </div>
-                </div>
+                    </span>
+                    <span className="block text-xs text-gray-500 dark:text-gray-400 truncate capitalize">
+                      {String(category).replace(/_/g, ' ')}
+                    </span>
+                  </span>
+                </a>
 
-                {post.creator.bio && (
-                  <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed line-clamp-3">
-                    {post.creator.bio}
-                  </p>
-                )}
+                {post.creator.bio && <RailText className="mt-2 line-clamp-3">{post.creator.bio}</RailText>}
 
-                <div className="flex items-center gap-2 pt-1">
-                  {isOwner ? (
-                    <Button
-                      size="sm"
-                      onClick={() => (window.location.href = `/creators/${post.creator._id}`)}
-                      className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold px-4 shadow-2xs w-full"
+                <div className="flex items-center gap-2 mt-4">
+                  <a
+                    href={profileHref}
+                    className="flex-1 inline-flex items-center justify-center h-10 rounded-lg bg-[#9747FF] hover:bg-[#8534f0] text-white text-sm font-semibold transition-colors"
+                  >
+                    {isOwner ? 'View your profile' : 'View profile'}
+                  </a>
+                  {!isOwner && (
+                    <a
+                      href={`/messages?user=${post.creator._id}`}
+                      className="inline-flex items-center justify-center h-10 px-4 rounded-lg border border-gray-300 dark:border-gray-700 text-sm font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors"
                     >
-                      View Your Public Profile
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        size="sm"
-                        onClick={() => (window.location.href = `/creators/${post.creator._id}`)}
-                        className="rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold px-4 shadow-2xs flex-1"
-                      >
-                        View Profile
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => (window.location.href = `/messages?user=${post.creator._id}`)}
-                        className="rounded-full border-[#DADDE1] dark:border-[#2f3032] text-xs font-semibold px-3"
-                      >
-                        Message
-                      </Button>
-                    </>
+                      Message
+                    </a>
                   )}
                 </div>
-              </div>
+              </RailSection>
             );
           })()}
         </aside>

@@ -11,15 +11,11 @@ import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import type { Creator } from '@/types';
 import {
-  Sparkles,
-  ShieldCheck,
   Star,
   MapPin,
-  ArrowRight,
-  CheckCircle2,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar, RailSection, EscrowNote } from '@/components/layout/Rail';
 
 export function Creators() {
   const { user } = useAuth();
@@ -161,8 +157,6 @@ export function Creators() {
     return null;
   };
 
-  const userDisplayName =
-    user?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Client';
 
   return (
     <div className="w-full relative">
@@ -173,61 +167,8 @@ export function Creators() {
             LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Profile summary & platform navigation
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* User Profile Mini Summary */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            {user ? (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3">
-                  {user.avatar ? (
-                    <img
-                      src={getAvatarUrl(user.avatar)}
-                      alt={userDisplayName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-xl">
-                      {(userDisplayName || 'C')[0].toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight">
-                  {userDisplayName}
-                </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-                  @{user.email ? user.email.split('@')[0] : 'creator'}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9747FF]" />
-                  {user.role === 'creator' ? 'Creator' : 'Client'}
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-2">
-                <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center mx-auto mb-3">
-                  <Sparkles className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base">
-                  Your creative headquarters
-                </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 mb-4 leading-relaxed">
-                  Showcase your work, connect with other creators, and collaborate.
-                </p>
-                <Button
-                  type="button"
-                  onClick={() => (window.location.href = '/login')}
-                  className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-xl text-xs py-2 shadow-xs cursor-pointer"
-                >
-                  Sign in or join
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Navigation Menu */}
-          <div className="pb-2">
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================
@@ -403,59 +344,15 @@ export function Creators() {
             Escrow Protection Guarantee & Community Shortcuts
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* Escrow Guarantee Card */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <div className="flex items-center gap-2 text-gray-900 dark:text-gray-100 mb-2">
-              <ShieldCheck className="w-4 h-4 text-[#9747FF]" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider">
-                Escrow protection
-              </h4>
-            </div>
-            <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-              Project funds stay safely in escrow until you review and approve the finished work.
-            </p>
-            <div className="space-y-1.5 text-xs text-gray-700 dark:text-gray-300">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Milestone-based deliverable inspections</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Clear project pricing and milestones</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Dispute mediation if needed</span>
-              </div>
-            </div>
-          </div>
+          <RailSection title="How booking works">
+            <ol className="space-y-2 text-sm leading-snug text-gray-600 dark:text-gray-400 list-decimal pl-4 marker:text-gray-400">
+              <li>Choose a creator and review their work</li>
+              <li>Agree on scope, price and milestones</li>
+              <li>Approve the delivery to release payment</li>
+            </ol>
+          </RailSection>
 
-          {/* Quick links */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2">
-              Explore
-            </h4>
-            <div className="space-y-2">
-              <a
-                href="/home"
-                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-[#1e1f20] transition-colors group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Sparkles className="w-4 h-4 text-[#9747FF]" />
-                  <span className="text-sm font-medium text-gray-800 dark:text-gray-200">
-                    Feed
-                  </span>
-                </div>
-                <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-[#9747FF] transition-colors" />
-              </a>
-            </div>
-          </div>
-
-          {/* Footer copyright */}
-          <div className="px-1 text-xs text-gray-400">
-            <p>© {new Date().getFullYear()} MyArteLab Inc.</p>
-            <p className="mt-1">Built for African creators</p>
-          </div>
+          <EscrowNote />
         </aside>
 
       </div>

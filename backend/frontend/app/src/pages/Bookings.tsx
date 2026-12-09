@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,16 +24,11 @@ import {
   Calendar,
   DollarSign,
   Star,
-  Sparkles,
-  Users,
   MoreVertical,
   Package,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar, RailSection, RailStat, EscrowNote } from '@/components/layout/Rail';
 
 interface CreatorInfo {
   id: string;
@@ -407,8 +401,6 @@ export function Bookings() {
     );
   };
 
-  const userDisplayName = user?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Client';
-  const userUsername = user?.email ? user.email.split('@')[0] : 'creator';
 
   return (
     <div className="w-full relative">
@@ -419,53 +411,8 @@ export function Bookings() {
             LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Profile summary & platform navigation
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* User Profile Mini Summary */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            {user ? (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3">
-                  {user.avatar ? (
-                    <img src={getAvatarUrl(user.avatar)} alt={userDisplayName} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-xl">
-                      {(userDisplayName || 'C')[0].toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 justify-center">
-                  <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight">
-                    {userDisplayName}
-                  </h3>
-                  {user.isVerified && (
-                    <VerifiedBadge className="w-4 h-4 shrink-0 inline-block align-middle" showTooltip={false} />
-                  )}
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                  @{userUsername}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                  <Sparkles className="w-3 h-3" />
-                  <span>{user.category || (user.role === 'creator' ? 'Creator' : 'Client')}</span>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-4">
-                <p className="text-sm text-gray-600 dark:text-gray-400">Your creative headquarters</p>
-                <Button asChild size="sm" className="mt-2 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white">
-                  <a href="/login">Sign in</a>
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Platform Navigation Menu */}
-          <div className="pb-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-3 mb-2">
-              Menu
-            </div>
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================
@@ -514,71 +461,13 @@ export function Bookings() {
             Escrow Security Guarantee & Wallet Summary
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* Escrow Guarantee Card */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <div className="flex items-center gap-2 text-gray-900 dark:text-gray-100 mb-2">
-              <ShieldCheck className="w-4 h-4 text-[#9747FF]" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider">
-                Escrow protection
-              </h4>
-            </div>
-            <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-              Project funds stay safely in escrow until you review and approve the finished work.
-            </p>
-            <div className="space-y-2 text-xs text-gray-600 dark:text-gray-400">
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#9747FF] shrink-0 mt-0.5" />
-                <span>No funds released until deliverables are approved</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#9747FF] shrink-0 mt-0.5" />
-                <span>Clear milestone checklists and revision rounds</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#9747FF] shrink-0 mt-0.5" />
-                <span>Refund rights if a project is not fulfilled</span>
-              </div>
-            </div>
-          </div>
+          <RailSection title="Overview">
+            <RailStat label="Active bookings" value={activeCount} />
+            <RailStat label="Completed bookings" value={completedCount} />
+            <RailStat label="Total volume" value={`${totalValue} USDC`} emphasis />
+          </RailSection>
 
-          {/* Quick Metrics */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-3">
-              Bookings overview
-            </h4>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Active bookings</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100">{activeCount}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Completed bookings</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100">{completedCount}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Total volume</span>
-                <span className="font-bold text-[#9747FF]">{totalValue} USDC</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Creators Shortcut */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <a
-              href="/creators"
-              className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-[#1e1f20] transition-colors group"
-            >
-              <div className="flex items-center gap-2.5">
-                <Users className="w-4 h-4 text-[#9747FF]" />
-                <span className="text-sm font-medium text-gray-800 dark:text-gray-200">Explore creators</span>
-              </div>
-              <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-[#9747FF] transition-colors" />
-            </a>
-          </div>
-
-          <div className="px-1 text-xs text-gray-400">
-            <p>© {new Date().getFullYear()} MyArteLab Inc.</p>
-          </div>
+          <EscrowNote />
         </aside>
 
       </div>

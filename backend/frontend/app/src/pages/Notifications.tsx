@@ -4,9 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { api, useAuth } from '@/contexts/AuthContext';
+import { api } from '@/contexts/AuthContext';
 import { getAvatarUrl } from '@/lib/imageUrl';
-import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -19,14 +18,11 @@ import {
   AlertCircle,
   CheckCheck,
   Heart,
-  Sparkles,
-  Users,
-  ArrowRight,
 } from 'lucide-react';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import { cn } from '@/lib/utils';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar, RailSection, RailStat } from '@/components/layout/Rail';
 
 interface Notification {
   _id: string;
@@ -78,7 +74,6 @@ const notificationIcons: Record<string, React.ReactNode> = {
 };
 
 export function Notifications() {
-  const { user } = useAuth();
   useSEO({ title: 'Notifications', noindex: true });
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -250,8 +245,6 @@ export function Notifications() {
     );
   }
 
-  const userDisplayName = user?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Creative Member';
-  const userUsername = user?.email ? user.email.split('@')[0] : 'creator';
 
   return (
     <div className="w-full relative">
@@ -262,53 +255,8 @@ export function Notifications() {
             LEFT COLUMN (lg:col-span-3, hidden on mobile)
             Profile summary & platform navigation
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* User Profile Mini Summary */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            {user ? (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3">
-                  {user.avatar ? (
-                    <img src={getAvatarUrl(user.avatar)} alt={userDisplayName} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-xl">
-                      {(userDisplayName || 'C')[0].toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 justify-center">
-                  <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight">
-                    {userDisplayName}
-                  </h3>
-                  {user.isVerified && (
-                    <VerifiedBadge className="w-4 h-4 shrink-0 inline-block align-middle" showTooltip={false} />
-                  )}
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                  @{userUsername}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                  <Sparkles className="w-3 h-3" />
-                  <span>{user.category || 'Creator'}</span>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-4">
-                <p className="text-sm text-gray-600 dark:text-gray-400">Join the MyArteLab community</p>
-                <Button asChild size="sm" className="mt-2 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white">
-                  <a href="/login">Sign in</a>
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Platform Navigation Menu */}
-          <div className="pb-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 px-3 mb-2">
-              Menu
-            </div>
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================
@@ -518,66 +466,12 @@ export function Notifications() {
             Notification Info & Community Highlights
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* Notifications summary info */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2">
-              Activity overview
-            </h4>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Total notifications</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100">{notifications.length}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Unread</span>
-                <span className="font-semibold text-[#9747FF]">{unreadCount}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Posts & comments</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100">{artworkCount}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Bookings</span>
-                <span className="font-semibold text-gray-900 dark:text-gray-100">{bookingsCount}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick links */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2">
-              Discover
-            </h4>
-            <div className="space-y-2">
-              <a
-                href="/creators"
-                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-[#1e1f20] transition-colors group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Users className="w-4 h-4 text-[#9747FF]" />
-                  <span className="text-sm font-medium text-gray-800 dark:text-gray-200">Browse creators</span>
-                </div>
-                <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-[#9747FF] transition-colors" />
-              </a>
-
-              <a
-                href="/home"
-                className="flex items-center justify-between p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-[#1e1f20] transition-colors group"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Sparkles className="w-4 h-4 text-[#9747FF]" />
-                  <span className="text-sm font-medium text-gray-800 dark:text-gray-200">Explore feed</span>
-                </div>
-                <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-[#9747FF] transition-colors" />
-              </a>
-            </div>
-          </div>
-
-          {/* Footer copyright */}
-          <div className="px-1 text-xs text-gray-600 dark:text-gray-400">
-            <p>© {new Date().getFullYear()} MyArteLab Inc.</p>
-            <p className="mt-1">Portfolio & creative booking platform</p>
-          </div>
+          <RailSection title="Overview">
+            <RailStat label="Unread" value={unreadCount} emphasis />
+            <RailStat label="All notifications" value={notifications.length} />
+            <RailStat label="Posts & comments" value={artworkCount} />
+            <RailStat label="Bookings" value={bookingsCount} />
+          </RailSection>
         </aside>
 
       </div>

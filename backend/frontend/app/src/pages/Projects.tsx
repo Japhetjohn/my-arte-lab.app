@@ -19,15 +19,12 @@ import {
   Clock,
   Users,
   MessageSquare,
-  ShieldCheck,
-  CheckCircle2,
   ExternalLink,
   ChevronDown,
   ChevronUp,
-  Sparkles,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar, RailSection, EscrowNote } from '@/components/layout/Rail';
 
 export function Projects() {
   const { user } = useAuth();
@@ -180,8 +177,6 @@ export function Projects() {
     }
   };
 
-  const userDisplayName =
-    user?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || (isClient ? 'Client' : 'Creator');
 
   return (
     <div className="w-full relative">
@@ -191,61 +186,8 @@ export function Projects() {
             LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Profile summary & platform navigation
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* User Profile Mini Summary */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            {user ? (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3">
-                  {user.avatar ? (
-                    <img
-                      src={getAvatarUrl(user.avatar)}
-                      alt={userDisplayName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-xl">
-                      {(userDisplayName || 'C')[0].toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight">
-                  {userDisplayName}
-                </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-                  @{user.email ? user.email.split('@')[0] : 'user'}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9747FF]" />
-                  {isClient ? 'Client account' : 'Creator account'}
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-2">
-                <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center mx-auto mb-3">
-                  <Sparkles className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base">
-                  Commission Talent
-                </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 mb-4 leading-relaxed">
-                  Post creative projects or discover open client gigs across Africa.
-                </p>
-                <Button
-                  type="button"
-                  onClick={() => (window.location.href = '/login?redirect=/projects')}
-                  className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-xl text-xs py-2 shadow-xs cursor-pointer"
-                >
-                  Sign in or join
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Navigation Menu */}
-          <div className="pb-2">
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================
@@ -781,36 +723,15 @@ export function Projects() {
             Client Tips & Escrow Guarantee
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <div className="flex items-center gap-2 text-gray-900 dark:text-gray-100 mb-2">
-              <ShieldCheck className="w-4 h-4 text-[#9747FF]" />
-              <h4 className="text-xs font-semibold uppercase tracking-wider">
-                Safe Hiring on MyArteLab
-              </h4>
-            </div>
-            <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed mb-3">
-              Every creative project on MyArteLab is protected by smart escrow. Your deposit is safely reserved and only released once you inspect and approve submitted deliverables.
-            </p>
+          <RailSection title="How opportunities work">
+            <ol className="space-y-2 text-sm leading-snug text-gray-600 dark:text-gray-400 list-decimal pl-4 marker:text-gray-400">
+              <li>Post a project and receive proposals from creators</li>
+              <li>Pick a proposal and fund it into escrow</li>
+              <li>Review the work, request revisions or approve</li>
+            </ol>
+          </RailSection>
 
-            <div className="space-y-2.5 text-xs text-gray-600 dark:text-gray-400">
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#9747FF] shrink-0 mt-0.5" />
-                <span>Publish project details &amp; receive competitive bids from verified creators.</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#9747FF] shrink-0 mt-0.5" />
-                <span>Select a proposal and lock payment in escrow. Creator starts immediately.</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#9747FF] shrink-0 mt-0.5" />
-                <span>Review deliverables, request revisions, or approve to release payout.</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="px-1 text-xs text-gray-400">
-            <p>© {new Date().getFullYear()} MyArteLab Inc.</p>
-          </div>
+          <EscrowNote />
         </aside>
       </div>
 

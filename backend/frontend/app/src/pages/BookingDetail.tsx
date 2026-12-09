@@ -51,7 +51,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar, RailSection, RailStat, RailText, RailAvatar } from '@/components/layout/Rail';
 
 interface BookingDetailProps {
   bookingId?: string;
@@ -708,36 +708,8 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Platform Navigation and User Context
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            {user && (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3">
-                  {user.avatar ? (
-                    <img src={getAvatarUrl(user.avatar)} alt={user.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-xl">
-                      {(user.name || user.firstName || 'U')[0].toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight">
-                  {user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Creative Member'}
-                </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-                  @{user.email.split('@')[0]}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9747FF]"></span>
-                  {user.role === 'creator' ? 'Verified Creator' : 'Client'}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="pb-2">
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================
@@ -1180,121 +1152,56 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
           
-          {/* Client & Creator Profile Strip */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032] space-y-4">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Project participants
-            </h4>
-
-            {/* Creator */}
-            <div className="flex items-center gap-3">
-              <a
-                href={`/creators/${booking.creator._id}`}
-                className="w-10 h-10 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/40 shrink-0"
-              >
-                {booking.creator.avatar ? (
-                  <img src={getAvatarUrl(booking.creator.avatar)} alt={booking.creator.name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center font-bold text-[#9747FF] text-xs">
-                    {(booking.creator.name || 'C')[0]?.toUpperCase()}
-                  </div>
-                )}
-              </a>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1">
-                  <span className="font-bold text-xs text-gray-900 dark:text-gray-100 truncate">
+          <RailSection title="People">
+            <a href={`/creators/${booking.creator._id}`} className="flex items-center gap-3 py-1.5 group">
+              <RailAvatar src={booking.creator.avatar} name={booking.creator.name} />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1">
+                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate group-hover:underline">
                     {booking.creator.name}
                   </span>
                   {booking.creator.isVerified && <VerifiedBadge className="w-3.5 h-3.5" showTooltip={false} />}
-                </div>
-                <p className="text-[11px] text-gray-500">Creator</p>
-              </div>
+                </span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">Creator</span>
+              </span>
+            </a>
+            <div className="flex items-center gap-3 py-1.5">
+              <RailAvatar src={booking.client.avatar} name={booking.client.name} />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{booking.client.name}</span>
+                <span className="block text-xs text-gray-500 dark:text-gray-400">Client</span>
+              </span>
             </div>
+          </RailSection>
 
-            {/* Client */}
-            <div className="flex items-center gap-3 pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shrink-0">
-                {booking.client.avatar ? (
-                  <img src={getAvatarUrl(booking.client.avatar)} alt={booking.client.name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center font-bold text-gray-600 dark:text-gray-300 text-xs">
-                    {(booking.client.name || 'C')[0]?.toUpperCase()}
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <span className="font-bold text-xs text-gray-900 dark:text-gray-100 truncate block">
-                  {booking.client.name}
-                </span>
-                <p className="text-[11px] text-gray-500">Client</p>
-              </div>
-            </div>
-          </div>
+          <RailSection title="Payment">
+            <RailStat label="Agreed budget" value={`${booking.amount} ${booking.currency}`} emphasis />
+            <RailStat
+              label="Platform fee (10%)"
+              value={`${booking.platformFee || (booking.amount * 0.1).toFixed(2)} ${booking.currency}`}
+            />
+            <RailStat
+              label="Creator earnings"
+              value={`${booking.creatorAmount || (booking.amount * 0.9).toFixed(2)} ${booking.currency}`}
+            />
+            <RailText className="mt-2">
+              {booking.paymentStatus === 'paid'
+                ? booking.status === 'completed'
+                  ? 'Escrow released to the creator.'
+                  : 'Payment is held in escrow.'
+                : booking.status === 'awaiting_payment'
+                  ? 'Escrow deposit required.'
+                  : 'Escrow starts once the proposal is accepted.'}
+            </RailText>
+          </RailSection>
 
-          {/* Financial & Escrow Summary */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032] space-y-3 text-xs">
-            <h4 className="font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Financial &amp; escrow
-            </h4>
-
-            <div className="space-y-2">
-              <div className="flex justify-between text-gray-600 dark:text-gray-300">
-                <span>Agreed budget:</span>
-                <span className="font-bold text-gray-900 dark:text-gray-100">
-                  {booking.amount} {booking.currency}
-                </span>
-              </div>
-
-              <div className="flex justify-between text-gray-400 text-[11px]">
-                <span>Platform fee (10%):</span>
-                <span>{booking.platformFee || (booking.amount * 0.1).toFixed(2)} {booking.currency}</span>
-              </div>
-
-              <div className="flex justify-between text-[#9747FF] font-semibold pt-1 border-t border-[#DADDE1] dark:border-[#2f3032]">
-                <span>Creator earnings:</span>
-                <span>{booking.creatorAmount || (booking.amount * 0.9).toFixed(2)} {booking.currency}</span>
-              </div>
-
-              <div className="pt-2 text-[11px] flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#9747FF] shrink-0" />
-                <span className={cn(
-                  'font-medium',
-                  booking.paymentStatus === 'paid' ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500'
-                )}>
-                  {booking.paymentStatus === 'paid'
-                    ? (booking.status === 'completed' ? 'Escrow released to creator' : 'Payment held securely in escrow')
-                    : (booking.status === 'awaiting_payment' ? 'Escrow deposit required' : 'Escrow pending proposal acceptance')}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Key Dates Summary */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032] space-y-2 text-xs">
-            <h4 className="font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Key dates
-            </h4>
-            <div className="space-y-1.5 text-gray-600 dark:text-gray-300">
-              <div className="flex justify-between">
-                <span>Start date:</span>
-                <span className="font-medium text-gray-900 dark:text-gray-100">
-                  {new Date(booking.startDate).toLocaleDateString()}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Target completion:</span>
-                <span className="font-medium text-gray-900 dark:text-gray-100">
-                  {new Date(booking.endDate).toLocaleDateString()}
-                </span>
-              </div>
-              {booking.completedAt && (
-                <div className="flex justify-between text-emerald-600">
-                  <span>Completed on:</span>
-                  <span className="font-medium">{new Date(booking.completedAt).toLocaleDateString()}</span>
-                </div>
-              )}
-            </div>
-          </div>
+          <RailSection title="Dates">
+            <RailStat label="Start" value={new Date(booking.startDate).toLocaleDateString()} />
+            <RailStat label="Target completion" value={new Date(booking.endDate).toLocaleDateString()} />
+            {booking.completedAt && (
+              <RailStat label="Completed" value={new Date(booking.completedAt).toLocaleDateString()} />
+            )}
+          </RailSection>
         </aside>
       </div>
 

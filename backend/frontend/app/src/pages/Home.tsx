@@ -27,7 +27,7 @@ import { socialService, creatorService } from '@/lib/api';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import type { Creator } from '@/types';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar, RailSection, RailText, RailAvatar } from '@/components/layout/Rail';
 
 export function Home() {
   const { user } = useAuth();
@@ -348,55 +348,8 @@ export function Home() {
             LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Creator profile summary, quick navigation, and platform shortcuts
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* User Profile Section */}
-          <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            {user ? (
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center border-2 border-[#9747FF]/20 mb-3">
-                  {user.avatar ? (
-                    <img src={getAvatarUrl(user.avatar)} alt={user.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-xl">
-                      {(user.name || user.firstName || 'C')[0].toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-tight">
-                  {user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Creator'}
-                </h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-                  @{user.email.split('@')[0]}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] text-xs font-semibold mt-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9747FF]"></span>
-                  {user.role === 'creator' ? 'Creator' : 'Client'}
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-2">
-                <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center mx-auto mb-3">
-                  <Sparkles className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base">Your creative headquarters</h3>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 mb-4 leading-relaxed">
-                  Showcase your work, connect with other creators, and collaborate.
-                </p>
-                <Button
-                  type="button"
-                  onClick={() => (window.location.href = '/login')}
-                  className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-xl text-xs py-2 shadow-xs"
-                >
-                  Sign in or join
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Quick Navigation Menu */}
-          <div className="pb-2">
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================
@@ -696,97 +649,51 @@ export function Home() {
             Top Creators
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* Top Creators */}
-          <div className="pb-4">
-            <div className="flex items-center justify-between pb-2.5 border-b border-[#DADDE1] dark:border-[#2f3032] mb-3.5">
-              <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100 tracking-tight">Featured creators</h4>
-              <a href="/creators" className="text-xs font-semibold text-[#9747FF] hover:underline">
-                View all
-              </a>
-            </div>
-
-            <div className="space-y-3.5">
+          {/* Featured creators */}
+          {displayedSuggestedCreators.length > 0 && (
+          <RailSection title="Featured creators" action={{ label: 'View all', href: '/creators' }}>
+            <ul className="space-y-1">
               {displayedSuggestedCreators.map((creator) => (
-                <div key={creator.id} className="flex items-center justify-between gap-2.5">
-                  <a
-                    href={`/creators/${creator.id}`}
-                    className="flex items-center gap-2.5 min-w-0 group cursor-pointer"
-                  >
-                    <div className="w-9 h-9 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center shrink-0 border border-purple-200 dark:border-purple-800/40">
-                      {creator.avatar ? (
-                        <img src={getAvatarUrl(creator.avatar)} alt={creator.name || 'Creator'} className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="text-[#9747FF] font-bold text-xs">
-                          {(creator.name || 'C')[0]?.toUpperCase() || 'C'}
-                        </span>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex flex-col">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="font-bold text-xs text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] truncate">
+                <li key={creator.id} className="flex items-center justify-between gap-3">
+                  <a href={`/creators/${creator.id}`} className="flex items-center gap-3 min-w-0 py-1.5 group">
+                    <RailAvatar src={creator.avatar} name={creator.name} />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1 min-w-0">
+                        <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:underline truncate">
                           {creator.name || 'Creator'}
                         </span>
                         {creator.isVerified && (
-                          <VerifiedBadge className="w-3.5 h-3.5 shrink-0 inline-block align-middle" showTooltip={false} />
+                          <VerifiedBadge className="w-3.5 h-3.5 shrink-0" showTooltip={false} />
                         )}
-                      </div>
-                      {(creator as any)?.username && (
-                        <span className="text-[11px] text-gray-500 dark:text-gray-400 font-normal truncate mt-0.5">
-                          @{(creator as any).username}
-                        </span>
-                      )}
-                      <span className="text-[11px] text-gray-600 dark:text-gray-400 truncate">
-                        {Array.isArray(creator.category) ? creator.category[0] : creator.category || 'Creator'}
                       </span>
-                    </div>
+                      <span className="block text-xs text-gray-500 dark:text-gray-400 truncate capitalize">
+                        {(Array.isArray(creator.category) ? creator.category[0] : creator.category || 'Creator')
+                          ?.toString()
+                          .replace(/_/g, ' ')}
+                      </span>
+                    </span>
                   </a>
-
-                  <a
-                    href={`/creators/${creator.id}`}
-                    className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] hover:bg-[#9747FF] hover:text-white transition-all"
-                  >
+                  <a href={`/creators/${creator.id}`} className="shrink-0 text-sm font-medium text-[#9747FF] hover:underline">
                     Book
                   </a>
-                </div>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </RailSection>
+          )}
 
-          {/* Download MyArteLab Section (Desktop Sidebar) */}
+          {/* Install the app (hidden when already installed) */}
           {!isStandalone && (
-            <div className="pt-1">
-              <div className="bg-white dark:bg-[#18191a] rounded-2xl border border-[#DADDE1] dark:border-[#2f3032] overflow-hidden shadow-xs">
-                {/* Thin, straight green separator line (Not rounded at ends) */}
-                <div className="h-[2px] w-full bg-emerald-500" />
-                
-                <div className="p-4 flex flex-col gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center shrink-0">
-                      <Download className="w-5 h-5 text-[#9747FF]" />
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100 tracking-tight leading-snug">
-                        Download MyArteLab
-                      </h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
-                        Add to home screen for fast access and full-screen experience.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
-                    <Button
-                      type="button"
-                      onClick={openInstallFlow}
-                      className="w-full h-9 rounded-xl bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download Now</span>
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <RailSection title="Get the app">
+              <RailText>Add MyArteLab to your home screen for faster, full-screen access.</RailText>
+              <button
+                type="button"
+                onClick={openInstallFlow}
+                className="mt-3 w-full h-10 rounded-lg border border-gray-300 dark:border-gray-700 text-sm font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
+              >
+                Install app
+              </button>
+            </RailSection>
           )}
         </aside>
       </div>

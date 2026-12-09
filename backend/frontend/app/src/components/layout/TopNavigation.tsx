@@ -14,6 +14,7 @@ import type { User as UserType } from '@/types';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import { NAV, formatBadge, type NavDestination } from './navConfig';
+import { Wordmark } from './Wordmark';
 
 interface TopNavigationProps {
   user: UserType | null;
@@ -191,13 +192,10 @@ export function TopNavigation({
             e.preventDefault();
             handleNavClick('/home');
           }}
-          className="flex items-center gap-3 shrink-0 select-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-md"
+          className="flex items-center shrink-0 py-1 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-md"
           aria-label="MyArteLab Home"
         >
-          <img src="/images/myartelab-logo.png" alt="MyArteLab" className="h-[38px] lg:h-11 w-auto object-contain shrink-0" />
-          <span className="hidden lg:block font-bold text-2xl tracking-[-0.015em] text-gray-900 dark:text-gray-100 leading-none">
-            MyArteLab
-          </span>
+          <Wordmark className="text-[24px] lg:text-[28px]" />
         </a>
 
         {/* Utilities */}
