@@ -62,6 +62,10 @@ export function AuthLayout({
           {/* ========================================================= */}
           <div className="hidden lg:flex lg:w-1/2 items-center justify-center select-none py-2">
             <div className={`w-full flex items-center justify-center${minimal ? ' flex-col' : ''}`}>
+              {/* Desktop: display heading sits top-left, above the illustration */}
+              {minimal && (
+                <h1 className={`${DISPLAY_HEADING_CLASS} self-start mb-4 text-left text-[52px] xl:text-[56px]`}>{title}</h1>
+              )}
               <img
                 src={illustration}
                 alt="Authentication illustration"
@@ -70,8 +74,6 @@ export function AuthLayout({
                 }`}
                 loading="eager"
               />
-              {/* Desktop: display heading sits under the illustration */}
-              {minimal && <h1 className={`${DISPLAY_HEADING_CLASS} mt-6 text-center text-[52px] xl:text-[56px]`}>{title}</h1>}
             </div>
           </div>
 

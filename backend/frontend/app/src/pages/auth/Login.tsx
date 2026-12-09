@@ -176,7 +176,7 @@ export function Login() {
         {/* Email Input */}
         <div className="space-y-2">
           <Label htmlFor="email" className="text-sm font-semibold text-gray-800">
-            Email
+            Enter your email address
           </Label>
           <div className="relative">
             <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" />
