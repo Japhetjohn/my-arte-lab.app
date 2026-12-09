@@ -15,6 +15,11 @@ import { Mail, Lock } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
+import {
+  AUTH_FIELD_CLASS,
+  AUTH_PRIMARY_BUTTON_CLASS,
+  AUTH_GOOGLE_BUTTON_CLASS,
+} from '@/components/auth/authFormStyles';
 
 import {
   Dialog,
@@ -22,13 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-
-// Shared sizing for the sign-in form so inputs and both buttons stay consistent.
-// text-base (16px) on inputs also prevents iOS Safari from zooming on focus.
-const AUTH_FIELD_CLASS =
-  'h-14 pl-12 bg-white border-gray-300 rounded-lg text-base md:text-base text-gray-900 placeholder:text-gray-400 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 autofill:shadow-[inset_0_0_0_1000px_#fff] autofill:[-webkit-text-fill-color:#111827]';
-const AUTH_BUTTON_CLASS =
-  'w-full h-14 rounded-lg text-base lg:text-[17px] transition-all flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 
 export function Login() {
   const { login, loginWithGoogle } = useAuth();
@@ -226,7 +224,7 @@ export function Login() {
         <button
           type="submit"
           disabled={isLoading}
-          className={`${AUTH_BUTTON_CLASS} bg-[#9747FF] hover:bg-[#8534f0] active:bg-[#7427dc] text-white font-semibold shadow-2xs hover:shadow-xs gap-2`}
+          className={AUTH_PRIMARY_BUTTON_CLASS}
         >
           {isLoading ? (
             <>
@@ -252,7 +250,7 @@ export function Login() {
         <GoogleAuthButton
           text="Continue with Google"
           disabled={isLoading}
-          className={`${AUTH_BUTTON_CLASS} sm:h-14 border-gray-300 hover:border-gray-400`}
+          className={AUTH_GOOGLE_BUTTON_CLASS}
         />
 
         {/* Account navigation link */}

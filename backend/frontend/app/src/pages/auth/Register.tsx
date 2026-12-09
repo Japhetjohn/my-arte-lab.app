@@ -20,6 +20,14 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
+import {
+  AUTH_FIELD_CLASS,
+  AUTH_PRIMARY_BUTTON_CLASS,
+  AUTH_GOOGLE_BUTTON_CLASS,
+  AUTH_LABEL_CLASS,
+  AUTH_ERROR_CLASS,
+  AUTH_ICON_CLASS,
+} from '@/components/auth/authFormStyles';
 
 import {
   Dialog,
@@ -200,65 +208,67 @@ export function Register() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="Set up your space to share work and get booked."
+      title={
+        <>
+          <span className="text-[#9747FF]">Ready to get</span>
+          <br />
+          creative?
+        </>
+      }
       illustration="/images/auth-illustration.svg"
+      minimal
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        {/* Subtle Role Toggle: Client vs Creator */}
-        <div className="space-y-1">
-          <div className="flex p-0.5 bg-gray-100 rounded-xl border border-gray-200/60 text-xs font-medium">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        {/* Role Toggle: Client vs Creator */}
+        <div
+          role="radiogroup"
+          aria-label="Account type"
+          className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-lg border border-gray-200"
+        >
+          {([
+            ['client', 'Client (hire talent)'],
+            ['creator', 'Creator (get booked)'],
+          ] as const).map(([value, label]) => (
             <button
+              key={value}
               type="button"
-              onClick={() => handleRoleChange('client')}
+              role="radio"
+              aria-checked={selectedRole === value}
+              onClick={() => handleRoleChange(value)}
               className={cn(
-                'flex-1 py-1.5 rounded-lg text-center transition-all cursor-pointer',
-                selectedRole === 'client'
-                  ? 'bg-white text-gray-900 shadow-2xs font-semibold'
-                  : 'text-gray-500 hover:text-gray-800'
+                'h-12 px-2 rounded-md text-sm leading-tight text-center transition-all cursor-pointer',
+                selectedRole === value
+                  ? 'bg-white text-gray-900 font-semibold shadow-2xs ring-1 ring-gray-200'
+                  : 'text-gray-500 font-medium hover:text-gray-800'
               )}
             >
-              Client (hire talent)
+              {label}
             </button>
-            <button
-              type="button"
-              onClick={() => handleRoleChange('creator')}
-              className={cn(
-                'flex-1 py-1.5 rounded-lg text-center transition-all cursor-pointer',
-                selectedRole === 'creator'
-                  ? 'bg-white text-gray-900 shadow-2xs font-semibold'
-                  : 'text-gray-500 hover:text-gray-800'
-              )}
-            >
-              Creator (showcase &amp; get booked)
-            </button>
-          </div>
+          ))}
         </div>
 
-        {/* 5. Name Fields: First Name and Last Name */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="firstName" className="text-xs font-semibold text-gray-700">
+        {/* Name Fields */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2 min-w-0">
+            <Label htmlFor="firstName" className={AUTH_LABEL_CLASS}>
               First name
             </Label>
             <div className="relative">
-              <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <User className={AUTH_ICON_CLASS} />
               <Input
                 id="firstName"
                 type="text"
                 autoComplete="given-name"
                 placeholder="Jane"
-                className="pl-9 h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm"
+                className={AUTH_FIELD_CLASS}
                 {...register('firstName')}
               />
             </div>
-            {errors.firstName && (
-              <p className="text-[11px] text-red-500 font-medium">{errors.firstName.message}</p>
-            )}
+            {errors.firstName && <p className={AUTH_ERROR_CLASS}>{errors.firstName.message}</p>}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="lastName" className="text-xs font-semibold text-gray-700">
+          <div className="space-y-2 min-w-0">
+            <Label htmlFor="lastName" className={AUTH_LABEL_CLASS}>
               Last name
             </Label>
             <Input
@@ -266,24 +276,22 @@ export function Register() {
               type="text"
               autoComplete="family-name"
               placeholder="Doe"
-              className="h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm"
+              className={cn(AUTH_FIELD_CLASS, 'pl-4')}
               {...register('lastName')}
             />
-            {errors.lastName && (
-              <p className="text-[11px] text-red-500 font-medium">{errors.lastName.message}</p>
-            )}
+            {errors.lastName && <p className={AUTH_ERROR_CLASS}>{errors.lastName.message}</p>}
           </div>
         </div>
 
-        {/* Creator Category Dropdown (conditionally shown if Creator is selected) */}
+        {/* Creator Category Dropdown (only for creators) */}
         {selectedRole === 'creator' && (
-          <div className="space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-150">
-            <Label htmlFor="category" className="text-xs font-semibold text-gray-700">
+          <div className="space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
+            <Label htmlFor="category" className={AUTH_LABEL_CLASS}>
               Primary creative category
             </Label>
             <select
               id="category"
-              className="w-full h-11 sm:h-12 bg-white border border-gray-200 focus:border-[#9747FF] focus:ring-2 focus:ring-[#9747FF]/20 rounded-xl text-sm px-3 text-gray-800 outline-none transition-all cursor-pointer"
+              className="w-full h-14 px-4 bg-white border border-gray-300 rounded-lg text-base text-gray-900 outline-none transition-all cursor-pointer focus:border-[#9747FF] focus:ring-[3px] focus:ring-[#9747FF]/20"
               {...register('category')}
             >
               <option value="">Choose your creative field...</option>
@@ -293,57 +301,47 @@ export function Register() {
                 </option>
               ))}
             </select>
-            {errors.category && (
-              <p className="text-[11px] text-red-500 font-medium">{errors.category.message}</p>
-            )}
+            {errors.category && <p className={AUTH_ERROR_CLASS}>{errors.category.message}</p>}
           </div>
         )}
 
-        {/* 6. Email Input */}
-        <div className="space-y-1.5">
-          <Label htmlFor="email" className="text-xs font-semibold text-gray-700">
-            Email
+        {/* Email Input */}
+        <div className="space-y-2">
+          <Label htmlFor="email" className={AUTH_LABEL_CLASS}>
+            Enter your email address
           </Label>
           <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <Mail className={AUTH_ICON_CLASS} />
             <Input
               id="email"
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
-              className="pl-10 h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm"
+              className={AUTH_FIELD_CLASS}
               {...register('email')}
             />
           </div>
-          {errors.email && (
-            <p className="text-[11px] text-red-500 font-medium">{errors.email.message}</p>
-          )}
+          {errors.email && <p className={AUTH_ERROR_CLASS}>{errors.email.message}</p>}
         </div>
 
-        {/* 7. Password Input with functional show/hide control */}
-        <div className="space-y-1.5">
-          <Label htmlFor="password" className="text-xs font-semibold text-gray-700">
+        {/* Password Input with show/hide control */}
+        <div className="space-y-2">
+          <Label htmlFor="password" className={AUTH_LABEL_CLASS}>
             Password
           </Label>
           <PasswordInput
             id="password"
             autoComplete="new-password"
-            placeholder="At least 8 characters (1 uppercase, 1 lowercase)"
-            leftIcon={<Lock className="w-4 h-4" />}
-            className="h-11 sm:h-12 bg-white border-gray-200 focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20 rounded-xl text-sm"
+            placeholder="8+ characters, upper & lowercase"
+            leftIcon={<Lock className="w-[18px] h-[18px]" />}
+            className={`${AUTH_FIELD_CLASS} pr-12`}
             {...register('password')}
           />
-          {errors.password && (
-            <p className="text-[11px] text-red-500 font-medium">{errors.password.message}</p>
-          )}
+          {errors.password && <p className={AUTH_ERROR_CLASS}>{errors.password.message}</p>}
         </div>
 
-        {/* 8. Full-width purple Create account button */}
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="w-full h-11 sm:h-12 bg-[#9747FF] hover:bg-[#8534f0] active:bg-[#7427dc] text-white font-semibold text-sm sm:text-base rounded-xl transition-all shadow-2xs hover:shadow-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer mt-1"
-        >
+        {/* Full-width purple Create account button */}
+        <button type="submit" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
           {isLoading ? (
             <>
               <Spinner size="sm" variant="white" />
@@ -354,26 +352,27 @@ export function Register() {
           )}
         </button>
 
-        {/* 9. Subtle divider labelled "or" */}
-        <div className="relative my-3 sm:my-4">
+        {/* Subtle divider labelled "or" */}
+        <div className="relative">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-gray-200" />
           </div>
-          <div className="relative flex justify-center text-xs">
+          <div className="relative flex justify-center text-sm">
             <span className="bg-white px-3 text-gray-400 font-medium">or</span>
           </div>
         </div>
 
-        {/* 10. Full-width Continue with Google button */}
+        {/* Full-width Continue with Google button */}
         <GoogleAuthButton
           text="Continue with Google"
           disabled={isLoading}
           role={selectedRole}
           category={selectedRole === 'creator' ? (watch('category') || undefined) : undefined}
+          className={AUTH_GOOGLE_BUTTON_CLASS}
         />
 
-        {/* 11. Account navigation link */}
-        <p className="text-center text-xs sm:text-sm text-gray-500 pt-2 sm:pt-3">
+        {/* Account navigation link */}
+        <p className="text-center text-[15px] text-gray-500 pt-1">
           Already have an account?{' '}
           <Link
             to={
