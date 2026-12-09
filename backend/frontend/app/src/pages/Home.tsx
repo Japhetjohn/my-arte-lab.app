@@ -703,7 +703,7 @@ export function Home() {
           Positioned near the bottom above the bottom navigation bar.
           Taps open the appropriate creation flow based on role.
          ========================================================================= */}
-      <div className="sm:hidden fixed bottom-20 right-5 z-40">
+      <div className="sm:hidden fixed bottom-24 right-5 z-40">
         <button
           type="button"
           onClick={() => {
@@ -713,7 +713,7 @@ export function Home() {
               handleOpenMobileComposer(false);
             }
           }}
-          className="w-13 h-13 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white flex items-center justify-center shadow-lg shadow-purple-600/35 transition-transform active:scale-90 cursor-pointer focus:outline-none"
+          className="w-14 h-14 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white flex items-center justify-center shadow-lg shadow-purple-600/35 transition-transform active:scale-90 cursor-pointer focus:outline-none"
           aria-label={isClient ? 'Post opportunity' : 'Create post'}
         >
           <Plus className="w-6 h-6 stroke-[2.5]" />

@@ -760,7 +760,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <div>
-              <Label className="text-xs font-medium text-gray-700 dark:text-gray-300">Bio</Label>
+              <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Bio</Label>
               <Textarea
                 variant="line"
                 value={profileForm.bio}
@@ -771,7 +771,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               />
             </div>
             <div>
-              <Label className="text-xs font-medium text-gray-700 dark:text-gray-300">Category</Label>
+              <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Category</Label>
               <Input
                 variant="line"
                 value={profileForm.category}
@@ -781,7 +781,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               />
             </div>
             <div>
-              <Label className="text-xs font-medium text-gray-700 dark:text-gray-300">Skills (comma separated)</Label>
+              <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Skills (comma separated)</Label>
               <Input
                 variant="line"
                 value={profileForm.skills.join(', ')}
@@ -799,7 +799,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               <Button
                 variant="outline"
                 onClick={() => setIsEditProfileOpen(false)}
-                className="text-xs rounded-xl dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800/60"
+                className="min-h-[44px] text-[15px] rounded-[10px] dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800/60"
               >
                 Cancel
               </Button>
@@ -840,7 +840,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               <Button
                 variant="outline"
                 onClick={() => setShowVerifyDialog(false)}
-                className="text-xs rounded-xl dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800/60"
+                className="min-h-[44px] text-[15px] rounded-[10px] dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800/60"
               >
                 Cancel
               </Button>

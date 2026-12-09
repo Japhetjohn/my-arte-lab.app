@@ -383,7 +383,7 @@ export function RescueTokenModal({
 
             {/* Blockchain Selector */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-700">
+              <label className="text-[15px] font-semibold text-gray-700">
                 Blockchain network
               </label>
               <div className="relative">
@@ -410,7 +410,7 @@ export function RescueTokenModal({
             {/* Token Contract / Mint Address Input */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                <label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
                   Token contract or mint address
                 </label>
                 <span className="text-[11px] text-gray-400">
@@ -441,7 +441,7 @@ export function RescueTokenModal({
             {/* Destination Recipient Address */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                <label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
                   External destination address
                 </label>
                 <span className="text-[11px] text-gray-400">Must be your external wallet</span>

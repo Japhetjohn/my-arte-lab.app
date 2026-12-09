@@ -132,7 +132,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
         {/* Proposed Budget & Timeline */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <Label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <Label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
               Your Quote (USDC) <span className="text-red-500">*</span>
             </Label>
             <div className="relative">
@@ -152,7 +152,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <Label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
               Turnaround Timeline <span className="text-red-500">*</span>
             </Label>
             <Input
@@ -169,7 +169,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
         {/* Cover Letter / Pitch */}
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <Label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <Label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
               Proposal &amp; Creative Approach <span className="text-red-500">*</span>
             </Label>
             <span className="text-[11px] text-gray-400">{coverLetter.length}/2000</span>
@@ -187,7 +187,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
 
         {/* Portfolio Samples / Links */}
         <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+          <Label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
             Relevant Portfolio Link(s)
           </Label>
           <div className="flex gap-2">
@@ -240,14 +240,14 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
           variant="outline"
           onClick={onClose}
           disabled={isSubmitting}
-          className="rounded-full px-5 text-xs font-medium cursor-pointer"
+          className="flex-1 sm:flex-none rounded-[10px] px-5 text-[16px] font-medium cursor-pointer"
         >
           Cancel
         </Button>
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white px-6 text-[15px] font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2"
+          className="flex-[2] sm:flex-none rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white px-6 text-[16px] font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2"
         >
           {isSubmitting ? (
             <>

@@ -233,7 +233,7 @@ export function Projects() {
                   type="button"
                   onClick={() => setActiveTab('my')}
                   className={cn(
-                    'min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold transition-colors cursor-pointer',
+                    'flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer',
                     activeTab === 'my'
                       ? 'bg-[#9747FF] text-white'
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
@@ -246,13 +246,14 @@ export function Projects() {
                 type="button"
                 onClick={() => setActiveTab('explore')}
                 className={cn(
-                  'min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold transition-colors cursor-pointer',
+                  'flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer',
                   activeTab === 'explore'
                     ? 'bg-[#9747FF] text-white'
                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
                 )}
               >
-                Explore Opportunities
+                <span className="sm:hidden">Explore</span>
+                <span className="hidden sm:inline">Explore Opportunities</span>
               </button>
             </div>
           </div>

@@ -1364,7 +1364,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
           <div className="space-y-4 py-3">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <label className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Delivery title <span className="text-[#9747FF]">*</span>
               </label>
               <Input
@@ -1377,7 +1377,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <label className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Notes or instructions
               </label>
               <Textarea
@@ -1392,7 +1392,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
             {/* File Upload */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <label className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Upload assets or files
               </label>
               <div className="flex items-center gap-2">
@@ -1413,7 +1413,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
             {/* Links */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <label className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 External links (one per line)
               </label>
               <Textarea
@@ -1464,7 +1464,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
           <div className="space-y-4 py-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <label className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Revision details <span className="text-[#9747FF]">*</span>
               </label>
               <Textarea
@@ -1547,7 +1547,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <label className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Review (optional)
               </label>
               <Textarea
@@ -1606,7 +1606,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
+              <label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">
                 Your proposed budget ({booking.currency})
               </label>
               <div className="relative">
@@ -1660,7 +1660,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             </DialogDescription>
           </DialogHeader>
           <div className="py-3">
-            <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 block mb-1.5">
+            <label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300 block mb-1.5">
               Reason for declining (optional)
             </label>
             <Textarea

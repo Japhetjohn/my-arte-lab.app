@@ -97,7 +97,7 @@ export function TransactionStatusModal({
             <Button
               onClick={onRetry}
               variant="outline"
-              className="w-full gap-2 rounded-xl dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800"
+              className="min-h-[44px] w-full gap-2 rounded-[10px] dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800"
             >
               <RefreshCw className="w-4 h-4" />
               Try again
@@ -107,7 +107,7 @@ export function TransactionStatusModal({
             <Button
               onClick={onViewDetails}
               variant="outline"
-              className="w-full rounded-xl dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800"
+              className="min-h-[44px] w-full rounded-[10px] dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800"
             >
               View details
             </Button>

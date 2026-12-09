@@ -63,7 +63,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     return (
       <div className="space-y-2">
         {label && (
-          <label className="text-sm font-medium text-gray-700">
+          <label className="text-[15px] font-medium text-gray-700">
             {label}
           </label>
         )}

@@ -113,7 +113,7 @@ export function TopNavigation({
         aria-label={`${item.label}${count > 0 ? ` (${count} unread)` : ''}`}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'relative flex items-center justify-center w-[40px] h-[40px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+          'relative flex items-center justify-center w-[44px] h-[44px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
           active
             ? 'text-[#9747FF] bg-[#9747FF]/10'
             : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/[0.06]'
@@ -164,18 +164,18 @@ export function TopNavigation({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => handleNavClick(NAV.profile.path)}
-          className={cn('cursor-pointer gap-2.5 px-2.5 py-2 rounded-lg text-sm', profileActive && 'text-[#9747FF] font-semibold')}
+          className={cn('cursor-pointer gap-3 px-3 py-3 rounded-[10px] text-[15px]', profileActive && 'text-[#9747FF] font-semibold')}
         >
-          <NAV.profile.icon className="w-4 h-4" />
+          <NAV.profile.icon className="w-[18px] h-[18px]" />
           {NAV.profile.label}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
           onSelect={() => onLogout?.()}
-          className="cursor-pointer gap-2.5 px-2.5 py-2 rounded-lg text-sm"
+          className="cursor-pointer gap-3 px-3 py-3 rounded-[10px] text-[15px]"
         >
-          <LogOut className="w-4 h-4" />
+          <LogOut className="w-[18px] h-[18px]" />
           Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -204,7 +204,7 @@ export function TopNavigation({
             type="button"
             onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
             className={cn(
-              'lg:hidden flex items-center justify-center w-[40px] h-[40px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+              'lg:hidden flex items-center justify-center w-[44px] h-[44px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
               mobileSearchOpen ? 'text-[#9747FF] bg-[#9747FF]/10' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
             )}
             aria-label="Search"
@@ -225,7 +225,7 @@ export function TopNavigation({
             <button
               type="button"
               onClick={() => handleNavClick('/login')}
-              className="ml-[4px] h-[38px] px-[16px] lg:px-5 rounded-lg bg-[#9747FF] hover:bg-[#8534f0] text-white text-[14px] font-semibold transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+              className="ml-[4px] h-[44px] px-[18px] lg:px-6 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
             >
               Sign in
             </button>
@@ -239,12 +239,12 @@ export function TopNavigation({
           <div className="border-t border-gray-150 dark:border-[#2f3032] bg-white dark:bg-[#18191a] px-4 py-3 shadow-xs animate-in slide-in-from-top duration-200">
             <form onSubmit={handleMobileSearchSubmit} className="relative flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400" />
                 <Input
                   ref={searchInputRef}
                   type="text"
                   placeholder="Search creators, skills, city, country..."
-                  className="pl-10 pr-9 h-10 bg-gray-50/90 dark:bg-[#121212] border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 rounded-xl text-sm focus-visible:ring-1 focus-visible:ring-[#9747FF] focus-visible:border-[#9747FF]"
+                  className="pl-11 pr-10 h-[48px] bg-gray-50/90 dark:bg-[#121212] border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 rounded-[10px] text-[16px] focus-visible:ring-1 focus-visible:ring-[#9747FF] focus-visible:border-[#9747FF]"
                   value={mobileSearchQuery}
                   onChange={(e) => setMobileSearchQuery(e.target.value)}
                   autoFocus
@@ -263,7 +263,7 @@ export function TopNavigation({
               <Button
                 type="submit"
                 size="sm"
-                className="h-10 px-4 rounded-xl bg-[#9747FF] hover:bg-[#8534f0] text-white text-xs font-semibold shadow-none cursor-pointer shrink-0"
+                className="h-[48px] px-5 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold shadow-none cursor-pointer shrink-0"
               >
                 Search
               </Button>
@@ -289,7 +289,7 @@ export function TopNavigation({
                       setMobileSearchQuery(term);
                       executeSearch(term);
                     }}
-                    className="text-xs bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 px-2.5 py-1 rounded-full shrink-0 transition-colors cursor-pointer"
+                    className="min-h-[36px] text-[14px] bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 rounded-[10px] shrink-0 transition-colors cursor-pointer"
                   >
                     {term}
                   </button>

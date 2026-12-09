@@ -226,7 +226,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
       <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
         {/* Project Title */}
         <div className="space-y-1">
-          <Label htmlFor="opp-title" className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+          <Label htmlFor="opp-title" className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
             Opportunity Title <span className="text-red-500">*</span>
           </Label>
           <Input
@@ -242,7 +242,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
 
         {/* Creative Category */}
         <div className="space-y-1">
-          <Label htmlFor="opp-category" className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+          <Label htmlFor="opp-category" className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
             Creative Field / Discipline <span className="text-red-500">*</span>
           </Label>
           <select
@@ -262,7 +262,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
         {/* Project Description (matches PostComposer textarea) */}
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <Label htmlFor="opp-desc" className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <Label htmlFor="opp-desc" className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
               Project Brief &amp; Scope <span className="text-red-500">*</span>
             </Label>
             <span className="text-[11px] text-gray-400">
@@ -322,7 +322,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
 
         {/* Deliverables - Clean thin ash-divider list (No rectangular card boxes) */}
         <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+          <Label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
             Expected Deliverables
           </Label>
           <div className="flex gap-2">
@@ -376,7 +376,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
         {/* Budget & Timeline */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <Label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <Label className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
               Budget Range (USDC) <span className="text-red-500">*</span>
             </Label>
             <div className="flex items-center gap-2">
@@ -405,7 +405,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="opp-timeline" className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <Label htmlFor="opp-timeline" className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
               Estimated Timeline <span className="text-red-500">*</span>
             </Label>
             <select
@@ -425,7 +425,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
 
         {/* Desired Skills */}
         <div className="space-y-1">
-          <Label htmlFor="opp-skills" className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+          <Label htmlFor="opp-skills" className="text-[15px] font-semibold text-gray-700 dark:text-gray-300">
             Desired Skills or Tools <span className="text-gray-400 font-normal">(optional, comma-separated)</span>
           </Label>
           <Input
@@ -440,7 +440,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
       </div>
 
       {/* Footer Actions & Media Toolbar - Matching PostComposer */}
-      <div className="shrink-0 flex items-center justify-between p-4 border-t border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a]">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 p-4 border-t border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#18191a]">
         {/* Media Attach Button (Reuses PostComposer pattern) */}
         <button
           type="button"
@@ -452,20 +452,20 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
           <span>{images.length > 0 ? `${images.length}/5 files` : 'Add references'}</span>
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 w-full sm:w-auto">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
             disabled={isSubmitting}
-            className="rounded-full px-5 text-xs font-medium cursor-pointer"
+            className="flex-1 sm:flex-none rounded-[10px] px-5 text-[16px] font-medium cursor-pointer"
           >
             Cancel
           </Button>
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white px-6 text-[15px] font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2"
+            className="flex-[2] sm:flex-none rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white px-6 text-[16px] font-semibold shadow-xs cursor-pointer inline-flex items-center gap-2"
           >
             {isSubmitting ? (
               <>

@@ -316,7 +316,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
           <div className="space-y-4">
             {/* Project Title */}
             <div className="space-y-1.5">
-              <Label htmlFor="serviceTitle" className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <Label htmlFor="serviceTitle" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Project title <span className="text-[#9747FF]">*</span>
               </Label>
               <Input
@@ -331,7 +331,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
 
             {/* Category */}
             <div className="space-y-1.5">
-              <Label htmlFor="category" className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <Label htmlFor="category" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Service category
               </Label>
               <Input
@@ -346,7 +346,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
 
             {/* Description */}
             <div className="space-y-1.5">
-              <Label htmlFor="serviceDescription" className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <Label htmlFor="serviceDescription" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Project brief <span className="text-[#9747FF]">*</span>
               </Label>
               <Textarea
@@ -449,7 +449,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
           <div className="space-y-4">
             {/* Timeline */}
             <div className="space-y-2">
-              <Label className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <Label className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Project timeline <span className="text-[#9747FF]">*</span>
               </Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -485,7 +485,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
 
             {/* Budget / Price */}
             <div className="space-y-2 pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <Label htmlFor="amount" className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <Label htmlFor="amount" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Proposed budget (USDC) <span className="text-[#9747FF]">*</span>
               </Label>
               <div className="relative">
@@ -591,7 +591,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
 
             {/* Additional Notes */}
             <div className="space-y-1.5 pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <Label htmlFor="notes" className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              <Label htmlFor="notes" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
                 Additional notes &amp; communication preferences
               </Label>
               <Textarea

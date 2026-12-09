@@ -131,7 +131,7 @@ export function ImageUpload({
 
   return (
     <div className={cn('space-y-2', className)}>
-      {label && <label className="text-sm font-medium text-gray-700">{label}</label>}
+      {label && <label className="text-[15px] font-medium text-gray-700">{label}</label>}
 
       <div
         onDragOver={handleDragOver}

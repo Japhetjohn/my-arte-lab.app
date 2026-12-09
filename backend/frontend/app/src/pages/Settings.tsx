@@ -1020,7 +1020,7 @@ export function Settings() {
           {/* Names */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-firstName" className="text-xs font-medium text-gray-700 dark:text-gray-300">
+              <Label htmlFor="edit-firstName" className="text-[15px] font-medium text-gray-700 dark:text-gray-300">
                 First Name
               </Label>
               <Input
@@ -1035,7 +1035,7 @@ export function Settings() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="edit-lastName" className="text-xs font-medium text-gray-700 dark:text-gray-300">
+              <Label htmlFor="edit-lastName" className="text-[15px] font-medium text-gray-700 dark:text-gray-300">
                 Last Name
               </Label>
               <Input
@@ -1054,7 +1054,7 @@ export function Settings() {
           {/* Email (Read only) & Phone */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-email" className="text-xs font-medium text-gray-700 dark:text-gray-300">
+              <Label htmlFor="edit-email" className="text-[15px] font-medium text-gray-700 dark:text-gray-300">
                 Email
               </Label>
               <Input
@@ -1066,7 +1066,7 @@ export function Settings() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="edit-phone" className="text-xs font-medium text-gray-700 dark:text-gray-300">
+              <Label htmlFor="edit-phone" className="text-[15px] font-medium text-gray-700 dark:text-gray-300">
                 Phone Number
               </Label>
               <Input
@@ -1084,7 +1084,7 @@ export function Settings() {
 
           {/* Location */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-gray-700 dark:text-gray-300">Location</Label>
+            <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Location</Label>
             <div className="grid grid-cols-3 gap-2">
               <Input
                 variant="line"
@@ -1117,7 +1117,7 @@ export function Settings() {
           {/* Bio */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="edit-bio" className="text-xs font-medium text-gray-700 dark:text-gray-300">
+              <Label htmlFor="edit-bio" className="text-[15px] font-medium text-gray-700 dark:text-gray-300">
                 Bio
               </Label>
               <span className="text-[11px] text-gray-400 dark:text-gray-500">{profileForm.bio.length}/500</span>
@@ -1134,7 +1134,7 @@ export function Settings() {
 
           {/* Skills */}
           <div className="space-y-1.5">
-            <Label htmlFor="edit-skills" className="text-xs font-medium text-gray-700 dark:text-gray-300">
+            <Label htmlFor="edit-skills" className="text-[15px] font-medium text-gray-700 dark:text-gray-300">
               Skills (comma separated)
             </Label>
             <Input
@@ -1186,7 +1186,7 @@ export function Settings() {
       >
         <div className="space-y-3.5">
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-gray-700 dark:text-gray-300">Current password</Label>
+            <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Current password</Label>
             <Input
               type="password"
               variant="line"
@@ -1200,7 +1200,7 @@ export function Settings() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-gray-700 dark:text-gray-300">New Password</Label>
+            <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">New Password</Label>
             <Input
               type="password"
               variant="line"
@@ -1217,7 +1217,7 @@ export function Settings() {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-gray-700 dark:text-gray-300">Confirm New Password</Label>
+            <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Confirm New Password</Label>
             <Input
               type="password"
               variant="line"
