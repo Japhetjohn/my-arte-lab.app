@@ -19,6 +19,8 @@ import {
   ExternalLink,
   X,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { describeTransaction, formatUsdcNumber, isDirectSolanaWithdrawal } from '@/lib/walletDisplay';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/components/ui/sonner';
 import { walletService } from '@/lib/api';
@@ -79,13 +81,11 @@ export function TransactionDetailsModal({
   const isDeposit = currentTx.type === 'deposit' || currentTx.type === 'transfer_in' || currentTx.type === 'earning';
   const isWithdrawal = currentTx.type === 'withdrawal' || currentTx.type === 'transfer_out' || currentTx.type === 'payment';
 
-  const formatAmountString = () => {
-    const sign = isDeposit ? '+' : isWithdrawal ? '-' : '';
-    if (currency === 'NGN') {
-      return `${sign}₦${rawAmount.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    }
-    return `${sign}$${rawAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
-  };
+  // Same labels and signs as the transaction list. Amounts are token/currency amounts, never "$".
+  const view = describeTransaction(currentTx);
+  void isDeposit;
+  void isWithdrawal;
+  const formatAmountString = () => `${view.sign}${formatUsdcNumber(rawAmount)}`;
 
   // Human-readable transaction type title
   const getTypeLabel = () => {
@@ -122,6 +122,18 @@ export function TransactionDetailsModal({
   const isFailed = statusStr === 'failed' || statusStr === 'cancelled' || statusStr === 'reversed';
 
   const getResultMessage = () => {
+    if (isCompleted && isDirectSolanaWithdrawal(currentTx)) {
+      return 'Submitted to the Solana network. MyArteLab records this withdrawal when the transfer is submitted; use the transaction hash to check confirmation on the network.';
+    }
+    if (isCompleted && (currentTx.type === 'payment' || currentTx.type === 'escrow')) {
+      return 'Paid into escrow for this booking. It is released to the creator when the work is approved, or returned to you if the booking is refunded.';
+    }
+    if (!isCompleted && !isFailed && currentTx.type === 'deposit') {
+      return 'Waiting for the payment provider to confirm your payment. Your balance is credited only after confirmation.';
+    }
+    if (isFailed && currentTx.type === 'deposit') {
+      return currentTx.errorMessage || 'This deposit was not credited to your balance.';
+    }
     if (isCompleted) {
       return 'Transaction completed successfully.';
     }
@@ -201,24 +213,34 @@ export function TransactionDetailsModal({
           {/* Status Badge */}
           <div className="flex items-center justify-center pt-1">
             {isCompleted ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Completed
+              <span
+                data-testid="tx-detail-status"
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border',
+                  view.tone === 'success'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                    : view.tone === 'escrow'
+                      ? 'bg-purple-50 text-[#7a2fe0] border-purple-200/70'
+                      : 'bg-gray-100 text-gray-700 border-gray-200/70'
+                )}
+              >
+                {view.tone === 'success' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+                {view.statusLabel}
               </span>
             ) : isProcessing ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/70">
                 <Clock className="w-3.5 h-3.5 animate-pulse" />
-                Processing
+                {view.statusLabel}
               </span>
             ) : isFailed ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200/70">
                 <AlertCircle className="w-3.5 h-3.5" />
-                Failed
+                {view.statusLabel}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200/70">
                 <Clock className="w-3.5 h-3.5" />
-                Pending
+                {view.statusLabel}
               </span>
             )}
           </div>

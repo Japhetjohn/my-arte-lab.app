@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import {
   Dialog,
@@ -24,6 +24,7 @@ import {
   Landmark,
   Wallet,
 } from 'lucide-react';
+import { formatUsdcNumber } from '@/lib/walletDisplay';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 
@@ -148,6 +149,9 @@ export function AddFundsModal({
   const [isInitiating, setIsInitiating] = useState<boolean>(false);
   const [isSubmittingPaid, setIsSubmittingPaid] = useState<boolean>(false);
   const [quote, setQuote] = useState<QuoteDetails | null>(null);
+  // One idempotency key per reviewed quote: retries of the same review reuse it, a new quote gets a new one.
+  const fundingKeyRef = useRef<string | null>(null);
+  const initiatingRef = useRef(false);
   const [activeFunding, setActiveFunding] = useState<ActiveFunding | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -390,6 +394,7 @@ export function AddFundsModal({
       const quoteData = res.data?.data;
       if (quoteData) {
         setQuote(quoteData);
+        fundingKeyRef.current = `fund-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
         setStep('bank-quote');
       } else {
         setErrorMessage("We couldn't get a quote right now. Please try again.");
@@ -418,6 +423,8 @@ export function AddFundsModal({
       return;
     }
 
+    if (initiatingRef.current) return;
+    initiatingRef.current = true;
     setIsInitiating(true);
     setErrorMessage(null);
 
@@ -427,6 +434,7 @@ export function AddFundsModal({
         country: selectedCountry,
         currency: selectedCurrency,
         channel: quote?.channel || 'BANK',
+        idempotencyKey: fundingKeyRef.current || undefined,
       });
 
       const fundingData = res.data?.data;
@@ -438,8 +446,9 @@ export function AddFundsModal({
     } catch (err: any) {
       const errorMsg =
         err.response?.data?.error || err.message || "We couldn't generate payment instructions. Please try again.";
-      setErrorMessage(errorMsg);
+      setErrorMessage(`${errorMsg} Nothing has been charged. You can try again, and the same request will be reused.`);
     } finally {
+      initiatingRef.current = false;
       setIsInitiating(false);
     }
   };
@@ -757,40 +766,49 @@ export function AddFundsModal({
         {step === 'bank-quote' && quote && (
           <div className="space-y-5">
             <div className="text-center py-4 bg-gray-50/60 rounded-2xl border border-gray-100">
-              <p className="text-xs text-gray-400 uppercase tracking-wider font-medium">
-                Estimated credit
+              <p className="text-xs text-gray-500 uppercase tracking-wider font-medium">
+                You receive (quoted)
               </p>
-              <div className="flex items-baseline justify-center mt-1">
-                <span className="text-3xl font-light text-gray-400 mr-1">$</span>
-                <span className="text-4xl font-bold text-gray-900 tracking-tight">
-                  {quote.destination.amount.toFixed(2)}
+              <p className="flex items-baseline justify-center gap-2 mt-1" data-testid="quote-receive">
+                <span className="text-4xl font-bold text-gray-900 tracking-tight tabular-nums">
+                  {formatUsdcNumber(quote.destination.amount)}
                 </span>
-                <span className="text-xs font-semibold text-[#9747FF] bg-purple-50 border border-purple-200/60 px-2 py-0.5 rounded-md ml-2">
-                  USDC
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-gray-500 mt-1.5">Settles on Solana</p>
+                <span className="text-lg font-semibold text-[#9747FF]">USDC</span>
+              </p>
+              <p className="text-[13px] text-gray-500 mt-1.5 px-4">
+                USDC on Solana, credited to your wallet after the payment provider confirms your payment.
+              </p>
             </div>
 
             <div className="p-4 bg-white border border-gray-200/80 rounded-2xl space-y-3 text-sm">
-              <div className="flex justify-between items-center py-1">
-                <span className="text-gray-500 font-medium">You pay</span>
+              <div className="flex justify-between items-center py-1" data-testid="quote-send">
+                <span className="text-gray-500 font-medium">You send</span>
                 <span className="text-sm sm:text-base font-semibold text-gray-900">
                   {quote.source.amount.toLocaleString()} {quote.source.currency}
                 </span>
               </div>
               <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Exchange rate</span>
+                <span className="text-gray-500 font-medium">Exchange rate (quoted)</span>
                 <span className="text-sm sm:text-base font-semibold text-gray-900">
                   1 USDC ≈{' '}
                   {quote.rate.toLocaleString('en-US', { maximumFractionDigits: 2 })}{' '}
                   {quote.source.currency}
                 </span>
               </div>
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Settlement time</span>
-                <span className="text-sm sm:text-base font-semibold text-gray-900">{quote.settlement || 'Instant'}</span>
-              </div>
+              {quote.settlement && (
+                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
+                  <span className="text-gray-500 font-medium">Settlement (from provider)</span>
+                  <span className="text-sm sm:text-base font-semibold text-gray-900">{quote.settlement}</span>
+                </div>
+              )}
+              {quote.expiry && !isNaN(new Date(quote.expiry).getTime()) && (
+                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2" data-testid="quote-expiry">
+                  <span className="text-gray-500 font-medium">Quote valid until</span>
+                  <span className="text-sm sm:text-base font-semibold text-gray-900">
+                    {new Date(quote.expiry).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
                 <span className="text-gray-500 font-medium">Payment method</span>
                 <span className="text-sm sm:text-base font-semibold text-gray-900">
@@ -831,7 +849,10 @@ export function AddFundsModal({
                 Send the exact amount to the account below.
               </p>
               <p className="text-xs sm:text-sm text-gray-500">
-                Settles ≈ <span className="font-semibold text-gray-700">{activeFunding.quotedUsdcAmount.toFixed(4)} USDC</span>
+                Quoted credit: <span className="font-semibold text-gray-700">{formatUsdcNumber(activeFunding.quotedUsdcAmount)} USDC</span>
+              </p>
+              <p className="text-[13px] text-amber-700 font-medium" data-testid="funding-status">
+                Status: awaiting your payment. Your wallet is credited only after the payment provider confirms it.
               </p>
             </div>
 
@@ -842,7 +863,7 @@ export function AddFundsModal({
                 <div className="flex items-center justify-between px-4 py-3.5">
                   <span className="text-gray-500 font-medium">Bank name</span>
                   <span className="text-gray-900 font-semibold text-right">
-                    {activeFunding.deposit.bankName || 'Partner Bank'}
+                    {activeFunding.deposit.bankName || 'Not provided'}
                   </span>
                 </div>
 
@@ -875,9 +896,47 @@ export function AddFundsModal({
                 <div className="flex items-center justify-between px-4 py-3.5">
                   <span className="text-gray-500 font-medium">Account name</span>
                   <span className="text-gray-900 font-semibold text-right truncate max-w-[180px] sm:max-w-[240px]">
-                    {activeFunding.deposit.accountName || 'Switch Checkout'}
+                    {activeFunding.deposit.accountName || 'Not provided'}
                   </span>
                 </div>
+              </div>
+            )}
+
+            <div className="bg-white border border-gray-150 rounded-2xl divide-y divide-gray-100 overflow-hidden text-sm">
+              {activeFunding.deposit.expiresAt && !isNaN(new Date(activeFunding.deposit.expiresAt).getTime()) && (
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span className="text-gray-500 font-medium">Pay before</span>
+                  <span className="text-gray-900 font-semibold text-right">
+                    {new Date(activeFunding.deposit.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="text-gray-500 font-medium shrink-0">Reference</span>
+                <span className="flex items-center gap-1 min-w-0">
+                  <span className="font-mono text-[13px] text-gray-900 truncate" data-testid="funding-reference" title={activeFunding.reference}>
+                    {activeFunding.reference}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(activeFunding.reference, 'Reference')}
+                    className="min-h-[40px] px-2 text-[14px] text-[#9747FF] hover:bg-purple-50 rounded-[10px] font-semibold cursor-pointer shrink-0"
+                    aria-label="Copy reference"
+                  >
+                    {copiedField === 'Reference' ? 'Copied' : 'Copy'}
+                  </button>
+                </span>
+              </div>
+            </div>
+
+            {activeFunding.deposit.instructions && activeFunding.deposit.instructions.length > 0 && (
+              <div className="rounded-2xl bg-gray-50 px-4 py-3 text-[13px] text-gray-700">
+                <p className="font-semibold text-gray-900 mb-1">Notes from the payment provider</p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {activeFunding.deposit.instructions.map((note, i) => (
+                    <li key={i}>{note}</li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>

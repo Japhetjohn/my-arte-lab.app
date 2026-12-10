@@ -29,6 +29,7 @@ import {
   Clock,
   ShieldAlert,
 } from 'lucide-react';
+import { formatUsdcNumber } from '@/lib/walletDisplay';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 
@@ -153,7 +154,8 @@ type WithdrawStep =
   | 'bank-review'
   | 'bank-status'
   | 'wallet-amount'
-  | 'wallet-review';
+  | 'wallet-review'
+  | 'wallet-submitted';
 
 export function WithdrawModal({
   isOpen,
@@ -197,6 +199,17 @@ export function WithdrawModal({
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const verificationReqIdRef = useRef<number>(0);
   const [quote, setQuote] = useState<WithdrawQuote | null>(null);
+  // One idempotency key per reviewed quote: retrying the same review reuses it; a new quote gets a new key.
+  const withdrawKeyRef = useRef<string | null>(null);
+  const bankSubmitRef = useRef(false);
+  const solanaSubmitRef = useRef(false);
+  const [solanaResult, setSolanaResult] = useState<{
+    amount: number;
+    toAddress: string;
+    reference?: string;
+    transactionHash?: string | null;
+    explorerUrl?: string | null;
+  } | null>(null);
   const [quoteSecondsLeft, setQuoteSecondsLeft] = useState<number | null>(null);
 
   // External Wallet state
@@ -296,6 +309,8 @@ export function WithdrawModal({
   useEffect(() => {
     if (!isOpen) {
       // Reset state on close
+      setSolanaResult(null);
+      withdrawKeyRef.current = null;
       setStep('select-method');
       setSelectedMethod('bank');
       setAmountUsdc('');
@@ -358,6 +373,9 @@ export function WithdrawModal({
       isMounted = false;
     };
   }, [isOpen, userCountry]);
+
+  // Display only: floor to the cent so the modal never shows more than can be spent (matches the wallet page).
+  const availableDisplay = formatUsdcNumber(Math.floor((Number(availableBalance) || 0) * 100) / 100);
 
   // Determine if bank off-ramp is genuinely supported for the user's country
   const isBankSupported = useMemo(() => {
@@ -573,6 +591,9 @@ export function WithdrawModal({
       case 'wallet-review':
         setStep('wallet-amount');
         break;
+      case 'wallet-submitted':
+        handleModalClose();
+        break;
       default:
         setStep('select-method');
     }
@@ -595,6 +616,8 @@ export function WithdrawModal({
         return 'Withdraw to Solana wallet';
       case 'wallet-review':
         return 'Review transfer';
+      case 'wallet-submitted':
+        return 'Withdrawal submitted';
       default:
         return 'Withdraw';
     }
@@ -609,7 +632,7 @@ export function WithdrawModal({
       return;
     }
     if (num > availableBalance) {
-      setErrorMessage(`Amount exceeds your available balance of $${availableBalance.toFixed(2)} USDC`);
+      setErrorMessage(`Amount exceeds your available balance of ${availableDisplay} USDC`);
       return;
     }
     setErrorMessage(null);
@@ -654,6 +677,7 @@ export function WithdrawModal({
       const quoteData = res.data?.data;
       if (quoteData) {
         setQuote(quoteData);
+        withdrawKeyRef.current = `wth-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
         setStep('bank-review');
       } else {
         setErrorMessage('Unable to retrieve payout exchange rate quote.');
@@ -670,6 +694,8 @@ export function WithdrawModal({
   const handleConfirmBankWithdrawal = async () => {
     const num = parseFloat(amountUsdc);
     if (isNaN(num) || num <= 0) return;
+    if (bankSubmitRef.current) return;
+    bankSubmitRef.current = true;
 
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -690,7 +716,7 @@ export function WithdrawModal({
         currency: selectedCurrency,
         channel: selectedChannel,
         beneficiary: beneficiaryData,
-        idempotencyKey: `wth-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        idempotencyKey: withdrawKeyRef.current || undefined,
         narration: `MyArteLab Withdrawal to ${beneficiaryData.holder_name}`,
       });
 
@@ -711,14 +737,15 @@ export function WithdrawModal({
         });
 
         setStep('bank-status');
-        toast.success('Withdrawal initiated! Balance reserved.');
+        toast.info('Withdrawal submitted. The amount is reserved until the payout is confirmed.');
         if (onSuccess) onSuccess();
       }
     } catch (err: any) {
       const msg = err.response?.data?.error || err.message || 'Failed to initiate withdrawal';
-      setErrorMessage(msg);
+      setErrorMessage(`${msg} Trying again from this screen resends the same request reference, so the server can recognise it as a repeat.`);
       toast.error(msg);
     } finally {
+      bankSubmitRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -762,7 +789,7 @@ export function WithdrawModal({
       return;
     }
     if (num > availableBalance) {
-      setErrorMessage(`Amount exceeds your available balance of $${availableBalance.toFixed(2)} USDC`);
+      setErrorMessage(`Amount exceeds your available balance of ${availableDisplay} USDC`);
       return;
     }
     if (!cleanAddr) {
@@ -793,7 +820,7 @@ export function WithdrawModal({
       return;
     }
     if (num > availableBalance) {
-      const msg = `Amount exceeds your available balance of $${availableBalance.toFixed(2)} USDC`;
+      const msg = `Amount exceeds your available balance of ${availableDisplay} USDC`;
       setErrorMessage(msg);
       toast.error(msg);
       return;
@@ -811,6 +838,8 @@ export function WithdrawModal({
       return;
     }
 
+    if (solanaSubmitRef.current) return;
+    solanaSubmitRef.current = true;
     setIsSubmittingSolana(true);
     setErrorMessage(null);
 
@@ -825,8 +854,15 @@ export function WithdrawModal({
           localStorage.setItem('myartelab_last_solana_withdraw_addr', cleanAddr);
         } catch (_) {}
 
-        toast.success(res.data?.message || 'Withdrawal sent successfully.');
-        handleModalClose();
+        const d = res.data?.data || {};
+        setSolanaResult({
+          amount: Number(d.amount) || num,
+          toAddress: d.toAddress || cleanAddr,
+          reference: d.reference || d.transactionId,
+          transactionHash: d.transactionHash || null,
+          explorerUrl: d.explorerUrl || null,
+        });
+        setStep('wallet-submitted');
         if (onSuccess) onSuccess();
       } else {
         const errorMsg = res.data?.error || 'Failed to process withdrawal';
@@ -841,6 +877,7 @@ export function WithdrawModal({
       setErrorMessage(msg);
       toast.error(msg);
     } finally {
+      solanaSubmitRef.current = false;
       setIsSubmittingSolana(false);
     }
   };
@@ -1024,6 +1061,17 @@ export function WithdrawModal({
           </button>
         );
 
+      case 'wallet-submitted':
+        return (
+          <button
+            type="button"
+            onClick={handleModalClose}
+            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-2xs"
+          >
+            Done
+          </button>
+        );
+
       default:
         return null;
     }
@@ -1066,7 +1114,7 @@ export function WithdrawModal({
             <div className="flex items-center justify-between px-3.5 py-2.5 bg-gray-50/80 rounded-xl border border-gray-100 text-xs text-gray-600 mb-1">
               <span>Available to withdraw</span>
               <span className="font-semibold text-gray-900">
-                ${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC
+                {availableDisplay} USDC
               </span>
             </div>
 
@@ -1162,7 +1210,7 @@ export function WithdrawModal({
               <span className="text-gray-500 font-medium">Available balance</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-gray-900">
-                  ${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC
+                  {availableDisplay} USDC
                 </span>
                 <button
                   type="button"
@@ -1183,7 +1231,7 @@ export function WithdrawModal({
                 Withdrawal amount
               </p>
               <div className="inline-flex items-baseline justify-center">
-                <span className="text-3xl font-light text-gray-400 mr-1.5">$</span>
+                <span className="text-base font-semibold text-[#9747FF] mr-2">USDC</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -1222,7 +1270,7 @@ export function WithdrawModal({
             {/* Amount confirmation chip */}
             <div className="flex items-center justify-between p-3 bg-gray-50/70 border border-gray-100 rounded-xl text-xs">
               <span className="text-gray-500">Withdrawing:</span>
-              <span className="font-bold text-gray-900">${parseFloat(amountUsdc || '0').toFixed(2)} USDC</span>
+              <span className="font-bold text-gray-900">{formatUsdcNumber(parseFloat(amountUsdc || '0'))} USDC</span>
             </div>
 
             {/* 1. Bank Selection Dropdown / Selector (Form-anchored with zero mobile horizontal overflow) */}
@@ -1504,7 +1552,7 @@ export function WithdrawModal({
             {/* Prominent Net Payout Card */}
             <div className="text-center py-5 bg-gray-50/60 rounded-2xl border border-gray-100">
               <p className="text-xs text-gray-400 uppercase tracking-wider font-medium">
-                You will receive
+                Recipient receives (quoted)
               </p>
               <div className="flex items-baseline justify-center mt-1">
                 <span className="text-2xl font-light text-gray-400 mr-1">
@@ -1523,26 +1571,28 @@ export function WithdrawModal({
             {/* Breakdown Card */}
             <div className="p-4 bg-white border border-gray-200/80 rounded-2xl space-y-2.5 text-xs sm:text-sm">
               <div className="flex justify-between items-center py-1">
-                <span className="text-gray-500 font-medium">Withdrawal amount</span>
-                <span className="font-semibold text-gray-900">${quote.source.amount.toFixed(2)} USDC</span>
+                <span className="text-gray-500 font-medium">You send</span>
+                <span className="font-semibold text-gray-900">{formatUsdcNumber(quote.source.amount)} USDC</span>
               </div>
 
               <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Exchange rate</span>
+                <span className="text-gray-500 font-medium">Exchange rate (quoted)</span>
                 <span className="font-semibold text-gray-900">
                   1 USDC ≈ {quote.rate.toLocaleString('en-US', { maximumFractionDigits: 2 })} {quote.destination.currency}
                 </span>
               </div>
 
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Processing time</span>
-                <span className="font-semibold text-gray-900">Instant to 15 minutes</span>
-              </div>
+              {quote.settlement && (
+                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
+                  <span className="text-gray-500 font-medium">Settlement (from provider)</span>
+                  <span className="font-semibold text-gray-900">{quote.settlement}</span>
+                </div>
+              )}
 
               <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
                 <span className="text-gray-500 font-medium">Bank</span>
                 <span className="font-semibold text-gray-900 truncate max-w-[200px] text-right">
-                  {selectedBank?.name || 'Local Bank'}
+                  {selectedBank?.name || 'Not provided'}
                 </span>
               </div>
 
@@ -1563,11 +1613,16 @@ export function WithdrawModal({
 
             {quoteSecondsLeft !== null && (
               <div className="flex items-center justify-between px-2 text-[11px] text-gray-400">
-                <span>Quote guaranteed for</span>
+                <span>Quote expires in</span>
                 <span className={cn('font-mono font-semibold', quoteSecondsLeft < 15 ? 'text-amber-600' : 'text-gray-600')}>
                   {quoteSecondsLeft}s
                 </span>
               </div>
+            )}
+            {quoteSecondsLeft !== null && quoteSecondsLeft <= 0 && (
+              <p className="px-2 text-[13px] text-amber-700" role="status">
+                This quote has expired. Go back and continue again to get a fresh quote.
+              </p>
             )}
 
             {errorMessage && (
@@ -1610,8 +1665,8 @@ export function WithdrawModal({
                 {activeWithdrawal.status === 'completed'
                   ? 'Funds have been delivered to your bank account.'
                   : activeWithdrawal.status === 'failed' || activeWithdrawal.status === 'reversed'
-                  ? activeWithdrawal.failureReason || 'Payout could not be completed. Your balance was refunded.'
-                  : 'Your payout is being processed by the banking network. Balance reserved.'}
+                  ? activeWithdrawal.failureReason || 'The payout could not be completed. The reserved amount was released back to your available balance.'
+                  : 'The payment provider is processing your payout. The amount stays reserved until the provider confirms the payout or reports a failure.'}
               </p>
             </div>
 
@@ -1624,7 +1679,8 @@ export function WithdrawModal({
                   <button
                     type="button"
                     onClick={() => copyToClipboard(activeWithdrawal.reference, 'Reference')}
-                    className="p-1 text-gray-400 hover:text-gray-700 transition-colors"
+                    className="w-[36px] h-[36px] flex items-center justify-center text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+                    aria-label="Copy reference"
                   >
                     {copiedField === 'Reference' ? (
                       <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -1637,7 +1693,7 @@ export function WithdrawModal({
 
               <div className="flex justify-between items-center px-4 py-3">
                 <span className="text-gray-500 font-medium">Amount</span>
-                <span className="font-semibold text-gray-900">${activeWithdrawal.usdcAmount.toFixed(2)} USDC</span>
+                <span className="font-semibold text-gray-900">{formatUsdcNumber(activeWithdrawal.usdcAmount)} USDC</span>
               </div>
 
               {activeWithdrawal.fiatAmount > 0 && (
@@ -1667,7 +1723,7 @@ export function WithdrawModal({
               <span className="text-gray-500 font-medium">Available balance</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-gray-900">
-                  ${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC
+                  {availableDisplay} USDC
                 </span>
                 <button
                   type="button"
@@ -1689,7 +1745,7 @@ export function WithdrawModal({
                 Withdrawal amount
               </p>
               <div className="inline-flex items-baseline justify-center">
-                <span className="text-3xl font-light text-gray-400 mr-1.5">$</span>
+                <span className="text-base font-semibold text-[#9747FF] mr-2">USDC</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -1804,9 +1860,8 @@ export function WithdrawModal({
                 Transfer amount
               </p>
               <div className="flex items-baseline justify-center mt-1">
-                <span className="text-2xl font-light text-gray-400 mr-1">$</span>
-                <span className="text-4xl font-extrabold text-gray-900 tracking-tight">
-                  {parseFloat(walletAmount || '0').toFixed(2)}
+                <span className="text-4xl font-extrabold text-gray-900 tracking-tight tabular-nums">
+                  {formatUsdcNumber(parseFloat(walletAmount || '0'))}
                 </span>
                 <span className="text-xs font-semibold text-[#9747FF] bg-purple-50 border border-purple-200/60 px-2 py-0.5 rounded-md ml-2">
                   USDC
@@ -1826,10 +1881,6 @@ export function WithdrawModal({
                 <span className="font-semibold text-gray-900">Solana</span>
               </div>
 
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Network fee</span>
-                <span className="font-semibold text-emerald-600">Covered by wallet</span>
-              </div>
 
               <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
                 <span className="text-gray-500 font-medium">Destination</span>
@@ -1856,7 +1907,7 @@ export function WithdrawModal({
 
               <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
                 <span className="text-gray-500 font-medium">Recipient receives</span>
-                <span className="font-bold text-gray-900">${parseFloat(walletAmount || '0').toFixed(2)} USDC</span>
+                <span className="font-bold text-gray-900">{formatUsdcNumber(parseFloat(walletAmount || '0'))} USDC</span>
               </div>
             </div>
 
@@ -1864,6 +1915,8 @@ export function WithdrawModal({
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="leading-relaxed">
                 Transfers on Solana are permanent and irreversible. Ensure the destination wallet supports SPL USDC.
+                A Solana network fee is estimated by Switch when you confirm; if your wallet cannot cover it, the
+                transfer is stopped before anything is sent.
               </div>
             </div>
 
@@ -1872,6 +1925,73 @@ export function WithdrawModal({
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
+            )}
+          </div>
+        )}
+
+        {step === 'wallet-submitted' && solanaResult && (
+          <div className="space-y-4 text-center py-2" data-testid="solana-submitted">
+            <div className="flex justify-center pt-1">
+              <div className="w-14 h-14 rounded-full bg-purple-50 border border-purple-100 flex items-center justify-center text-[#9747FF]">
+                <Clock className="w-8 h-8" />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-xl font-bold text-gray-900 tracking-tight">Submitted to the Solana network</h3>
+              <p className="text-[14px] text-gray-600 max-w-sm mx-auto leading-relaxed">
+                MyArteLab records this withdrawal when the transfer is submitted. Network confirmation is not tracked
+                here yet, so use the transaction hash to check it on the network.
+              </p>
+            </div>
+            <div className="bg-white border border-gray-150 rounded-2xl divide-y divide-gray-100 text-left text-[14px] overflow-hidden">
+              <div className="flex justify-between items-center gap-3 px-4 py-3">
+                <span className="text-gray-500 font-medium">Amount</span>
+                <span className="font-semibold text-gray-900">{formatUsdcNumber(solanaResult.amount)} USDC</span>
+              </div>
+              <div className="flex justify-between items-center gap-3 px-4 py-3">
+                <span className="text-gray-500 font-medium shrink-0">To</span>
+                <span className="font-mono text-[13px] text-gray-900 truncate" title={solanaResult.toAddress}>
+                  {solanaResult.toAddress}
+                </span>
+              </div>
+              <div className="flex justify-between items-center gap-3 px-4 py-3">
+                <span className="text-gray-500 font-medium shrink-0">Transaction hash</span>
+                {solanaResult.transactionHash ? (
+                  <span className="flex items-center gap-1 min-w-0">
+                    <span className="font-mono text-[13px] text-gray-900 truncate" data-testid="solana-hash" title={solanaResult.transactionHash}>
+                      {solanaResult.transactionHash}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(solanaResult.transactionHash!, 'Hash')}
+                      className="w-[36px] h-[36px] flex items-center justify-center text-gray-400 hover:text-gray-700 cursor-pointer shrink-0"
+                      aria-label="Copy transaction hash"
+                    >
+                      {copiedField === 'Hash' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    </button>
+                  </span>
+                ) : (
+                  <span className="text-gray-500 text-right">Not returned by the provider</span>
+                )}
+              </div>
+              {solanaResult.reference && (
+                <div className="flex justify-between items-center gap-3 px-4 py-3">
+                  <span className="text-gray-500 font-medium shrink-0">Reference</span>
+                  <span className="font-mono text-[13px] text-gray-900 truncate" title={solanaResult.reference}>
+                    {solanaResult.reference}
+                  </span>
+                </div>
+              )}
+            </div>
+            {solanaResult.explorerUrl && (
+              <a
+                href={solanaResult.explorerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center min-h-[44px] px-3 text-[15px] font-semibold text-[#9747FF] hover:underline"
+              >
+                Check on the Solana explorer
+              </a>
             )}
           </div>
         )}

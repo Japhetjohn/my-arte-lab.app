@@ -151,6 +151,18 @@ export function Bookings() {
   const roleOf = useCallback((b: BookingWorkflowItem) => bookingRole(b, userId), [userId]);
   const sorted = useMemo(() => sortBookings(bookings, roleOf), [bookings, roleOf]);
 
+  // Display-only filter opened from the wallet ("View bookings"): bookings whose payment is still held in escrow.
+  const [fundedOnly, setFundedOnly] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'active'
+  );
+  const visible = useMemo(() => (fundedOnly ? sorted.filter((b) => b.paymentStatus === 'paid') : sorted), [sorted, fundedOnly]);
+  const showAllBookings = () => {
+    setFundedOnly(false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('view');
+    window.history.replaceState({}, '', url);
+  };
+
   // Overview: counts and escrow, using the same rule as the wallet (paid bookings that are confirmed,
   // in progress or delivered).
   const overview = useMemo(() => {
@@ -349,6 +361,14 @@ export function Bookings() {
                   Try again
                 </button>
               </div>
+            ) : fundedOnly && sorted.length > 0 && visible.length === 0 ? (
+              <div className="py-12 px-6 text-center">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">No funds are held in escrow right now</p>
+                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">None of your bookings has a payment waiting to be released or refunded.</p>
+                <button type="button" onClick={showAllBookings} className={cn(PRIMARY_BUTTON, 'mt-4')}>
+                  Show all bookings
+                </button>
+              </div>
             ) : sorted.length === 0 ? (
               <div className="py-16 px-6 text-center">
                 <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">No bookings yet</p>
@@ -363,7 +383,21 @@ export function Bookings() {
               </div>
             ) : (
               <>
-                <ul className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">{sorted.map(renderBooking)}</ul>
+                {fundedOnly && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#DADDE1] dark:border-[#2f3032] bg-[#9747FF]/[0.04]">
+                    <p className="text-[14px] text-gray-700 dark:text-gray-300">
+                      Showing {visible.length} {visible.length === 1 ? 'booking' : 'bookings'} with funds held in escrow
+                    </p>
+                    <button
+                      type="button"
+                      onClick={showAllBookings}
+                      className="min-h-[40px] px-2 rounded-[8px] text-[14px] font-semibold text-[#9747FF] hover:bg-[#9747FF]/10 cursor-pointer"
+                    >
+                      Show all bookings
+                    </button>
+                  </div>
+                )}
+                <ul className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">{visible.map(renderBooking)}</ul>
                 {total > bookings.length && (
                   <p className="px-4 py-3 text-[14px] text-gray-500 dark:text-gray-400 border-t border-[#DADDE1] dark:border-[#2f3032]">
                     Showing your {bookings.length} most recent bookings of {total}.
