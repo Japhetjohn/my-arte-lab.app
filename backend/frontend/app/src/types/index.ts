@@ -233,6 +233,7 @@ export interface Project {
     name?: string;
     avatar?: string;
     email?: string;
+    formattedLocation?: string;
   };
   selectedCreatorId?: {
     _id: string;
@@ -251,6 +252,7 @@ export interface Project {
   creatorAmount?: number;
   views?: number;
   applicantCount?: number;
+  applicationsCount?: number;
   attachments?: Array<{
     url: string;
     filename?: string;

@@ -255,10 +255,21 @@ router.get('/:id', optionalAuth, async (req, res) => {
       hasApplied = await Application.checkExistingApplication(project._id, req.user._id);
     }
 
+    // Project messages are private to the client and the hired creator: this route is public.
+    const plain = project.toObject();
+    const viewerId = req.user ? req.user._id.toString() : '';
+    const ownerId = plain.clientId && plain.clientId._id ? plain.clientId._id.toString() : String(plain.clientId || '');
+    const hiredId = plain.selectedCreatorId && plain.selectedCreatorId._id
+      ? plain.selectedCreatorId._id.toString()
+      : String(plain.selectedCreatorId || '');
+    if (!viewerId || (viewerId !== ownerId && viewerId !== hiredId)) {
+      delete plain.messages;
+    }
+
     res.json({
       success: true,
       data: {
-        project: project.toObject(),
+        project: plain,
         hasApplied
       }
     });
@@ -452,6 +463,13 @@ router.post('/:id/apply', protect, async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'This project is no longer accepting applications'
+      });
+    }
+
+    if (project.clientId && project.clientId.toString() === req.user._id.toString()) {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot send a proposal to your own opportunity'
       });
     }
 

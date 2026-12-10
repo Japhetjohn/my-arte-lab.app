@@ -1,35 +1,101 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { projectService } from '@/lib/api';
 import { PostOpportunityModal } from '@/components/opportunities/PostOpportunityModal';
 import { ApplyOpportunityModal } from '@/components/opportunities/ApplyOpportunityModal';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { getAvatarUrl } from '@/lib/imageUrl';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useSEO } from '@/hooks/useSEO';
 import { toast } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
-import { CREATOR_CATEGORIES } from '@/lib/validations/authSchemas';
-import type { Project, ProjectApplication } from '@/types';
+import { formatCategory } from '@/lib/formatCategory';
+import { timeAgo } from '@/lib/homeFeed';
 import {
-  Briefcase,
-  Plus,
-  Search,
-  Clock,
-  Users,
-  MessageSquare,
-  ExternalLink,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
+  APPLICATION_STATE_LABEL,
+  applicationNextStep,
+  applicationState,
+  availableSorts,
+  budgetLabel,
+  categoryCounts,
+  clientIdOf,
+  clientName,
+  deadlineInfo,
+  filterOpportunities,
+  projectStatusLabel,
+  proposalCount,
+  timelineLabel,
+  apiErrorMessage,
+  type ApplicationState,
+  type OpportunitySort,
+} from '@/lib/opportunities';
+import type { Project, ProjectApplication } from '@/types';
+import { Plus, Search, X, Users, MessageSquare, ExternalLink, ChevronDown, ChevronUp } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { AppSidebar, RailSection, EscrowNote } from '@/components/layout/Rail';
+
+const BUTTON_BASE =
+  'inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-60 disabled:cursor-not-allowed';
+const PRIMARY_BUTTON = `${BUTTON_BASE} bg-[#9747FF] hover:bg-[#8534f0] text-white`;
+const SECONDARY_BUTTON = `${BUTTON_BASE} border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05]`;
+const FIELD_CLASS =
+  'w-full h-[48px] rounded-[10px] border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#121212] text-[16px] text-gray-900 dark:text-gray-100 outline-none focus:border-[#9747FF] focus:ring-[3px] focus:ring-[#9747FF]/20';
+const STATUS_PILL =
+  'inline-flex items-center h-6 px-2 rounded-md text-[12px] font-semibold border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300';
+
+const projectIdOf = (app: ProjectApplication) =>
+  typeof app.projectId === 'object' && app.projectId ? String(app.projectId._id) : String(app.projectId || '');
+
+/** Read ?q=, ?category= and ?sort= so a filtered list can be shared or refreshed. */
+function readParams() {
+  const p = new URLSearchParams(window.location.search);
+  const sort = p.get('sort');
+  return {
+    query: p.get('q') || '',
+    category: p.get('category') || '',
+    sort: (sort === 'deadline' || sort === 'budget' ? sort : 'newest') as OpportunitySort,
+  };
+}
+
+function ClientAvatar({ src, name }: { src?: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <span
+        aria-hidden="true"
+        className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-[13px] font-semibold flex items-center justify-center shrink-0"
+      >
+        {name.charAt(0).toUpperCase()}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={getAvatarUrl(src)}
+      alt=""
+      onError={() => setFailed(true)}
+      className="w-8 h-8 rounded-full object-cover border border-[#DADDE1] dark:border-[#2f3032] shrink-0"
+    />
+  );
+}
+
+function StatePill({ state }: { state: ApplicationState }) {
+  return (
+    <span
+      className={cn(
+        STATUS_PILL,
+        state === 'accepted' && 'border-[#9747FF]/40 text-[#9747FF] dark:text-[#b98aff]'
+      )}
+    >
+      {APPLICATION_STATE_LABEL[state]}
+    </span>
+  );
+}
 
 export function Projects() {
   const { user } = useAuth();
   const isClient = user?.role === 'client';
   const isCreator = user?.role === 'creator';
+  const userId = String(user?.id || (user as { _id?: string } | null)?._id || '');
 
   useSEO({
     title: 'Creative Opportunities & Projects - MyArteLab',
@@ -40,13 +106,19 @@ export function Projects() {
   // State
   const [activeTab, setActiveTab] = useState<'my' | 'explore'>(isClient ? 'my' : 'explore');
   const [exploreProjects, setExploreProjects] = useState<Project[]>([]);
+  const [exploreError, setExploreError] = useState(false);
   const [myProjects, setMyProjects] = useState<Project[]>([]);
   const [myApplications, setMyApplications] = useState<ProjectApplication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Filters
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  // Filters (client-side over the open opportunities, kept in the URL)
+  const initial = useMemo(readParams, []);
+  const [searchQuery, setSearchQuery] = useState(initial.query);
+  const [selectedCategory, setSelectedCategory] = useState(initial.category);
+  const [sort, setSort] = useState<OpportunitySort>(initial.sort);
+
+  // Explore: which opportunity has its details open
+  const [detailsOpenId, setDetailsOpenId] = useState<string | null>(null);
 
   // Modals
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
@@ -62,20 +134,17 @@ export function Projects() {
   const [payingProjectId, setPayingProjectId] = useState<string | null>(null);
   const [releasingProjectId, setReleasingProjectId] = useState<string | null>(null);
 
-  // Load public opportunities
+  // Load all open opportunities once; search, category and sort run on this list.
   const fetchExploreProjects = useCallback(async () => {
     try {
-      const params: any = {};
-      if (selectedCategory !== 'all') params.category = selectedCategory;
-      if (searchQuery.trim()) params.search = searchQuery.trim();
-
-      const res = await projectService.getProjects(params);
-      const list = res.data?.data?.projects || [];
-      setExploreProjects(list);
+      const res = await projectService.getProjects();
+      setExploreProjects(res.data?.data?.projects || []);
+      setExploreError(false);
     } catch (err) {
       console.error('Failed to load projects:', err);
+      setExploreError(true);
     }
-  }, [selectedCategory, searchQuery]);
+  }, []);
 
   // Load user's posted projects or applications
   const fetchUserData = useCallback(async () => {
@@ -104,6 +173,53 @@ export function Projects() {
     });
   }, [fetchExploreProjects, fetchUserData]);
 
+  const retryExplore = () => {
+    setIsLoading(true);
+    fetchExploreProjects().finally(() => setIsLoading(false));
+  };
+
+  // Derived explore data
+  const categoryChips = useMemo(() => categoryCounts(exploreProjects), [exploreProjects]);
+  const sortOptions = useMemo(() => availableSorts(exploreProjects), [exploreProjects]);
+  const effectiveSort: OpportunitySort = sortOptions.some((o) => o.key === sort) ? sort : 'newest';
+  const results = useMemo(
+    () => filterOpportunities(exploreProjects, { query: searchQuery, category: selectedCategory, sort: effectiveSort }),
+    [exploreProjects, searchQuery, selectedCategory, effectiveSort]
+  );
+  const hasFilters = !!searchQuery.trim() || !!selectedCategory;
+
+  /** The signed-in creator's application for each project, so cards show its state instead of Apply. */
+  const applicationByProject = useMemo(() => {
+    const map = new Map<string, ProjectApplication>();
+    myApplications.forEach((a) => map.set(projectIdOf(a), a));
+    return map;
+  }, [myApplications]);
+
+  // Keep the URL in step with the filters (replaceState: no extra history entries).
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const set = (k: string, v: string) => (v ? p.set(k, v) : p.delete(k));
+    set('q', searchQuery.trim());
+    set('category', selectedCategory);
+    set('sort', effectiveSort === 'newest' ? '' : effectiveSort);
+    const qs = p.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+  }, [searchQuery, selectedCategory, effectiveSort]);
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('');
+  };
+
+  const goToLogin = () => {
+    window.location.href = `/login?redirect=${encodeURIComponent('/projects')}`;
+  };
+
+  const showMyTab = () => {
+    setActiveTab('my');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // Expand / collapse applications for an opportunity
   const toggleViewApplications = async (projectId: string) => {
     if (expandedProjectId === projectId) {
@@ -118,7 +234,7 @@ export function Projects() {
         const res = await projectService.getProjectApplications(projectId);
         const apps = res.data?.data?.applications || [];
         setProjectApplications((prev) => ({ ...prev, [projectId]: apps }));
-      } catch (err) {
+      } catch {
         toast.error("Couldn't load proposals for this project.");
       } finally {
         setLoadingApplicationsFor(null);
@@ -139,9 +255,9 @@ export function Projects() {
       const updatedApps = await projectService.getProjectApplications(projectId);
       setProjectApplications((prev) => ({ ...prev, [projectId]: updatedApps.data?.data?.applications || [] }));
       fetchUserData();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error accepting proposal:', error);
-      toast.error(error.response?.data?.message || 'Failed to accept proposal.');
+      toast.error(apiErrorMessage(error).message || 'Failed to accept proposal.');
     } finally {
       setAcceptingApplicationId(null);
     }
@@ -154,9 +270,9 @@ export function Projects() {
       const res = await projectService.payProject(projectId);
       toast.success(res.data?.message || 'Payment funded into escrow! Creator can now begin work.');
       fetchUserData();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error paying for project:', error);
-      toast.error(error.response?.data?.message || 'Failed to fund escrow. Check your wallet balance.');
+      toast.error(apiErrorMessage(error).message || 'Failed to fund escrow. Check your wallet balance.');
     } finally {
       setPayingProjectId(null);
     }
@@ -169,169 +285,220 @@ export function Projects() {
       const res = await projectService.releaseProjectFunds(projectId);
       toast.success(res.data?.message || 'Escrow funds successfully released to creator!');
       fetchUserData();
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error releasing funds:', error);
-      toast.error(error.response?.data?.message || 'Failed to release funds.');
+      toast.error(apiErrorMessage(error).message || 'Failed to release funds.');
     } finally {
       setReleasingProjectId(null);
     }
   };
 
+  const tabClass = (active: boolean) =>
+    cn(
+      'flex-1 sm:flex-none min-h-[44px] px-4 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+      active
+        ? 'bg-[#9747FF] text-white'
+        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
+    );
+
+  /** The one next action for an opportunity card, depending on who is looking. */
+  const renderCardAction = (project: Project) => {
+    const application = applicationByProject.get(String(project._id));
+    if (application) {
+      const state = applicationState(application.status, project.status);
+      return (
+        <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
+          <span className="sr-only">Your proposal:</span>
+          <StatePill state={state} />
+          <button type="button" onClick={showMyTab} className={cn(SECONDARY_BUTTON, 'flex-1 sm:flex-none')}>
+            View proposal
+          </button>
+        </div>
+      );
+    }
+    if (user && clientIdOf(project) === userId) {
+      return (
+        <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
+          <span className="text-[14px] text-gray-500 dark:text-gray-400">You posted this</span>
+          <button type="button" onClick={showMyTab} className={cn(SECONDARY_BUTTON, 'flex-1 sm:flex-none')}>
+            Manage
+          </button>
+        </div>
+      );
+    }
+    if (!user) {
+      return (
+        <button type="button" onClick={goToLogin} className={cn(PRIMARY_BUTTON, 'flex-1 sm:flex-none')}>
+          Log in to apply
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => setSelectedProjectForApply(project)}
+        className={cn(PRIMARY_BUTTON, 'flex-1 sm:flex-none')}
+      >
+        Submit proposal
+      </button>
+    );
+  };
 
   return (
     <div className="w-full relative">
-      {/* 3-Column Standardized Desktop Layout matching Home & Creators */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* =========================================================================
-            LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
-            Profile summary & platform navigation
-           ========================================================================= */}
+        {/* LEFT: profile summary & primary navigation */}
         <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
           <AppSidebar />
         </aside>
 
-        {/* =========================================================================
-            CENTER COLUMN (lg:col-span-6, full width on mobile)
-            Opportunities List, Tabs & Proposal Reviews
-           ========================================================================= */}
-        <section className="col-span-1 lg:col-span-6 flex flex-col pb-16">
-          {/* Header Action Banner */}
-          <div className="bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] border-b-0 rounded-t-2xl p-4 sm:p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
-                  Creative Opportunities
-                </h1>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+        {/* CENTRE: tabs, filters, opportunity list and proposal reviews */}
+        <section aria-label="Opportunities" className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-[680px] mx-auto flex flex-col pb-16">
+          {/* Header */}
+          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-t-xl px-4 pt-4 pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-[22px] sm:text-[24px] font-bold text-gray-900 dark:text-gray-100">Opportunities</h1>
+                <p className="text-[15px] text-gray-500 dark:text-gray-400 mt-0.5">
                   {isClient
-                    ? 'Publish creative projects, receive proposals, and hire African visual creators.'
-                    : 'Discover paid projects from clients looking for African visual talent.'}
+                    ? 'Post a project, compare proposals and hire with escrow.'
+                    : 'Paid projects from clients. Send a proposal to the ones that fit your work.'}
                 </p>
               </div>
-
-              {/* Action Button: Post Opportunity */}
-              <Button
-                type="button"
-                onClick={() => {
-                  if (!user) {
-                    window.location.href = `/login?redirect=${encodeURIComponent('/projects')}`;
-                    return;
-                  }
-                  setIsPostModalOpen(true);
-                }}
-                className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold rounded-[10px] px-5 h-[56px] shadow-xs cursor-pointer inline-flex items-center gap-2 shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Post Opportunity</span>
-              </Button>
-            </div>
-
-            {/* Navigation Tabs */}
-            <div className="flex items-center gap-2 mt-4 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('my')}
-                  className={cn(
-                    'flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer',
-                    activeTab === 'my'
-                      ? 'bg-[#9747FF] text-white'
-                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
-                  )}
-                >
-                  {isClient ? `My Opportunities (${myProjects.length})` : `My Proposals (${myApplications.length})`}
-                </button>
-              )}
               <button
                 type="button"
-                onClick={() => setActiveTab('explore')}
-                className={cn(
-                  'flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer',
-                  activeTab === 'explore'
-                    ? 'bg-[#9747FF] text-white'
-                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
-                )}
+                onClick={() => (user ? setIsPostModalOpen(true) : goToLogin())}
+                className={cn(isClient ? PRIMARY_BUTTON : SECONDARY_BUTTON, 'shrink-0')}
               >
-                <span className="sm:hidden">Explore</span>
-                <span className="hidden sm:inline">Explore Opportunities</span>
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                Post opportunity
               </button>
             </div>
+
+            {/* Tabs */}
+            <div role="group" aria-label="Opportunities view" className="flex items-center gap-2 mt-4 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
+              <button
+                type="button"
+                aria-pressed={activeTab === 'explore'}
+                onClick={() => setActiveTab('explore')}
+                className={tabClass(activeTab === 'explore')}
+              >
+                Open opportunities
+              </button>
+              {user && (
+                <button type="button" aria-pressed={activeTab === 'my'} onClick={() => setActiveTab('my')} className={tabClass(activeTab === 'my')}>
+                  {isClient ? `My posts (${myProjects.length})` : `My proposals (${myApplications.length})`}
+                </button>
+              )}
+            </div>
+
+            {/* Search, sort and category filters: only offered when there are opportunities to filter */}
+            {activeTab === 'explore' && !isLoading && !exploreError && exploreProjects.length > 0 && (
+              <div className="mt-3">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <label className="relative flex-1 min-w-0">
+                    <span className="sr-only">Search opportunities</span>
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search by title, skill or client"
+                      className={cn(FIELD_CLASS, 'pl-11 pr-11 placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden')}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        aria-label="Clear search"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </label>
+                  {sortOptions.length > 1 && (
+                    <label className="sm:w-[190px] shrink-0">
+                      <span className="sr-only">Sort opportunities</span>
+                      <select
+                        value={effectiveSort}
+                        onChange={(e) => setSort(e.target.value as OpportunitySort)}
+                        className={cn(FIELD_CLASS, 'px-4 cursor-pointer')}
+                      >
+                        {sortOptions.map((o) => (
+                          <option key={o.key} value={o.key}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+
+                {categoryChips.length > 1 && (
+                  <div
+                    role="group"
+                    aria-label="Filter by category"
+                    className="mt-3 -mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar"
+                    style={{ scrollbarWidth: 'none' }}
+                  >
+                    {[{ slug: '', label: 'All', count: exploreProjects.length }, ...categoryChips].map((c) => {
+                      const active = selectedCategory === c.slug;
+                      return (
+                        <button
+                          key={c.slug || 'all'}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setSelectedCategory(active && c.slug ? '' : c.slug)}
+                          className={cn(
+                            'shrink-0 min-h-[40px] px-3.5 rounded-[10px] text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+                            active
+                              ? 'bg-[#9747FF] text-white'
+                              : 'bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
+                          )}
+                        >
+                          {c.label}{' '}
+                          <span className={cn('ml-0.5 tabular-nums', active ? 'text-white/80' : 'text-gray-500 dark:text-gray-400')}>{c.count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="mt-2 flex items-center justify-between gap-3 min-h-[36px]">
+                  <p className="text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
+                    {results.length === exploreProjects.length
+                      ? `${exploreProjects.length} open ${exploreProjects.length === 1 ? 'opportunity' : 'opportunities'}`
+                      : `${results.length} of ${exploreProjects.length}`}
+                  </p>
+                  {hasFilters && (
+                    <button type="button" onClick={clearFilters} className="min-h-[36px] text-[14px] font-medium text-[#9747FF] hover:underline cursor-pointer">
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Search & Filters for Explore Tab */}
-          {activeTab === 'explore' && (
-            <div className="bg-white dark:bg-[#18191a] border-x border-t border-[#DADDE1] dark:border-[#2f3032] p-3.5 space-y-2.5">
-              <div className="relative">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                <Input
-                  type="text"
-                  placeholder="Search opportunities by title, scope, or skill..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 h-[56px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[16px] bg-gray-50/50 dark:bg-black/20"
-                />
-              </div>
-
-              {/* Category Filter Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className={cn(
-                    'min-h-[44px] px-3 rounded-[10px] text-[15px] font-medium shrink-0 transition-colors cursor-pointer',
-                    selectedCategory === 'all'
-                      ? 'bg-[#9747FF] text-white'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                  )}
-                >
-                  All Fields
-                </button>
-                {CREATOR_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
-                    className={cn(
-                      'min-h-[44px] px-3 rounded-[10px] text-[15px] font-medium shrink-0 transition-colors cursor-pointer',
-                      selectedCategory === cat.id
-                        ? 'bg-[#9747FF] text-white'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                    )}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Opportunities Stream Container */}
-          <div className="bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-b-2xl overflow-hidden">
+          {/* List container */}
+          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-b sm:border-x border-[#DADDE1] dark:border-[#2f3032] sm:rounded-b-xl">
             {isLoading ? (
-              <div className="flex items-center justify-center py-20">
-                <Spinner size="lg" variant="primary" />
+              <div className="flex items-center justify-center py-24">
+                <Spinner size="md" variant="primary" />
               </div>
             ) : activeTab === 'my' ? (
-              /* TAB 1: My Posted Opportunities (Client) or My Proposals (Creator) */
+              /* TAB: My posts (client) or My proposals (creator) */
               isClient ? (
                 myProjects.length === 0 ? (
-                  <div className="py-16 px-4 text-center">
-                    <div className="w-12 h-12 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center mx-auto mb-3">
-                      <Briefcase className="w-6 h-6" />
-                    </div>
-                    <h3 className="font-bold text-gray-900 dark:text-gray-100 text-sm">
-                      No opportunities posted yet
-                    </h3>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-4 max-w-sm mx-auto leading-relaxed">
-                      Publish what you need done. Verified African creators will review your requirements and submit bids.
+                  <div className="py-16 px-6 text-center">
+                    <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">You haven't posted an opportunity yet</p>
+                    <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
+                      Describe the work, your budget and timing. Creators send proposals and you choose who to hire.
                     </p>
-                    <Button
-                      type="button"
-                      onClick={() => setIsPostModalOpen(true)}
-                      className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px] px-5 cursor-pointer shadow-xs"
-                    >
-                      Post Your First Opportunity
-                    </Button>
+                    <button type="button" onClick={() => setIsPostModalOpen(true)} className={cn(PRIMARY_BUTTON, 'mt-4')}>
+                      Post your first opportunity
+                    </button>
                   </div>
                 ) : (
                   <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
@@ -339,211 +506,159 @@ export function Projects() {
                       const isExpanded = expandedProjectId === project._id;
                       const apps = projectApplications[project._id] || [];
                       const isLoadingApps = loadingApplicationsFor === project._id;
+                      const deadline = deadlineInfo(project.deadline);
 
                       return (
-                        <article
-                          key={project._id}
-                          className="p-4 sm:p-5 transition-colors hover:bg-gray-50/60 dark:hover:bg-white/[0.015]"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9747FF] bg-purple-50 dark:bg-purple-950/50 px-2 py-0.5 rounded-full">
-                                  {project.category.replace('_', ' ')}
-                                </span>
-                                <span
-                                  className={cn(
-                                    'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full',
-                                    project.status === 'open' && 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400',
-                                    project.status === 'awaiting_payment' && 'bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400',
-                                    project.status === 'in_progress' && 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400',
-                                    project.status === 'delivered' && 'bg-purple-50 text-[#9747FF] dark:bg-purple-950/50',
-                                    project.status === 'completed' && 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
-                                  )}
-                                >
-                                  {project.status.replace('_', ' ')}
-                                </span>
+                        <article key={project._id} className="p-4 sm:p-5">
+                          <div className="flex items-center gap-2 flex-wrap text-[14px] text-gray-500 dark:text-gray-400">
+                            <span className={STATUS_PILL}>{projectStatusLabel(project.status)}</span>
+                            <span>{formatCategory(project.category)}</span>
+                          </div>
+                          <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-[17px] mt-2 line-clamp-2">{project.title}</h3>
+                          <p className="text-[15px] text-gray-600 dark:text-gray-300 mt-1 line-clamp-2 leading-relaxed">{project.description}</p>
+
+                          <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-gray-600 dark:text-gray-400">
+                            <div>
+                              <dt className="sr-only">Budget</dt>
+                              <dd className="font-semibold text-gray-900 dark:text-gray-100">{budgetLabel(project.budget)}</dd>
+                            </div>
+                            <div>
+                              <dt className="sr-only">Timing</dt>
+                              <dd>{timelineLabel(project.timeline)}</dd>
+                            </div>
+                            {deadline && (
+                              <div>
+                                <dt className="sr-only">Deadline</dt>
+                                <dd>{deadline.text}</dd>
                               </div>
-                              <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base mt-2 line-clamp-2">
-                                {project.title}
-                              </h3>
-                              <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 line-clamp-2 leading-relaxed">
-                                {project.description}
-                              </p>
-                            </div>
-                          </div>
+                            )}
+                          </dl>
 
-                          {/* Meta info: Budget, Timeline, Applicants */}
-                          <div className="mt-4 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032] flex items-center justify-between flex-wrap gap-3 text-xs">
-                            <div className="flex items-center gap-4 text-gray-600 dark:text-gray-400">
-                              <span className="font-bold text-gray-900 dark:text-gray-100">
-                                {project.budget?.min} - {project.budget?.max} {project.budget?.currency || 'USDC'}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5 text-gray-400" />
-                                <span>{project.timeline}</span>
-                              </span>
-                            </div>
-
-                            {/* Quick Lifecycle Action Buttons */}
-                            <div className="flex items-center gap-2">
-                              {/* Awaiting Escrow Payment Action */}
-                              {project.status === 'awaiting_payment' && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  disabled={payingProjectId === project._id}
-                                  onClick={() => handlePayEscrow(project._id)}
-                                  className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] text-[15px] font-semibold px-4 cursor-pointer"
-                                >
-                                  {payingProjectId === project._id ? (
-                                    <Spinner size="xs" variant="white" />
-                                  ) : (
-                                    <span>Deposit Escrow ({project.acceptedAmount || project.budget?.min} USDC)</span>
-                                  )}
-                                </Button>
-                              )}
-
-                              {/* Delivered - Approve & Release Funds Action */}
-                              {project.status === 'delivered' && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  disabled={releasingProjectId === project._id}
-                                  onClick={() => handleReleaseFunds(project._id)}
-                                  className="min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-[10px] text-[15px] font-semibold px-4 cursor-pointer"
-                                >
-                                  {releasingProjectId === project._id ? (
-                                    <Spinner size="xs" variant="white" />
-                                  ) : (
-                                    <span>Approve &amp; Release Funds</span>
-                                  )}
-                                </Button>
-                              )}
-
-                              {/* Toggle Proposals Button */}
-                              <Button
+                          {/* Lifecycle actions (unchanged workflow) */}
+                          <div className="mt-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032] flex items-center justify-end flex-wrap gap-2">
+                            {project.status === 'awaiting_payment' && (
+                              <button
                                 type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => toggleViewApplications(project._id)}
-                                className="min-h-[44px] rounded-[10px] text-[15px] font-semibold border-[#DADDE1] dark:border-[#2f3032] text-gray-700 dark:text-gray-300 hover:text-[#9747FF] cursor-pointer inline-flex items-center gap-1.5"
+                                disabled={payingProjectId === project._id}
+                                onClick={() => handlePayEscrow(project._id)}
+                                className={PRIMARY_BUTTON}
                               >
-                                <Users className="w-3.5 h-3.5" />
-                                <span>Proposals ({project.applicantCount || 0})</span>
-                                {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                              </Button>
-                            </div>
+                                {payingProjectId === project._id ? (
+                                  <Spinner size="xs" variant="white" />
+                                ) : (
+                                  <span>Deposit Escrow ({project.acceptedAmount || project.budget?.min} USDC)</span>
+                                )}
+                              </button>
+                            )}
+
+                            {project.status === 'delivered' && (
+                              <button
+                                type="button"
+                                disabled={releasingProjectId === project._id}
+                                onClick={() => handleReleaseFunds(project._id)}
+                                className={PRIMARY_BUTTON}
+                              >
+                                {releasingProjectId === project._id ? <Spinner size="xs" variant="white" /> : <span>Approve &amp; Release Funds</span>}
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              aria-controls={`proposals-${project._id}`}
+                              onClick={() => toggleViewApplications(project._id)}
+                              className={SECONDARY_BUTTON}
+                            >
+                              <Users className="w-4 h-4" aria-hidden="true" />
+                              <span>Proposals ({proposalCount(project)})</span>
+                              {isExpanded ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
+                            </button>
                           </div>
 
-                          {/* Collapsible Proposals Section */}
+                          {/* Collapsible proposals */}
                           {isExpanded && (
-                            <div className="mt-4 pt-3.5 border-t border-[#DADDE1] dark:border-[#2f3032]">
-                              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
-                                Creator Proposals &amp; Quotes
-                              </h4>
+                            <div id={`proposals-${project._id}`} className="mt-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
+                              <h4 className="text-[14px] font-semibold text-gray-700 dark:text-gray-300 mb-1">Proposals</h4>
 
                               {isLoadingApps ? (
                                 <div className="py-6 flex justify-center">
                                   <Spinner size="sm" variant="primary" />
                                 </div>
                               ) : apps.length === 0 ? (
-                                <p className="text-xs text-gray-500 py-3 text-center">
-                                  No proposals submitted yet. Verified creators are being notified.
+                                <p className="text-[14px] text-gray-500 py-3">
+                                  No proposals yet. Creators can see this opportunity while it is open.
                                 </p>
                               ) : (
                                 <div className="divide-y divide-[#DADDE1]/60 dark:divide-[#2f3032]">
-                                  {apps.map((app) => (
-                                    <div
-                                      key={app._id}
-                                      className="py-3.5 space-y-2"
-                                    >
-                                      {/* Creator Header */}
-                                      <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2.5">
-                                          <img
-                                            src={getAvatarUrl(app.creatorId?.avatar)}
-                                            alt={app.creatorId?.name || 'Creator'}
-                                            className="w-8 h-8 rounded-full object-cover border border-[#DADDE1] dark:border-[#2f3032]"
-                                          />
-                                          <div>
-                                            <div className="flex items-center gap-1 text-xs font-bold text-gray-900 dark:text-gray-100">
-                                              <span>{app.creatorId?.name || `${app.creatorId?.firstName || ''} ${app.creatorId?.lastName || ''}`}</span>
-                                              {app.creatorId?.isVerified && <VerifiedBadge className="w-3.5 h-3.5" />}
+                                  {apps.map((app) => {
+                                    const name =
+                                      app.creatorId?.name || `${app.creatorId?.firstName || ''} ${app.creatorId?.lastName || ''}`.trim() || 'Creator';
+                                    return (
+                                      <div key={app._id} className="py-3.5 space-y-2">
+                                        <div className="flex items-start justify-between gap-3">
+                                          <div className="flex items-center gap-2.5 min-w-0">
+                                            <ClientAvatar src={app.creatorId?.avatar} name={name} />
+                                            <div className="min-w-0">
+                                              <div className="flex items-center gap-1 text-[15px] font-semibold text-gray-900 dark:text-gray-100">
+                                                <span className="truncate">{name}</span>
+                                                {app.creatorId?.isVerified && <VerifiedBadge size="sm" />}
+                                              </div>
+                                              <span className="text-[14px] text-gray-500 dark:text-gray-400">
+                                                Quote{' '}
+                                                <strong className="text-gray-900 dark:text-gray-100 font-semibold">
+                                                  {app.proposedBudget?.amount} {app.proposedBudget?.currency}
+                                                </strong>{' '}
+                                                · {app.proposedTimeline}
+                                              </span>
                                             </div>
-                                            <span className="text-[10px] text-gray-500 dark:text-gray-400">
-                                              Proposed Quote: <strong className="text-gray-900 dark:text-gray-100 font-bold">{app.proposedBudget?.amount} {app.proposedBudget?.currency}</strong> in {app.proposedTimeline}
-                                            </span>
                                           </div>
+                                          <StatePill state={applicationState(app.status, project.status)} />
                                         </div>
 
-                                        <span
-                                          className={cn(
-                                            'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full',
-                                            app.status === 'accepted' && 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
-                                            app.status === 'pending' && 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400',
-                                            app.status === 'rejected' && 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400'
-                                          )}
-                                        >
-                                          {app.status}
-                                        </span>
-                                      </div>
+                                        <p className="text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line">{app.coverLetter}</p>
 
-                                      {/* Pitch / Cover letter */}
-                                      <p className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                                        {app.coverLetter}
-                                      </p>
-
-                                      {/* Portfolio Links */}
-                                      {app.portfolioLinks && app.portfolioLinks.length > 0 && (
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                          <span className="text-[11px] text-gray-500">Portfolio:</span>
-                                          {app.portfolioLinks.map((link, lIdx) => (
-                                            <a
-                                              key={lIdx}
-                                              href={link.url}
-                                              target="_blank"
-                                              rel="noreferrer"
-                                              className="text-[11px] text-[#9747FF] hover:underline font-medium inline-flex items-center gap-0.5"
-                                            >
-                                              <span>Sample {lIdx + 1}</span>
-                                              <ExternalLink className="w-2.5 h-2.5" />
-                                            </a>
-                                          ))}
-                                        </div>
-                                      )}
-
-                                      {/* Actions: Message & Accept */}
-                                      <div className="flex items-center justify-end gap-2 pt-1">
-                                        <Button
-                                          type="button"
-                                          variant="ghost"
-                                          size="sm"
-                                          onClick={() => (window.location.href = `/messages?user=${app.creatorId?._id || app.creatorId?.id}`)}
-                                          className="text-xs text-gray-600 dark:text-gray-300 hover:text-[#9747FF] cursor-pointer"
-                                        >
-                                          <MessageSquare className="w-3.5 h-3.5 mr-1" />
-                                          Message
-                                        </Button>
-
-                                        {app.status === 'pending' && project.status === 'open' && (
-                                          <Button
-                                            type="button"
-                                            size="sm"
-                                            disabled={acceptingApplicationId === app._id}
-                                            onClick={() => handleAcceptProposal(app._id, project._id)}
-                                            className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] text-[15px] font-semibold px-4 cursor-pointer"
-                                          >
-                                            {acceptingApplicationId === app._id ? (
-                                              <Spinner size="xs" variant="white" />
-                                            ) : (
-                                              <span>Accept Proposal</span>
-                                            )}
-                                          </Button>
+                                        {app.portfolioLinks && app.portfolioLinks.length > 0 && (
+                                          <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[14px]">
+                                            <span className="text-gray-500">Portfolio:</span>
+                                            {app.portfolioLinks.map((link, lIdx) => (
+                                              <a
+                                                key={lIdx}
+                                                href={link.url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="text-[#9747FF] hover:underline font-medium inline-flex items-center gap-1 min-h-[32px]"
+                                              >
+                                                <span>Sample {lIdx + 1}</span>
+                                                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                              </a>
+                                            ))}
+                                          </div>
                                         )}
+
+                                        <div className="flex items-center justify-end gap-2 pt-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => (window.location.href = `/messages?user=${app.creatorId?._id || app.creatorId?.id}`)}
+                                            className={SECONDARY_BUTTON}
+                                          >
+                                            <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                                            Message
+                                          </button>
+
+                                          {app.status === 'pending' && project.status === 'open' && (
+                                            <button
+                                              type="button"
+                                              disabled={acceptingApplicationId === app._id}
+                                              onClick={() => handleAcceptProposal(app._id, project._id)}
+                                              className={PRIMARY_BUTTON}
+                                            >
+                                              {acceptingApplicationId === app._id ? <Spinner size="xs" variant="white" /> : <span>Accept proposal</span>}
+                                            </button>
+                                          )}
+                                        </div>
                                       </div>
-                                    </div>
-                                  ))}
+                                    );
+                                  })}
                                 </div>
                               )}
                             </div>
@@ -553,182 +668,215 @@ export function Projects() {
                     })}
                   </div>
                 )
-              ) : (
-                /* Creator Applications List */
-                myApplications.length === 0 ? (
-                  <div className="py-16 px-4 text-center">
-                    <div className="w-12 h-12 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center mx-auto mb-3">
-                      <Briefcase className="w-6 h-6" />
-                    </div>
-                    <h3 className="font-bold text-gray-900 dark:text-gray-100 text-sm">
-                      No proposals submitted yet
-                    </h3>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-4 max-w-sm mx-auto leading-relaxed">
-                      Explore active opportunities posted by clients looking for your creative skills and submit quotes.
-                    </p>
-                    <Button
-                      type="button"
-                      onClick={() => setActiveTab('explore')}
-                      className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px] px-5 cursor-pointer shadow-xs"
-                    >
-                      Browse Opportunities
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-                    {myApplications.map((app) => {
-                      const proj = typeof app.projectId === 'object' ? app.projectId : null;
-                      return (
-                        <article
-                          key={app._id}
-                          className="p-4 sm:p-5 transition-colors hover:bg-gray-50/60 dark:hover:bg-white/[0.015]"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <span
-                                className={cn(
-                                  'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full',
-                                  app.status === 'accepted' && 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
-                                  app.status === 'pending' && 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400',
-                                  app.status === 'rejected' && 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400'
-                                )}
-                              >
-                                {app.status}
-                              </span>
-                              <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base mt-2">
-                                {proj?.title || 'Creative Project Opportunity'}
-                              </h3>
-                              <p className="text-xs text-gray-500 mt-0.5">
-                                Submitted quote: <strong>{app.proposedBudget?.amount} {app.proposedBudget?.currency}</strong> &bull; {app.proposedTimeline}
-                              </p>
-                            </div>
-                          </div>
-
-                          <p className="mt-2.5 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                            {app.coverLetter}
-                          </p>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )
-              )
-            ) : (
-              /* TAB 2: Explore Public Opportunities */
-              exploreProjects.length === 0 ? (
-                <div className="py-16 px-4 text-center">
-                  <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 flex items-center justify-center mx-auto mb-3">
-                    <Briefcase className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-bold text-gray-900 dark:text-gray-100 text-sm">
-                    No opportunities match your filter
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-4">
-                    Try selecting another creative field or clearing your search.
+              ) : /* Creator proposals list */
+              myApplications.length === 0 ? (
+                <div className="py-16 px-6 text-center">
+                  <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">You haven't sent any proposals yet</p>
+                  <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
+                    When you apply to an opportunity, it appears here with its status and what happens next.
                   </p>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory('all');
-                      setSearchQuery('');
-                    }}
-                    variant="outline"
-                    className="min-h-[44px] rounded-[10px] text-[15px] font-semibold cursor-pointer border-[#DADDE1] dark:border-[#2f3032]"
-                  >
-                    Clear Filters
-                  </Button>
+                  <button type="button" onClick={() => setActiveTab('explore')} className={cn(PRIMARY_BUTTON, 'mt-4')}>
+                    Browse open opportunities
+                  </button>
                 </div>
               ) : (
                 <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-                  {exploreProjects.map((project) => (
-                    <article
-                      key={project._id}
-                      className="p-4 sm:p-5 transition-colors hover:bg-gray-50/60 dark:hover:bg-white/[0.015]"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9747FF] bg-purple-50 dark:bg-purple-950/50 px-2.5 py-0.5 rounded-full">
-                              {project.category.replace('_', ' ')}
-                            </span>
-                            <span className="text-[11px] text-gray-400">
-                              Posted {new Date(project.createdAt).toLocaleDateString()}
-                            </span>
-                          </div>
-                          <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base sm:text-lg mt-2 leading-snug">
-                            {project.title}
-                          </h3>
-                          <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 leading-relaxed">
-                            {project.description}
-                          </p>
+                  {myApplications.map((app) => {
+                    const proj = typeof app.projectId === 'object' ? app.projectId : null;
+                    const state = applicationState(app.status, proj?.status);
+                    return (
+                      <article key={app._id} className="p-4 sm:p-5" data-testid="my-proposal">
+                        <div className="flex items-center gap-2 flex-wrap text-[14px] text-gray-500 dark:text-gray-400">
+                          <StatePill state={state} />
+                          {app.createdAt && <span>Sent {timeAgo(app.createdAt)}</span>}
                         </div>
-                      </div>
-
-                      {/* Deliverables tags */}
-                      {project.deliverables && project.deliverables.length > 0 && (
-                        <div className="mt-3 flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-semibold text-gray-400">Deliverables:</span>
-                          {project.deliverables.map((d, dIdx) => (
-                            <span
-                              key={dIdx}
-                              className="text-[11px] px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-                            >
-                              {d}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Footer: Client, Budget & Apply Button */}
-                      <div className="mt-4 pt-3.5 border-t border-[#DADDE1] dark:border-[#2f3032] flex items-center justify-between flex-wrap gap-3">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={getAvatarUrl(project.clientId?.avatar)}
-                            alt={project.clientId?.name || 'Client'}
-                            className="w-7 h-7 rounded-full object-cover border border-[#DADDE1] dark:border-[#2f3032]"
-                          />
-                          <div className="text-xs">
-                            <div className="font-bold text-gray-900 dark:text-gray-100">
-                              {project.budget?.min} - {project.budget?.max} {project.budget?.currency || 'USDC'}
-                            </div>
-                            <span className="text-[11px] text-gray-500">{project.timeline}</span>
-                          </div>
-                        </div>
-
-                        {/* Action: Apply for Project */}
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            if (!user) {
-                              window.location.href = `/login?redirect=${encodeURIComponent('/projects')}`;
-                              return;
-                            }
-                            setSelectedProjectForApply(project);
-                          }}
-                          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold rounded-[10px] px-5 h-[56px] shadow-xs cursor-pointer inline-flex items-center gap-1.5"
-                        >
-                          <Briefcase className="w-3.5 h-3.5" />
-                          <span>Submit Proposal</span>
-                        </Button>
-                      </div>
-                    </article>
-                  ))}
+                        <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-[17px] mt-2">
+                          {proj?.title || 'Opportunity no longer available'}
+                        </h3>
+                        <p className="text-[14px] text-gray-500 dark:text-gray-400 mt-0.5">
+                          Your quote: <strong className="font-semibold text-gray-900 dark:text-gray-100">{app.proposedBudget?.amount} {app.proposedBudget?.currency}</strong> · {app.proposedTimeline}
+                        </p>
+                        <p className="mt-2 text-[15px] text-gray-800 dark:text-gray-200">{applicationNextStep(state, proj?.status)}</p>
+                        <p className="mt-2 text-[14px] text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-3 whitespace-pre-line">{app.coverLetter}</p>
+                      </article>
+                    );
+                  })}
                 </div>
               )
+            ) : /* TAB: Open opportunities */
+            exploreError ? (
+              <div className="py-16 px-6 text-center" role="alert">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">Opportunities could not be loaded</p>
+                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">Check your connection and try again.</p>
+                <button type="button" onClick={retryExplore} className={cn(PRIMARY_BUTTON, 'mt-4')}>
+                  Try again
+                </button>
+              </div>
+            ) : results.length === 0 ? (
+              <div className="py-16 px-6 text-center">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">
+                  {exploreProjects.length === 0 ? 'No open opportunities right now' : 'No opportunities match your search'}
+                </p>
+                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
+                  {exploreProjects.length > 0
+                    ? `Try fewer or different words${selectedCategory ? `, or look beyond ${formatCategory(selectedCategory)}` : ''}.`
+                    : isCreator
+                      ? 'New projects from clients appear here. A complete profile with recent work helps your proposals stand out when they do.'
+                      : 'Have a project in mind? Post it and creators will send you proposals.'}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {exploreProjects.length > 0 ? (
+                    <button type="button" onClick={clearFilters} className={PRIMARY_BUTTON}>
+                      Clear filters
+                    </button>
+                  ) : isCreator ? (
+                    <a href="/settings" className={PRIMARY_BUTTON}>
+                      Update your profile
+                    </a>
+                  ) : (
+                    <button type="button" onClick={() => (user ? setIsPostModalOpen(true) : goToLogin())} className={PRIMARY_BUTTON}>
+                      Post an opportunity
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <ul className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
+                {results.map((project) => {
+                  const id = String(project._id);
+                  const open = detailsOpenId === id;
+                  const deadline = deadlineInfo(project.deadline);
+                  const name = clientName(project);
+                  const count = proposalCount(project);
+                  const location = project.clientId?.formattedLocation;
+                  return (
+                    <li key={id}>
+                      <article aria-labelledby={`opp-title-${id}`} className="p-4 sm:p-5" data-testid="opportunity-card">
+                        {/* Category + posted */}
+                        <p className="text-[14px] text-gray-500 dark:text-gray-400">
+                          <span className="font-medium text-gray-700 dark:text-gray-300">{formatCategory(project.category)}</span>
+                          {project.createdAt && <> · Posted {timeAgo(project.createdAt)}</>}
+                        </p>
+
+                        <h3 id={`opp-title-${id}`} className="mt-1 font-semibold text-gray-900 dark:text-gray-100 text-[17px] sm:text-[18px] leading-snug">
+                          {project.title}
+                        </h3>
+
+                        {/* Client */}
+                        <div className="mt-2 flex items-center gap-2.5 min-w-0">
+                          <ClientAvatar src={project.clientId?.avatar} name={name} />
+                          <p className="text-[15px] text-gray-700 dark:text-gray-300 truncate">
+                            <span className="sr-only">Client: </span>
+                            {name}
+                            {location && <span className="text-gray-500 dark:text-gray-400"> · {location}</span>}
+                          </p>
+                        </div>
+
+                        <p className={cn('mt-2 text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line', !open && 'line-clamp-2')}>
+                          {project.description}
+                        </p>
+
+                        {/* Key facts */}
+                        <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-gray-600 dark:text-gray-400">
+                          <div>
+                            <dt className="sr-only">Budget</dt>
+                            <dd className="font-semibold text-gray-900 dark:text-gray-100">
+                              {budgetLabel(project.budget)}
+                              {project.budget?.negotiable && <span className="font-normal text-gray-500 dark:text-gray-400"> · negotiable</span>}
+                            </dd>
+                          </div>
+                          {project.timeline && (
+                            <div>
+                              <dt className="sr-only">Timing</dt>
+                              <dd>{timelineLabel(project.timeline)}</dd>
+                            </div>
+                          )}
+                          {deadline && (
+                            <div>
+                              <dt className="sr-only">Deadline</dt>
+                              <dd className={cn(deadline.passed && 'text-gray-500 dark:text-gray-500')}>{deadline.text}</dd>
+                            </div>
+                          )}
+                          <div>
+                            <dt className="sr-only">Proposals</dt>
+                            <dd>
+                              {count} {count === 1 ? 'proposal' : 'proposals'}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        {/* Details (only fields the client filled in) */}
+                        {open && (
+                          <div id={`opp-details-${id}`} className="mt-3 space-y-2 text-[15px] text-gray-700 dark:text-gray-300">
+                            {project.deliverables && project.deliverables.length > 0 && (
+                              <div>
+                                <p className="text-[14px] font-semibold text-gray-900 dark:text-gray-100">Deliverables</p>
+                                <ul className="mt-1 list-disc pl-5 space-y-0.5">
+                                  {project.deliverables.map((d, i) => (
+                                    <li key={i}>{d}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {project.skillsRequired && project.skillsRequired.length > 0 && (
+                              <p>
+                                <span className="font-semibold text-gray-900 dark:text-gray-100">Skills: </span>
+                                {project.skillsRequired.join(', ')}
+                              </p>
+                            )}
+                            {project.projectType && (
+                              <p>
+                                <span className="font-semibold text-gray-900 dark:text-gray-100">Type: </span>
+                                {formatCategory(project.projectType)}
+                              </p>
+                            )}
+                            <p className="text-[14px] text-gray-500 dark:text-gray-400">Payment is held in escrow and released when the client approves the work.</p>
+                          </div>
+                        )}
+
+                        {/* Actions: details (secondary) vs. the one next step (primary) */}
+                        <div className="mt-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032] flex items-center justify-between gap-2 flex-wrap">
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            aria-controls={`opp-details-${id}`}
+                            onClick={() => setDetailsOpenId(open ? null : id)}
+                            className={cn(
+                              BUTTON_BASE,
+                              'px-2 -ml-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
+                            )}
+                          >
+                            {open ? 'Hide details' : 'View details'}
+                            {open ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
+                          </button>
+                          {renderCardAction(project)}
+                        </div>
+                      </article>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
         </section>
 
-        {/* =========================================================================
-            RIGHT COLUMN (lg:col-span-3, hidden on mobile/tablet)
-            Client Tips & Escrow Guarantee
-           ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
+        {/* RIGHT: how it works, for the viewer's role */}
+        <aside className="hidden xl:flex flex-col gap-6 xl:col-span-3 sticky top-20">
           <RailSection title="How opportunities work">
             <ol className="space-y-2 text-sm leading-snug text-gray-600 dark:text-gray-400 list-decimal pl-4 marker:text-gray-400">
-              <li>Post a project and receive proposals from creators</li>
-              <li>Pick a proposal and fund it into escrow</li>
-              <li>Review the work, request revisions or approve</li>
+              {isCreator ? (
+                <>
+                  <li>Send a proposal with your quote and timing</li>
+                  <li>If the client accepts, they fund escrow</li>
+                  <li>Deliver the work and get paid when it is approved</li>
+                </>
+              ) : (
+                <>
+                  <li>Post a project and receive proposals from creators</li>
+                  <li>Pick a proposal and fund it into escrow</li>
+                  <li>Review the work, request revisions or approve</li>
+                </>
+              )}
             </ol>
           </RailSection>
 
@@ -742,6 +890,7 @@ export function Projects() {
         onClose={() => setIsPostModalOpen(false)}
         onSuccess={() => {
           fetchUserData();
+          fetchExploreProjects();
           setActiveTab('my');
         }}
       />
