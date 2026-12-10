@@ -115,7 +115,7 @@ export function RailAvatar({ src, name, size = 36 }: { src?: string; name?: stri
  * Left column shared by every app page: who you are (or a sign-in prompt) and the
  * primary navigation.
  */
-export function AppSidebar() {
+export function AppSidebar({ showIdentity = true }: { showIdentity?: boolean } = {}) {
   const { user } = useAuth();
   const displayName =
     user?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Your account';
@@ -125,7 +125,7 @@ export function AppSidebar() {
 
   return (
     <>
-      {user ? (
+      {user && !showIdentity ? null : user ? (
         <a
           href="/profile"
           className="flex items-center gap-3 px-3 py-2 -mx-0 rounded-lg hover:bg-gray-100 dark:hover:bg-white/[0.05] transition-colors"
@@ -154,7 +154,7 @@ export function AppSidebar() {
           </a>
         </div>
       )}
-      <div className="border-t border-gray-200 dark:border-[#2f3032] pt-4">
+      <div className={user && !showIdentity ? '' : 'border-t border-gray-200 dark:border-[#2f3032] pt-4'}>
         <SidebarNav />
       </div>
     </>

@@ -9,13 +9,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Search, X, Clock, LogOut, ChevronDown } from 'lucide-react';
+import { Search, X, Clock, LogOut, ChevronDown, UserPen, Bell, Lock } from 'lucide-react';
 import type { User as UserType } from '@/types';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import { NAV, formatBadge, type NavDestination } from './navConfig';
 import { Wordmark } from './Wordmark';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
+
+/** Direct entries into the Profile & Settings page, so account controls are named, not hidden behind the avatar. */
+const ACCOUNT_SHORTCUTS = [
+  { tab: 'profile', label: 'Edit profile', icon: UserPen },
+  { tab: 'notifications', label: 'Notifications', icon: Bell },
+  { tab: 'security', label: 'Security & password', icon: Lock },
+] as const;
 
 interface TopNavigationProps {
   user: UserType | null;
@@ -138,9 +145,10 @@ export function TopNavigation({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Account menu"
+          aria-label="Account: profile, settings and sign out"
+          data-testid="account-menu-trigger"
           className={cn(
-            'flex items-center gap-2 h-[40px] pl-[4px] pr-[4px] lg:pr-[10px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+            'flex items-center gap-1 lg:gap-2 h-[44px] lg:h-[40px] pl-[4px] pr-[4px] lg:pr-[10px] rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
             profileActive ? 'bg-[#9747FF]/10' : 'hover:bg-gray-100 dark:hover:bg-white/[0.06]'
           )}
         >
@@ -156,7 +164,7 @@ export function TopNavigation({
             <span className="truncate">{user?.name || 'Account'}</span>
             {isVerifiedUser && <VerifiedBadge size="sm" showTooltip={false} />}
           </span>
-          <ChevronDown className="hidden lg:block w-4 h-4 text-gray-400" />
+          <ChevronDown aria-hidden="true" className="w-4 h-4 text-gray-400" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-60 p-1.5 rounded-xl">
@@ -175,6 +183,16 @@ export function TopNavigation({
           <NAV.profile.icon className="w-[18px] h-[18px]" />
           {NAV.profile.label}
         </DropdownMenuItem>
+        {ACCOUNT_SHORTCUTS.map(({ tab, label, icon: Icon }) => (
+          <DropdownMenuItem
+            key={tab}
+            onSelect={() => handleNavClick(`${NAV.profile.path}?tab=${tab}`)}
+            className="cursor-pointer gap-3 px-3 py-3 rounded-[10px] text-[15px]"
+          >
+            <Icon className="w-[18px] h-[18px]" />
+            {label}
+          </DropdownMenuItem>
+        ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"

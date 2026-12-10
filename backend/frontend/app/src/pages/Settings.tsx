@@ -35,7 +35,6 @@ import {
   Camera,
   Lock,
   ChevronRight,
-  Sparkles,
   Users,
   Calendar,
   LogOut,
@@ -45,11 +44,12 @@ import {
   Download,
   Activity,
   X,
+  Mail,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { PwaDiagnosticsModal } from '@/components/pwa/PwaDiagnosticsModal';
 import { cn } from '@/lib/utils';
-import { AppSidebar, RailSection, RailStat, RailText, RailLink } from '@/components/layout/Rail';
+import { AppSidebar, RailSection, RailText, RailLink } from '@/components/layout/Rail';
 
 // Reusable responsive settings popup component
 // Adapts between a mobile bottom drawer and a desktop centered modal
@@ -141,11 +141,123 @@ function SettingsSheetModal({
   );
 }
 
+interface SettingsRowProps {
+  icon: React.ComponentType<{ className?: string }>;
+  iconClassName?: string;
+  label: string;
+  /** Current value or short explanation, always shown as text. */
+  value?: React.ReactNode;
+  /** Visible action word (e.g. "Edit", "Change"). Omit for read-only rows. */
+  action?: string;
+  onClick?: () => void;
+  href?: string;
+  external?: boolean;
+  tone?: 'default' | 'danger';
+  testId?: string;
+  trailing?: React.ReactNode;
+}
+
+/** One settings row: label, current value in text, and an explicit action. Same on desktop and mobile. */
+function SettingsRow({
+  icon: Icon,
+  iconClassName = 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]',
+  label,
+  value,
+  action,
+  onClick,
+  href,
+  external,
+  tone = 'default',
+  testId,
+  trailing,
+}: SettingsRowProps) {
+  const interactive = Boolean(onClick || href);
+  const inner = (
+    <>
+      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+        <div className={cn('w-9 h-9 rounded-full flex items-center justify-center shrink-0', iconClassName)}>
+          <Icon className="w-4 h-4" />
+        </div>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <div
+            className={cn(
+              'text-sm font-medium',
+              tone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'
+            )}
+          >
+            {label}
+          </div>
+          {value && <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">{value}</div>}
+        </div>
+      </div>
+      {trailing}
+      {action && (
+        <span
+          className={cn(
+            'flex items-center gap-0.5 shrink-0 ml-3 text-xs font-semibold',
+            tone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-[#9747FF]'
+          )}
+        >
+          {action}
+          {external ? <ExternalLink className="w-3.5 h-3.5 ml-0.5" /> : <ChevronRight className="w-4 h-4" />}
+        </span>
+      )}
+    </>
+  );
+  const rowClass = cn(
+    'w-full flex items-center justify-between min-h-[56px] py-3 px-2 text-left rounded-xl',
+    interactive &&
+      'cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 ' +
+        (tone === 'danger' ? 'hover:bg-red-50/70 dark:hover:bg-red-950/30' : 'hover:bg-gray-100/60 dark:hover:bg-white/[0.04]')
+  );
+  if (href) {
+    return (
+      <a href={href} className={rowClass} data-testid={testId}>
+        {inner}
+      </a>
+    );
+  }
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={rowClass} data-testid={testId}>
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <div className={rowClass} data-testid={testId}>
+      {inner}
+    </div>
+  );
+}
+
+function SettingsGroup({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="py-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
+      <h2 id={id} className="text-sm font-bold text-gray-900 dark:text-gray-100 tracking-tight mb-1 px-1">
+        {title}
+      </h2>
+      <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">{children}</div>
+    </section>
+  );
+}
+
 export function Settings() {
   const { user: currentUser, updateUser, logout } = useAuth();
   useSEO({ title: 'Settings', noindex: true });
   const [searchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab');
+  // Query params can change without react-router noticing (App navigates with pushState), so track them here.
+  const [locationSearch, setLocationSearch] = useState(() => window.location.search);
+  useEffect(() => {
+    const sync = () => setLocationSearch(window.location.search);
+    window.addEventListener('app:navigate', sync);
+    window.addEventListener('popstate', sync);
+    return () => {
+      window.removeEventListener('app:navigate', sync);
+      window.removeEventListener('popstate', sync);
+    };
+  }, []);
+  const tabParam = new URLSearchParams(locationSearch).get('tab');
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -190,13 +302,6 @@ export function Settings() {
     avatar: '',
   });
 
-  const [notifications, setNotifications] = useState({
-    email: true,
-    push: true,
-    sms: false,
-    marketing: false,
-  });
-
   const [privacy, setPrivacy] = useState({
     publicProfile: true,
     showActivity: true,
@@ -221,6 +326,16 @@ export function Settings() {
       setIsNotificationsModalOpen(true);
     } else if (tabParam === 'privacy') {
       setIsPrivacyModalOpen(true);
+    } else if (tabParam === 'security') {
+      setIsPasswordDialogOpen(true);
+    }
+    // Clear the param so choosing the same account-menu entry again reopens it.
+    if (tabParam !== 'wallet') {
+      const next = new URLSearchParams(window.location.search);
+      next.delete('tab');
+      const qs = next.toString();
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+      setLocationSearch(window.location.search);
     }
   }, [tabParam]);
 
@@ -443,6 +558,32 @@ export function Settings() {
   const userEmail = currentUser?.email || '';
   const isVerifiedUser = !!currentUser?.isVerified;
   const isCreator = currentUser?.role === 'creator';
+  const isFounderUser = Boolean((currentUser as { isFounder?: boolean } | null)?.isFounder);
+  const verificationExpiresAt = currentUser?.verificationSubscription?.expiresAt;
+  const formatDate = (iso?: string) =>
+    iso ? new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+  const accountTypeText = isCreator
+    ? 'Creator: you can list services, apply to opportunities and get booked by clients.'
+    : currentUser?.role === 'admin'
+      ? 'Admin account.'
+      : 'Client: you can book creators and post opportunities.';
+
+  const verificationText = isVerifiedUser
+    ? isFounderUser
+      ? 'Verified: founder badge, does not expire.'
+      : verificationExpiresAt
+        ? `Verified: badge active until ${formatDate(verificationExpiresAt)}${
+            currentUser?.verificationSubscription?.autoRenew ? ', renews automatically from your wallet' : ''
+          }.`
+        : 'Verified: badge active.'
+    : isCreator
+      ? 'Not verified. Verified creators show a purple badge on their profile (1 USDC a month, paid from your wallet).'
+      : 'Not verified. The verification badge is offered on creator profiles.';
+
+  const privacyText = privacy.publicProfile
+    ? `Public profile${privacy.allowMessages ? ', anyone can message you' : ', messages off'}`
+    : `Private profile${privacy.allowMessages ? ', anyone can message you' : ', messages off'}`;
 
   return (
     <div className="w-full">
@@ -453,7 +594,7 @@ export function Settings() {
             Platform Navigation and Profile Preview
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
-          <AppSidebar />
+          <AppSidebar showIdentity={false} />
         </aside>
 
         {/* =========================================================================
@@ -532,351 +673,187 @@ export function Settings() {
             </button>
           </div>
 
-          {/* SECTION B: Settings (Matches Reference) */}
-          <section className="py-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100 tracking-tight mb-2 px-1">
-              Settings
-            </h2>
+          {/* Account status in words (11.4): visible on every screen size */}
+          <SettingsGroup title="Account" id="settings-account">
+            <SettingsRow
+              icon={User}
+              label="Account type"
+              value={accountTypeText}
+              testId="account-type"
+              {...(!isCreator && currentUser?.role !== 'admin'
+                ? { action: 'Become a creator', onClick: () => setIsBecomeCreatorOpen(true) }
+                : {})}
+            />
+            <SettingsRow
+              icon={CheckCircle2}
+              iconClassName={
+                isVerifiedUser
+                  ? 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+              }
+              label="Verification badge"
+              value={verificationText}
+              testId="verification-status"
+              {...(!isVerifiedUser && isCreator && currentUser?.id
+                ? { action: 'Get verified', href: `/creator/${currentUser.id}?verify=1` }
+                : {})}
+            />
+            {currentUser?.isEmailVerified === false ? (
+              <SettingsRow
+                icon={Mail}
+                iconClassName="bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400"
+                label="Email"
+                value={`${userEmail}: not confirmed yet. Confirm it with a code we email you.`}
+                action="Confirm email"
+                href={`/verify-email?email=${encodeURIComponent(userEmail)}`}
+                testId="email-status"
+              />
+            ) : (
+              <SettingsRow
+                icon={Mail}
+                label="Email"
+                value={currentUser?.isEmailVerified ? `${userEmail}: confirmed` : userEmail}
+                testId="email-status"
+              />
+            )}
+            {currentUser?.createdAt && (
+              <SettingsRow icon={Calendar} label="Member since" value={formatDate(currentUser.createdAt)} />
+            )}
+          </SettingsGroup>
 
-            <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-              {/* Theme Row */}
-              <div className="flex items-center justify-between py-3.5 px-2">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] flex items-center justify-center shrink-0">
-                    <Moon className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium text-gray-900 dark:text-gray-100">Theme</div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {isDark ? 'Dark theme' : 'Light theme'}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                    {isDark ? 'Dark' : 'Light'}
-                  </span>
-                  <Switch
-                    checked={isDark}
-                    onCheckedChange={(checked) => {
-                      setTheme(checked ? 'dark' : 'light');
-                      toast.info(checked ? 'Dark theme enabled.' : 'Light theme enabled.');
-                    }}
-                  />
-                </div>
-              </div>
+          <SettingsGroup title="Profile" id="settings-profile">
+            <SettingsRow
+              icon={User}
+              label="Profile details"
+              value="Name, photo, bio, location and skills"
+              action="Edit"
+              onClick={() => setIsEditProfileOpen(true)}
+              testId="row-edit-profile"
+            />
+            {isCreator && currentUser?.id && (
+              <SettingsRow
+                icon={ExternalLink}
+                label="Public profile"
+                value="See your portfolio and services as clients see them"
+                action="View"
+                href={`/creator/${currentUser.id}`}
+              />
+            )}
+            <SettingsRow
+              icon={Shield}
+              iconClassName="bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400"
+              label="Privacy"
+              value={privacyText}
+              action="Change"
+              onClick={() => setIsPrivacyModalOpen(true)}
+              testId="row-privacy"
+            />
+          </SettingsGroup>
 
-              {/* Install MyArteLab App Row */}
-              <button
-                type="button"
-                onClick={openInstallFlow}
-                className="w-full flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer text-left group"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] flex items-center justify-center shrink-0">
-                    <Download className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate block">
-                      Install MyArteLab App
-                    </span>
-                    <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                      {isStandalone
-                        ? 'App is installed on this device'
-                        : isIOS
-                        ? 'Add to iPhone or iPad Home Screen'
-                        : hasNativePrompt
-                        ? 'Install app for quick home screen access'
-                        : 'Add MyArteLab to your home screen for quick access'}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                  {isStandalone ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>Installed</span>
-                    </span>
-                  ) : (
-                    <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-200 transition-colors" />
-                  )}
-                </div>
-              </button>
+          <SettingsGroup title="Preferences" id="settings-preferences">
+            <SettingsRow
+              icon={Moon}
+              label="Theme"
+              value={isDark ? 'Dark theme is on' : 'Light theme is on'}
+              trailing={
+                <Switch
+                  aria-label="Dark theme"
+                  checked={isDark}
+                  onCheckedChange={(checked) => {
+                    setTheme(checked ? 'dark' : 'light');
+                    toast.info(checked ? 'Dark theme enabled.' : 'Light theme enabled.');
+                  }}
+                  className="shrink-0 ml-3"
+                />
+              }
+            />
+            <SettingsRow
+              icon={Download}
+              label="Install MyArteLab app"
+              value={
+                isStandalone
+                  ? 'Installed on this device'
+                  : isIOS
+                    ? 'Not installed. Add it to your iPhone or iPad Home Screen'
+                    : 'Not installed. Add MyArteLab to your home screen for quick access'
+              }
+              {...(isStandalone ? {} : { action: hasNativePrompt ? 'Install' : 'How to', onClick: openInstallFlow })}
+            />
+            {(isPwaDebug || import.meta.env.DEV) && (
+              <SettingsRow
+                icon={Activity}
+                label="PWA diagnostics & QA"
+                value="Inspect service worker, manifest, prompt status and cooldown"
+                action="Open"
+                onClick={() => setIsDiagnosticsOpen(true)}
+              />
+            )}
+          </SettingsGroup>
 
-              {/* QA Diagnostics Trigger: Visible when ?pwa-debug=1 or in dev */}
-              {(isPwaDebug || import.meta.env.DEV) && (
-                <button
-                  type="button"
-                  onClick={() => setIsDiagnosticsOpen(true)}
-                  className="w-full flex items-center justify-between py-2.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer text-left group"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] flex items-center justify-center shrink-0">
-                      <Activity className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-[#9747FF] block">
-                        PWA Diagnostics &amp; QA
-                      </span>
-                      <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                        Inspect service worker, manifest, prompt status, and cooldown
-                      </span>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[#9747FF]/60 shrink-0 ml-2" />
-                </button>
-              )}
+          <SettingsGroup title="Notifications" id="settings-notifications">
+            <SettingsRow
+              icon={Bell}
+              label="Notifications"
+              value="In-app notifications and account emails. Choosing channels is not available yet."
+              action="Details"
+              onClick={() => setIsNotificationsModalOpen(true)}
+              testId="row-notifications"
+            />
+          </SettingsGroup>
 
-              {/* Notifications Row */}
-              <button
-                type="button"
-                onClick={() => setIsNotificationsModalOpen(true)}
-                className="w-full flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer text-left group"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] flex items-center justify-center shrink-0">
-                    <Bell className="w-4 h-4" />
-                  </div>
-                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                    Notifications
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                  <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                    {notifications.email || notifications.push ? 'Enabled' : 'Disabled'}
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-200 transition-colors" />
-                </div>
-              </button>
-
-              {/* Security & Password Row */}
-              <button
-                type="button"
-                onClick={() => setIsPasswordDialogOpen(true)}
-                className="w-full flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer text-left group"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center justify-center shrink-0">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                    Security &amp; password
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-200 transition-colors shrink-0 ml-2" />
-              </button>
-
-              {/* Privacy Row */}
-              <button
-                type="button"
-                onClick={() => setIsPrivacyModalOpen(true)}
-                className="w-full flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer text-left group"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                    <Shield className="w-4 h-4" />
-                  </div>
-                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                    Privacy preferences
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-200 transition-colors shrink-0 ml-2" />
-              </button>
-
-              {/* Contact Support Row */}
-              <a
-                href="mailto:support@myartelab.com"
-                className="flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer group"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                    <HelpCircle className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                      Contact support
-                    </span>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">support@myartelab.com</div>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-200 transition-colors shrink-0 ml-2" />
-              </a>
-            </div>
-          </section>
-
-          {/* SECTION C: Creator Studio / Client Section */}
-          <section className="py-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100 tracking-tight mb-2 px-1">
-              {isCreator ? 'Creator account' : 'Client account'}
-            </h2>
-
-            <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-              {isCreator ? (
-                <>
-                  {/* View Public Creator Profile */}
-                  <a
-                    href={`/creator/${currentUser?.id}`}
-                    className="flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] flex items-center justify-center shrink-0">
-                        <User className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                          View public profile
-                        </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          See your portfolio and services as clients see them
-                        </div>
-                      </div>
-                    </div>
-                    <ExternalLink className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-[#9747FF] transition-colors shrink-0 ml-2" />
-                  </a>
-
-                  {/* My Bookings & Client Requests */}
-                  <a
-                    href="/bookings"
-                    className="flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                        <Calendar className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                          Bookings
-                        </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          Track milestones, deliverables, and projects
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-200 transition-colors shrink-0 ml-2" />
-                  </a>
-
-                  {/* Verification Status */}
-                  <div className="flex items-center justify-between py-3.5 px-2">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-                          Creator Verification
-                        </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          {isVerifiedUser
-                            ? 'Verified creator status active'
-                            : 'Standard creator membership'}
-                        </div>
-                      </div>
-                    </div>
-                    {isVerifiedUser ? (
-                      <VerifiedBadge
-                        className="w-5 h-5 shrink-0 ml-2"
-                        expiresAt={currentUser?.verificationSubscription?.expiresAt}
-                      />
-                    ) : (
-                      <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 shrink-0 ml-2">
-                        Standard
-                      </span>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  {/* Client Bookings */}
-                  <a
-                    href="/bookings"
-                    className="flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                        <Calendar className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                          My Bookings &amp; Orders
-                        </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          Track your hired creators and active contracts
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-200 transition-colors shrink-0 ml-2" />
-                  </a>
-
-                  {/* Browse Creators */}
-                  <a
-                    href="/creators"
-                    className="flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] flex items-center justify-center shrink-0">
-                        <Users className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                          Explore Creators
-                        </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          Discover top African creatives and book services
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-200 transition-colors shrink-0 ml-2" />
-                  </a>
-
-                  {/* Become a Creator */}
-                  <button
-                    type="button"
-                    onClick={() => setIsBecomeCreatorOpen(true)}
-                    className="w-full flex items-center justify-between py-3.5 px-2 hover:bg-gray-100/60 dark:hover:bg-white/[0.04] rounded-xl transition-colors cursor-pointer text-left group"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                        <Sparkles className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate">
-                          Become a Creator
-                        </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          Start selling your creative services on MyArteLab
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-xs font-semibold text-[#9747FF] group-hover:underline shrink-0 ml-2">
-                      Join
-                    </span>
-                  </button>
-                </>
-              )}
-            </div>
-          </section>
-
-          {/* SECTION D: Account Session / Logout */}
-          <section className="py-4">
-            <button
-              type="button"
+          <SettingsGroup title="Security" id="settings-security">
+            <SettingsRow
+              icon={Lock}
+              iconClassName="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+              label="Password"
+              value="Change the password you use to sign in"
+              action="Change"
+              onClick={() => setIsPasswordDialogOpen(true)}
+              testId="row-password"
+            />
+            <SettingsRow
+              icon={LogOut}
+              iconClassName="bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400"
+              label="Sign out"
+              value="Sign out of MyArteLab on this device"
+              action="Sign out"
+              tone="danger"
               onClick={() => setIsLogoutDialogOpen(true)}
-              className="w-full flex items-center justify-between py-3.5 px-2 hover:bg-red-50/70 dark:hover:bg-red-950/30 rounded-xl transition-colors cursor-pointer text-left group"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-9 h-9 rounded-full bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-                  <LogOut className="w-4 h-4" />
-                </div>
-                <span className="text-sm font-medium text-red-600 dark:text-red-400 transition-colors">
-                  Log Out
-                </span>
-              </div>
-              <ChevronRight className="w-4 h-4 text-red-300 dark:text-red-500 group-hover:text-red-500 dark:group-hover:text-red-400 transition-colors shrink-0 ml-2" />
-            </button>
-          </section>
+              testId="row-sign-out"
+            />
+          </SettingsGroup>
+
+          <SettingsGroup title={isCreator ? 'Creator shortcuts' : 'Client shortcuts'} id="settings-shortcuts">
+            <SettingsRow
+              icon={Calendar}
+              iconClassName="bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400"
+              label="Bookings"
+              value={isCreator ? 'Track milestones, deliverables and projects' : 'Track your hired creators and active contracts'}
+              action="Open"
+              href="/bookings"
+            />
+            {!isCreator && (
+              <SettingsRow
+                icon={Users}
+                label="Explore creators"
+                value="Discover African creatives and book services"
+                action="Open"
+                href="/creators"
+              />
+            )}
+            <SettingsRow
+              icon={HelpCircle}
+              iconClassName="bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400"
+              label="Contact support"
+              value="support@myartelab.com"
+              action="Email"
+              external
+              href="mailto:support@myartelab.com"
+            />
+          </SettingsGroup>
 
           {/* SECTION E: User's Own Creative Work / Posts */}
-          <section className="py-5 border-t border-[#DADDE1] dark:border-[#2f3032]">
+          <section className="py-5">
             <div className="flex items-center justify-between pb-3 px-1">
               <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100 tracking-tight">
                 {isCreator ? 'My Creative Work' : 'My Posts'}
@@ -928,17 +905,6 @@ export function Settings() {
             Account Status & Support Information (Quiet, borderless, ash-gray dividers)
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <RailSection title="Account">
-            <RailStat label="Account type" value={<span className="capitalize">{currentUser?.role || 'Member'}</span>} />
-            <RailStat label="Verification" value={isVerifiedUser ? 'Verified' : 'Not verified'} />
-            {currentUser?.createdAt && (
-              <RailStat
-                label="Member since"
-                value={new Date(currentUser.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-              />
-            )}
-          </RailSection>
-
           <RailSection title="Help">
             <RailText>Questions about your account, verification or payouts?</RailText>
             <RailLink href="mailto:support@myartelab.com">Contact support</RailLink>
@@ -1232,80 +1198,53 @@ export function Settings() {
         </div>
       </SettingsSheetModal>
 
-      {/* 3. Notification Preferences Popup */}
+      {/* 3. Notifications: what exists today. No per-channel toggles: the backend does not store them. */}
       <SettingsSheetModal
         isOpen={isNotificationsModalOpen}
         onClose={() => setIsNotificationsModalOpen(false)}
-        title="Notification preferences"
-        description="Choose how and when you want to hear from us."
+        title="Notifications"
+        description="How MyArteLab reaches you today."
         maxWidth="sm:max-w-md"
         footer={
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsNotificationsModalOpen(false)}
+              className="text-[16px] h-[56px] px-4 rounded-[10px] cursor-pointer dark:border-gray-700 dark:text-gray-200"
+            >
+              Close
+            </Button>
             <Button
               type="button"
               onClick={() => {
-                toast.success('Notification preferences updated.');
                 setIsNotificationsModalOpen(false);
+                window.location.href = '/notifications';
               }}
               className="bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold text-[16px] h-[56px] px-5 rounded-[10px] shadow-xs cursor-pointer"
             >
-              Done
+              Open notifications
             </Button>
           </div>
         }
       >
-        <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Email notifications</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Get booking updates &amp; messages via email</p>
-            </div>
-            <Switch
-              checked={notifications.email}
-              onCheckedChange={(checked) =>
-                setNotifications((prev) => ({ ...prev, email: checked }))
-              }
-            />
+        <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]" data-testid="notifications-info">
+          <div className="py-3">
+            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">In-app notifications</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              On. Booking and payment updates appear under the bell icon.
+            </p>
           </div>
-
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Push notifications</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Real-time alerts on your device</p>
-            </div>
-            <Switch
-              checked={notifications.push}
-              onCheckedChange={(checked) =>
-                setNotifications((prev) => ({ ...prev, push: checked }))
-              }
-            />
+          <div className="py-3">
+            <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Email</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">
+              Account and booking emails go to {userEmail || 'your account email'}.
+            </p>
           </div>
-
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">SMS alerts</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Important security &amp; payment alerts</p>
-            </div>
-            <Switch
-              checked={notifications.sms}
-              onCheckedChange={(checked) =>
-                setNotifications((prev) => ({ ...prev, sms: checked }))
-              }
-            />
-          </div>
-
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-gray-100">Product updates &amp; creator highlights</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Promotional creator spotlights &amp; newsletters</p>
-            </div>
-            <Switch
-              checked={notifications.marketing}
-              onCheckedChange={(checked) =>
-                setNotifications((prev) => ({ ...prev, marketing: checked }))
-              }
-            />
-          </div>
+          <p className="py-3 text-xs text-gray-500 dark:text-gray-400">
+            Turning individual channels on or off is not available yet. Contact support@myartelab.com if you need
+            to stop emails.
+          </p>
         </div>
       </SettingsSheetModal>
 

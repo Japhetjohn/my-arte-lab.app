@@ -143,6 +143,8 @@ function AppContent() {
     window.history.pushState({}, '', path);
     // Only update pathname for routing, ignore query params
     setCurrentPath(window.location.pathname);
+    // react-router does not see pushState: let pages that read query params (e.g. /profile?tab=) react.
+    window.dispatchEvent(new Event('app:navigate'));
   };
 
   // Get creator ID from URL for dynamic routing

@@ -125,6 +125,17 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
   // re-deriving it here from subscription dates disagreed with the rest of the app.
   const isVerifiedLive = !!creator && (!!creator.isVerified || !!(creator as any).isFounder);
 
+  // Deep link from Settings ("Get verified"): /creator/:id?verify=1 opens the existing verify dialog for the owner.
+  useEffect(() => {
+    if (isLoading || !creator || !isOwner || isVerifiedLive) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('verify') !== '1') return;
+    setShowVerifyDialog(true);
+    params.delete('verify');
+    const qs = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+  }, [isLoading, creator, isOwner, isVerifiedLive]);
+
   // Fetch creator's posts
   const fetchCreatorPosts = useCallback(async (targetId: string) => {
     try {
