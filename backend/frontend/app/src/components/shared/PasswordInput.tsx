@@ -25,6 +25,7 @@ const requirements: StrengthRequirement[] = [
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ showStrength = false, label, error, leftIcon, className, ...props }, ref) => {
     const [showPassword, setShowPassword] = useState(false);
+    const errorId = error && props.id ? `${props.id}-error` : undefined;
     const [currentValue, setCurrentValue] = useState(String(props.value || props.defaultValue || ''));
 
     useEffect(() => {
@@ -63,7 +64,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     return (
       <div className="space-y-2">
         {label && (
-          <label className="text-[15px] font-medium text-gray-700">
+          <label htmlFor={props.id} className="block text-[15px] leading-[1.3] font-semibold text-gray-800">
             {label}
           </label>
         )}
@@ -82,6 +83,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
               error && 'border-red-500 focus-visible:ring-red-500',
               className
             )}
+            aria-invalid={error ? true : props['aria-invalid']}
+            aria-describedby={errorId || props['aria-describedby']}
             {...props}
             onChange={handleChange}
           />
@@ -89,10 +92,11 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             type="button"
             variant="ghost"
             size="sm"
-            className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+            className="absolute right-0 top-0 h-full w-[48px] px-0 py-2 rounded-[10px] hover:bg-transparent focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
             onClick={() => setShowPassword(!showPassword)}
-            tabIndex={-1}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            aria-controls={props.id}
           >
             {showPassword ? (
               <EyeOff className="h-[18px] w-[18px] text-gray-400" />
@@ -103,7 +107,9 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         </div>
 
         {error && (
-          <p className="text-sm text-red-500">{error}</p>
+          <p id={errorId} role="alert" className="text-[14px] leading-[1.4] text-red-500 font-medium">
+            {error}
+          </p>
         )}
 
         {showStrength && password.length > 0 && (

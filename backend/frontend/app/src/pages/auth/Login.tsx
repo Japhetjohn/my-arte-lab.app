@@ -113,8 +113,20 @@ export function Login() {
 
   // Handle verification code input
   const handleCodeChange = (index: number, value: string) => {
-    if (value.length > 1) value = value[0];
     if (!/^\d*$/.test(value)) return;
+    // A filled box receives its old digit plus the new one; more than that is autofill/paste.
+    if (value.length > (verifyCode[index] ? 2 : 1)) {
+      // One-time-code autofill / full code typed into one box: spread the digits across the boxes.
+      const digits = value.slice(0, 6 - index).split('');
+      setVerifyCode((prev) => {
+        const next = [...prev];
+        digits.forEach((d, i) => { next[index + i] = d; });
+        return next;
+      });
+      inputRefs.current[Math.min(5, index + digits.length - 1)]?.focus();
+      return;
+    }
+    value = value.slice(-1);
 
     const newCode = [...verifyCode];
     newCode[index] = value;
@@ -142,12 +154,12 @@ export function Login() {
 
     setIsVerifying(true);
     try {
-      await api.post('/auth/verify-email', { code });
+      await api.post('/auth/verify-email', { code, email: verifyEmail || undefined });
       toast.success('Email verified. You can now sign in.');
       setShowVerifyModal(false);
       setVerifyCode(['', '', '', '', '', '']);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Invalid verification code');
+      toast.error(error.response?.data?.error || error.response?.data?.message || 'Invalid verification code');
     } finally {
       setIsVerifying(false);
     }
@@ -160,7 +172,7 @@ export function Login() {
       await api.post('/auth/resend-verification', { email: verifyEmail });
       toast.success('A new verification code has been sent.');
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Could not resend code. Try again in a moment.');
+      toast.error(error.response?.data?.error || error.response?.data?.message || 'Could not resend code. Try again in a moment.');
     } finally {
       setIsResending(false);
     }
@@ -188,6 +200,8 @@ export function Login() {
             <Mail className={AUTH_ICON_CLASS} />
             <Input
               id="email"
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? 'email-error' : undefined}
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
@@ -196,7 +210,7 @@ export function Login() {
             />
           </div>
           {errors.email && (
-            <p className={AUTH_ERROR_CLASS}>{errors.email.message}</p>
+            <p id="email-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.email.message}</p>
           )}
         </div>
 
@@ -207,6 +221,8 @@ export function Login() {
           </Label>
           <PasswordInput
             id="password"
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? 'password-error' : undefined}
             autoComplete="current-password"
             placeholder="Your password"
             leftIcon={<Lock className="w-[18px] h-[18px]" />}
@@ -214,7 +230,7 @@ export function Login() {
             {...register('password')}
           />
           {errors.password && (
-            <p className={AUTH_ERROR_CLASS}>{errors.password.message}</p>
+            <p id="password-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.password.message}</p>
           )}
 
           {/* Forgot password link */}
@@ -278,8 +294,8 @@ export function Login() {
       </form>
 
       {/* Email Verification Modal */}
-      <Dialog open={showVerifyModal} onOpenChange={() => {}}>
-        <DialogContent className="sm:max-w-md" showCloseButton={false}>
+      <Dialog open={showVerifyModal} onOpenChange={(open) => !open && setShowVerifyModal(false)}>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader className="text-center sm:text-center">
             <DialogTitle className="text-center text-xl font-bold text-gray-900 dark:text-gray-100">
               Verify your email
@@ -305,11 +321,13 @@ export function Login() {
                   ref={el => { inputRefs.current[index] = el; }}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                  aria-label={`Digit ${index + 1} of 6`}
+                  maxLength={6}
                   value={digit}
                   onChange={(e) => handleCodeChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
-                  className="w-11 sm:w-12 h-13 sm:h-14 text-center text-xl sm:text-2xl font-bold border-2 border-gray-200 dark:border-[#2f3032] dark:bg-[#121212] dark:text-gray-100 rounded-xl focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20"
+                  className="w-11 sm:w-12 h-13 sm:h-14 text-center text-xl sm:text-2xl font-bold border-2 border-gray-200 dark:border-[#2f3032] dark:bg-[#121212] dark:text-gray-100 rounded-[10px] focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20"
                 />
               ))}
             </div>
@@ -317,7 +335,7 @@ export function Login() {
             <Button
               onClick={handleVerify}
               disabled={isVerifying}
-              className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white h-11 sm:h-12 rounded-xl text-sm font-semibold cursor-pointer"
+              className={AUTH_PRIMARY_BUTTON_CLASS}
             >
               {isVerifying ? (
                 <>
@@ -335,7 +353,7 @@ export function Login() {
                 type="button"
                 onClick={handleResend}
                 disabled={isResending}
-                className="text-[#9747FF] hover:text-[#8534f0] hover:underline font-semibold disabled:opacity-50 cursor-pointer ml-1"
+                className="inline-flex items-center min-h-[44px] px-1 text-[#9747FF] hover:text-[#8534f0] hover:underline font-semibold disabled:opacity-50 cursor-pointer ml-1"
               >
                 {isResending ? 'Sending...' : 'Resend'}
               </button>

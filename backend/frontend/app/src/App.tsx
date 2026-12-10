@@ -175,6 +175,17 @@ function AppContent() {
   const isAuthRoute = authRoutes.some(route => normalizedPath.startsWith(route));
 
   if (isAuthRoute) {
+    // Auth screens render outside the main layout, so they mount their own Toaster:
+    // sign-in, sign-up and reset errors are reported through toasts.
+    return (
+      <>
+        {renderAuthPage()}
+        <Toaster theme="light" />
+      </>
+    );
+  }
+
+  function renderAuthPage() {
     switch (true) {
       case normalizedPath === '/login':
         return isAuthenticated ? (user?.isOnboarded === false ? <NavigateToOnboarding /> : <NavigateToHome />) : <Login />;

@@ -11,6 +11,13 @@ import { CheckCircle2, ArrowLeft } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
+import { Lock } from 'lucide-react';
+import {
+  AUTH_PASSWORD_FIELD_CLASS,
+  AUTH_PRIMARY_BUTTON_CLASS,
+  AUTH_FORM_CLASS,
+  AUTH_LINK_CLASS,
+} from '@/components/auth/authFormStyles';
 
 export function ResetPassword() {
   useSEO({ title: 'Reset Password', noindex: true });
@@ -66,7 +73,7 @@ export function ResetPassword() {
             Request a new 6-digit verification code to reset your password.
           </p>
           <Link to={email ? `/forgot-password?email=${encodeURIComponent(email)}` : '/forgot-password'}>
-            <Button className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-full h-12 font-semibold shadow-md shadow-[#9747FF]/20 cursor-pointer">
+            <Button className={AUTH_PRIMARY_BUTTON_CLASS}>
               Request new code
             </Button>
           </Link>
@@ -108,7 +115,7 @@ export function ResetPassword() {
 
           <Button
             onClick={() => navigate('/login')}
-            className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-full h-12 font-semibold shadow-md shadow-[#9747FF]/20 cursor-pointer"
+            className={AUTH_PRIMARY_BUTTON_CLASS}
           >
             Sign in
           </Button>
@@ -124,47 +131,49 @@ export function ResetPassword() {
       illustration="/images/undraw_opened_47gd.svg"
       showBackButton={false}
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-        <div className="space-y-2">
+      <form onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS} noValidate>
+        <div>
           <PasswordInput
             id="password"
             label="New password"
             showStrength
+            autoComplete="new-password"
             placeholder="Create a new password"
+            leftIcon={<Lock className="w-[18px] h-[18px]" />}
+            className={AUTH_PASSWORD_FIELD_CLASS}
             error={errors.password?.message}
             {...register('password')}
           />
         </div>
 
-        <div className="space-y-2">
+        <div>
           <PasswordInput
             id="confirmPassword"
             label="Confirm password"
+            autoComplete="new-password"
             placeholder="Confirm your new password"
+            leftIcon={<Lock className="w-[18px] h-[18px]" />}
+            className={AUTH_PASSWORD_FIELD_CLASS}
             error={errors.confirmPassword?.message}
             {...register('confirmPassword')}
           />
         </div>
 
-        <Button
-          type="submit"
-          disabled={isLoading}
-          className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white h-12 rounded-full font-semibold shadow-md shadow-[#9747FF]/20 cursor-pointer"
-        >
+        <button type="submit" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
           {isLoading ? (
             <>
-              <Spinner size="sm" variant="white" className="mr-2" />
-              Updating password...
+              <Spinner size="sm" variant="white" />
+              <span>Updating password...</span>
             </>
           ) : (
-            'Update password'
+            <span>Update password</span>
           )}
-        </Button>
+        </button>
 
-        <p className="text-center text-sm pt-2">
+        <p className="text-center pt-1">
           <Link
             to="/login"
-            className="inline-flex items-center text-[#9747FF] hover:underline font-medium"
+            className={`inline-flex items-center min-h-[44px] ${AUTH_LINK_CLASS}`}
           >
             <ArrowLeft className="w-4 h-4 mr-1.5" />
             Back to Login

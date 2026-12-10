@@ -155,8 +155,20 @@ export function Register() {
 
   // Handle verification code input
   const handleCodeChange = (index: number, value: string) => {
-    if (value.length > 1) value = value[0];
     if (!/^\d*$/.test(value)) return;
+    // A filled box receives its old digit plus the new one; more than that is autofill/paste.
+    if (value.length > (verifyCode[index] ? 2 : 1)) {
+      // One-time-code autofill / full code typed into one box: spread the digits across the boxes.
+      const digits = value.slice(0, 6 - index).split('');
+      setVerifyCode((prev) => {
+        const next = [...prev];
+        digits.forEach((d, i) => { next[index + i] = d; });
+        return next;
+      });
+      inputRefs.current[Math.min(5, index + digits.length - 1)]?.focus();
+      return;
+    }
+    value = value.slice(-1);
 
     const newCode = [...verifyCode];
     newCode[index] = value;
@@ -184,7 +196,7 @@ export function Register() {
 
     setIsVerifying(true);
     try {
-      await api.post('/auth/verify-email', { code });
+      await api.post('/auth/verify-email', { code, email: registeredEmail || undefined });
       toast.success('Email verified. Signing you in...');
       
       // Auto-login after verification
@@ -193,7 +205,7 @@ export function Register() {
       const dest = redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//') ? redirectParam : '/home';
       navigate(dest);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Invalid verification code');
+      toast.error(error.response?.data?.error || error.response?.data?.message || 'Invalid verification code');
     } finally {
       setIsVerifying(false);
     }
@@ -206,7 +218,7 @@ export function Register() {
       await api.post('/auth/resend-verification', { email: registeredEmail });
       toast.success('A new verification code has been sent.');
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Could not resend code. Try again in a moment.');
+      toast.error(error.response?.data?.error || error.response?.data?.message || 'Could not resend code. Try again in a moment.');
     } finally {
       setIsResending(false);
     }
@@ -263,6 +275,8 @@ export function Register() {
               <User className={AUTH_ICON_CLASS} />
               <Input
                 id="firstName"
+                aria-invalid={errors.firstName ? true : undefined}
+                aria-describedby={errors.firstName ? 'firstName-error' : undefined}
                 type="text"
                 autoComplete="given-name"
                 placeholder="Jane"
@@ -270,7 +284,7 @@ export function Register() {
                 {...register('firstName')}
               />
             </div>
-            {errors.firstName && <p className={AUTH_ERROR_CLASS}>{errors.firstName.message}</p>}
+            {errors.firstName && <p id="firstName-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.firstName.message}</p>}
           </div>
 
           <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
@@ -279,13 +293,15 @@ export function Register() {
             </Label>
             <Input
               id="lastName"
+              aria-invalid={errors.lastName ? true : undefined}
+              aria-describedby={errors.lastName ? 'lastName-error' : undefined}
               type="text"
               autoComplete="family-name"
               placeholder="Doe"
               className={cn(AUTH_FIELD_CLASS, AUTH_FIELD_NO_ICON_CLASS)}
               {...register('lastName')}
             />
-            {errors.lastName && <p className={AUTH_ERROR_CLASS}>{errors.lastName.message}</p>}
+            {errors.lastName && <p id="lastName-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.lastName.message}</p>}
           </div>
         </div>
 
@@ -297,6 +313,8 @@ export function Register() {
             </Label>
             <select
               id="category"
+              aria-invalid={errors.category ? true : undefined}
+              aria-describedby={errors.category ? 'category-error' : undefined}
               className={AUTH_SELECT_CLASS}
               {...register('category')}
             >
@@ -307,7 +325,7 @@ export function Register() {
                 </option>
               ))}
             </select>
-            {errors.category && <p className={AUTH_ERROR_CLASS}>{errors.category.message}</p>}
+            {errors.category && <p id="category-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.category.message}</p>}
           </div>
         )}
 
@@ -320,6 +338,8 @@ export function Register() {
             <Mail className={AUTH_ICON_CLASS} />
             <Input
               id="email"
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? 'email-error' : undefined}
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
@@ -327,7 +347,7 @@ export function Register() {
               {...register('email')}
             />
           </div>
-          {errors.email && <p className={AUTH_ERROR_CLASS}>{errors.email.message}</p>}
+          {errors.email && <p id="email-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.email.message}</p>}
         </div>
 
         {/* Password Input with show/hide control */}
@@ -337,13 +357,18 @@ export function Register() {
           </Label>
           <PasswordInput
             id="password"
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? 'password-hint password-error' : 'password-hint'}
             autoComplete="new-password"
-            placeholder="8+ characters, upper & lowercase"
+            placeholder="Create a password"
             leftIcon={<Lock className="w-[18px] h-[18px]" />}
             className={AUTH_PASSWORD_FIELD_CLASS}
             {...register('password')}
           />
-          {errors.password && <p className={AUTH_ERROR_CLASS}>{errors.password.message}</p>}
+          <p id="password-hint" className="text-[13px] leading-[1.4] text-gray-500">
+            At least 8 characters, with upper and lower case letters.
+          </p>
+          {errors.password && <p id="password-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.password.message}</p>}
         </div>
 
         {/* Full-width purple Create account button */}
@@ -394,8 +419,8 @@ export function Register() {
       </form>
 
       {/* Email Verification Modal */}
-      <Dialog open={showVerifyModal} onOpenChange={() => {}}>
-        <DialogContent className="sm:max-w-md" showCloseButton={false}>
+      <Dialog open={showVerifyModal} onOpenChange={(open) => !open && setShowVerifyModal(false)}>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader className="text-center sm:text-center">
             <DialogTitle className="text-center text-xl font-bold text-gray-900 dark:text-gray-100">
               Verify your email
@@ -421,11 +446,13 @@ export function Register() {
                   ref={el => { inputRefs.current[index] = el; }}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                  aria-label={`Digit ${index + 1} of 6`}
+                  maxLength={6}
                   value={digit}
                   onChange={(e) => handleCodeChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
-                  className="w-11 sm:w-12 h-13 sm:h-14 text-center text-xl sm:text-2xl font-bold border-2 border-gray-200 dark:border-[#2f3032] dark:bg-[#121212] dark:text-gray-100 rounded-xl focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20"
+                  className="w-11 sm:w-12 h-13 sm:h-14 text-center text-xl sm:text-2xl font-bold border-2 border-gray-200 dark:border-[#2f3032] dark:bg-[#121212] dark:text-gray-100 rounded-[10px] focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20"
                 />
               ))}
             </div>
@@ -433,7 +460,7 @@ export function Register() {
             <Button
               onClick={handleVerify}
               disabled={isVerifying}
-              className="w-full bg-[#9747FF] hover:bg-[#8534f0] text-white h-11 sm:h-12 rounded-xl text-sm font-semibold cursor-pointer"
+              className={AUTH_PRIMARY_BUTTON_CLASS}
             >
               {isVerifying ? (
                 <>
@@ -451,7 +478,7 @@ export function Register() {
                 type="button"
                 onClick={handleResend}
                 disabled={isResending}
-                className="text-[#9747FF] hover:text-[#8534f0] hover:underline font-semibold disabled:opacity-50 cursor-pointer ml-1"
+                className="inline-flex items-center min-h-[44px] px-1 text-[#9747FF] hover:text-[#8534f0] hover:underline font-semibold disabled:opacity-50 cursor-pointer ml-1"
               >
                 {isResending ? 'Sending...' : 'Resend code'}
               </button>

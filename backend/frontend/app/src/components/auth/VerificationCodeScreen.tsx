@@ -60,12 +60,19 @@ export function VerificationCodeScreen({
     setErrorMessage('');
 
     const newCode = [...code];
-    newCode[index] = cleaned.slice(-1); // Take the latest single digit
-    setCode(newCode);
-
-    // Auto-advance to next input if digit entered
-    if (cleaned && index < 5) {
-      inputRefs.current[index + 1]?.focus();
+    // A filled box receives its old digit plus the new one, so only more than that is a multi-digit entry.
+    if (cleaned.length > (code[index] ? 2 : 1)) {
+      // One-time-code autofill (iOS/Android) or typing a whole code into one box: spread the digits.
+      cleaned.slice(0, 6 - index).split('').forEach((d, i) => { newCode[index + i] = d; });
+      setCode(newCode);
+      inputRefs.current[Math.min(5, index + cleaned.length - 1)]?.focus();
+    } else {
+      newCode[index] = cleaned.slice(-1); // Take the latest single digit
+      setCode(newCode);
+      // Auto-advance to next input if digit entered
+      if (cleaned && index < 5) {
+        inputRefs.current[index + 1]?.focus();
+      }
     }
 
     // Auto-submit if all 6 digits entered
@@ -173,7 +180,7 @@ export function VerificationCodeScreen({
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors mb-4 cursor-pointer -ml-1 group"
+              className="inline-flex items-center min-h-[44px] text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors mb-2 cursor-pointer -ml-1 group"
               aria-label="Go back"
             >
               <ArrowLeft className="w-4 h-4 mr-1.5 transition-transform group-hover:-translate-x-0.5" />
@@ -217,14 +224,14 @@ export function VerificationCodeScreen({
                     inputMode="numeric"
                     pattern="[0-9]*"
                     autoComplete="one-time-code"
-                    maxLength={1}
+                    maxLength={6}
                     value={digit}
                     onChange={(e) => handleInputChange(index, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(index, e)}
                     onPaste={handlePaste}
                     disabled={isLoading}
                     aria-label={`Digit ${index + 1}`}
-                    className={`w-11 h-14 sm:w-14 sm:h-16 text-center text-2xl sm:text-3xl font-bold rounded-2xl border-2 transition-all duration-150 select-none outline-none caret-[#9747FF] ${
+                    className={`w-11 h-14 sm:w-14 sm:h-16 text-center text-2xl sm:text-3xl font-bold rounded-[10px] border-2 transition-all duration-150 select-none outline-none caret-[#9747FF] ${
                       hasError
                         ? 'border-red-400 bg-red-50/30 text-red-900 focus:border-red-500 focus:ring-4 focus:ring-red-500/15'
                         : digit
@@ -238,7 +245,7 @@ export function VerificationCodeScreen({
 
             {/* Error Message */}
             {hasError && errorMessage && (
-              <p className="text-xs sm:text-sm text-red-600 font-medium mt-3 text-left">
+              <p role="alert" className="text-[14px] text-red-600 font-medium mt-3 text-left">
                 {errorMessage}
               </p>
             )}
@@ -249,7 +256,7 @@ export function VerificationCodeScreen({
                 type="button"
                 onClick={handleResend}
                 disabled={cooldown > 0 || isResending || isLoading}
-                className={`rounded-full px-6 py-2 text-sm font-semibold border transition-all duration-150 cursor-pointer ${
+                className={`rounded-[10px] min-h-[44px] px-6 py-2 text-sm font-semibold border transition-all duration-150 cursor-pointer ${
                   cooldown > 0 || isResending
                     ? 'border-gray-200 text-gray-400 bg-transparent cursor-not-allowed'
                     : 'border-[#9747FF] text-[#9747FF] bg-white hover:bg-[#9747FF]/5 active:scale-95 shadow-sm'
@@ -267,7 +274,7 @@ export function VerificationCodeScreen({
             type="button"
             onClick={() => triggerVerify(code.join(''))}
             disabled={!isComplete || isLoading}
-            className={`w-full rounded-full py-3.5 sm:py-4 text-base font-semibold tracking-wide transition-all duration-200 flex items-center justify-center ${
+            className={`w-full h-[56px] rounded-[10px] text-[16px] font-semibold tracking-wide transition-all duration-200 flex items-center justify-center ${
               isComplete && !isLoading
                 ? 'bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-md shadow-[#9747FF]/25 active:scale-[0.99] cursor-pointer'
                 : 'bg-[#94a3b8] text-white cursor-not-allowed opacity-90'
