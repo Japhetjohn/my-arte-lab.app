@@ -115,7 +115,11 @@ const transactionSchema = new mongoose.Schema({
     expiresAt: Date
   },
 
-  metadata: {
+  // strict: false — services already write provider details here (transactionHash, explorerUrl,
+  // switchReference, fundingTransactionId, withdrawalTransactionId, idempotencyKey, review flags...).
+  // With the old fixed sub-schema Mongoose silently discarded all of them. Existing fields and the
+  // 'system' provider default are unchanged.
+  metadata: new mongoose.Schema({
     ipAddress: String,
     userAgent: String,
     notes: String,
@@ -125,7 +129,7 @@ const transactionSchema = new mongoose.Schema({
     },
     country: String,
     recordType: String
-  },
+  }, { _id: false, strict: false }),
 
   processedAt: Date,
   completedAt: Date,

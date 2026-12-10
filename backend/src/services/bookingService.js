@@ -90,69 +90,35 @@ class BookingService {
         throw new ErrorHandler('Client not found', 404);
       }
 
+      // Never charge an amount the client has not explicitly accepted. While a counter-offer is
+      // unresolved, payment is blocked until the client accepts (accept-counter) or declines it.
       if (booking.counterProposal && booking.counterProposal.amount && !booking.counterProposal.applied) {
-        console.log(`[BookingService] Applying counter-proposal for booking ${bookingId}. Original: ${booking.amount}, Counter: ${booking.counterProposal.amount}`);
-
-        booking.amount = booking.counterProposal.amount;
-        booking.platformFee = booking.counterProposal.platformFee;
-        booking.creatorAmount = booking.counterProposal.creatorAmount;
-        booking.counterProposal.applied = true;
-        // The booking will be saved later in this function
-      }
-
-      // Calculate balance directly from transactions (don't call syncWalletBalances 
-      // as it writes outside the transaction and causes conflicts)
-      const Transaction = require('../models/Transaction');
-      const userTransactions = await Transaction.find({
-        user: clientId,
-        status: 'completed'
-      }).session(session);
-      
-      let calculatedBalance = 0;
-      for (const tx of userTransactions) {
-        const amt = parseFloat(tx.amount) || 0;
-        const curr = (tx.currency || 'USDC').toUpperCase();
-        if (curr !== 'USDC') continue;
-        switch (tx.type) {
-          case 'deposit': case 'earning': case 'refund': case 'bonus': case 'onramp':
-            calculatedBalance += amt; break;
-          case 'withdrawal': case 'payment': case 'escrow': case 'verification': case 'offramp':
-            calculatedBalance -= amt; break;
-        }
-      }
-      
-      // Subtract active escrow and pending withdrawal reservations
-      const activeEscrow = await Booking.find({
-        client: clientId,
-        status: { $in: ['confirmed', 'in_progress', 'delivered'] },
-        paymentStatus: 'paid'
-      }).session(session);
-      const escrowTotal = activeEscrow.reduce((sum, b) => sum + (parseFloat(b.amount) || 0), 0);
-      const pendingWithdrawal = client.wallet?.pendingWithdrawal || client.pendingWithdrawal || 0;
-      calculatedBalance -= (escrowTotal + pendingWithdrawal);
-      calculatedBalance = Math.max(0, parseFloat(calculatedBalance.toFixed(6)));
-      
-      console.log(`[BookingPayment] Calculated balance for ${clientId}: ${calculatedBalance} USDC (escrow: ${escrowTotal}, pendingWithdrawal: ${pendingWithdrawal})`);
-
-      if (calculatedBalance < booking.amount) {
         throw new ErrorHandler(
-          `Insufficient balance. Required: ${booking.amount} ${booking.currency}, Available: ${calculatedBalance} ${booking.currency}`,
-          400
+          `This booking has a counter-offer of ${booking.counterProposal.amount} ${booking.currency} that you have not accepted or declined yet. Respond to the counter-offer before paying.`,
+          409
         );
       }
 
-      // Atomic balance update - use the calculated balance for the check
+      const ledgerService = require('./ledgerService');
+      const amount = Number(booking.amount);
+      if (!(amount > 0)) {
+        throw new ErrorHandler('This booking has no valid amount to pay', 400);
+      }
+
+      // One definition of spendable balance, checked atomically in the same update that debits it:
+      // wallet.balance − pendingWithdrawal. Escrow already paid for other bookings has been debited from
+      // wallet.balance, so it is not subtracted a second time.
       const clientUpdate = await User.findOneAndUpdate(
         {
           _id: client._id,
-          'wallet.balance': { $gte: booking.amount }
+          ...ledgerService.spendableAtLeast(amount)
         },
         {
           $inc: {
-            'wallet.balance': -booking.amount,
-            'balance': -booking.amount,
-            'wallet.pendingBalance': booking.amount,
-            'pendingBalance': booking.amount
+            'wallet.balance': -amount,
+            'balance': -amount,
+            'wallet.pendingBalance': amount,
+            'pendingBalance': amount
           },
           $set: {
             'wallet.lastUpdated': new Date(),
@@ -166,7 +132,11 @@ class BookingService {
       );
 
       if (!clientUpdate) {
-        throw new ErrorHandler('Insufficient balance for this booking', 400);
+        const available = ledgerService.getSpendableBalance(client);
+        throw new ErrorHandler(
+          `Insufficient balance. Required: ${amount} ${booking.currency}, Available: ${available} ${booking.currency}`,
+          400
+        );
       }
 
       const timestamp = Date.now().toString(36).toUpperCase();
@@ -280,6 +250,10 @@ class BookingService {
 
       if (booking.status !== 'delivered' && booking.status !== 'completed') {
         throw new ErrorHandler('Deliverables must be submitted before funds can be released', 400);
+      }
+
+      if (booking.paymentStatus !== 'paid' || booking.fundsReleased) {
+        throw new ErrorHandler('Escrow funds for this booking are not available to release', 400);
       }
 
       if (booking.escrowWallet.balance < booking.amount) {
@@ -468,7 +442,7 @@ class BookingService {
       const client = await User.findById(clientId).session(session);
 
       // Return full amount to client's wallet
-      await User.findOneAndUpdate(
+      const refundedClient = await User.findOneAndUpdate(
         { _id: client._id, __v: client.__v },
         {
           $inc: {
@@ -485,6 +459,12 @@ class BookingService {
         },
         { session, new: true }
       );
+
+      if (!refundedClient) {
+        // Without this check a concurrent change to the client document would leave the booking marked
+        // refunded while the client was never credited.
+        throw new ErrorHandler('The client account changed while processing this refund. Nothing was refunded; please try again.', 409);
+      }
 
       // Create refund transaction record
       const timestamp = Date.now().toString(36).toUpperCase();

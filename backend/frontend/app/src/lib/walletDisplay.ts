@@ -83,11 +83,20 @@ export function describeTransaction(tx: Transaction): TransactionView {
         }
       );
     case 'withdrawal': {
+      if (isDirectSolanaWithdrawal(tx)) {
+        const solTitle = 'Withdrawal to Solana wallet';
+        const pendingSol = unsettled('Awaiting confirmation', 'Not sent', solTitle, 'out');
+        if (pendingSol) return pendingSol;
+        // Newer withdrawals complete only after network confirmation; older records were marked
+        // completed when submitted, so they keep the neutral "Submitted to network" label.
+        const md = tx.metadata as Record<string, unknown> | undefined;
+        if (md?.networkConfirmedAt) {
+          return { ...base, title: solTitle, icon: 'out', statusLabel: 'Confirmed on network', tone: 'success', sign: '−', amountStyle: 'debit' };
+        }
+        return { ...base, title: solTitle, icon: 'out', statusLabel: 'Submitted to network', tone: 'neutral', sign: '−', amountStyle: 'debit' };
+      }
       const pending = unsettled('Processing', 'Not sent', 'Withdrawal', 'out');
       if (pending) return pending;
-      if (isDirectSolanaWithdrawal(tx)) {
-        return { ...base, title: 'Withdrawal to Solana wallet', icon: 'out', statusLabel: 'Submitted to network', tone: 'neutral', sign: '−', amountStyle: 'debit' };
-      }
       return { ...base, title: 'Withdrawal', icon: 'out', statusLabel: otherStatus || 'Paid out', tone: 'success', sign: '−', amountStyle: 'debit' };
     }
     case 'escrow':

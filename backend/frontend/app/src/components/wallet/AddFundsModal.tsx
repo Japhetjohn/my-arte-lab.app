@@ -39,6 +39,9 @@ interface FundingCorridor {
 }
 
 interface QuoteDetails {
+  /** Present when the provider returned a fee; feeProvided is false when the values are placeholders. */
+  fee?: { total: number; platform?: number; developer?: number; currency: string };
+  feeProvided?: boolean;
   rate: number;
   expiry: string;
   settlement: string;
@@ -795,6 +798,14 @@ export function AddFundsModal({
                   {quote.source.currency}
                 </span>
               </div>
+              {quote.feeProvided && quote.fee && (
+                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2" data-testid="quote-fee">
+                  <span className="text-gray-500 font-medium">Fees (from provider)</span>
+                  <span className="text-sm sm:text-base font-semibold text-gray-900">
+                    {quote.fee.total.toLocaleString('en-US', { maximumFractionDigits: 6 })} {quote.fee.currency}
+                  </span>
+                </div>
+              )}
               {quote.settlement && (
                 <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
                   <span className="text-gray-500 font-medium">Settlement (from provider)</span>

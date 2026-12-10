@@ -25,6 +25,8 @@ interface WalletState {
   pendingWithdrawal: number;
   availableBalance: number;
   escrowBalance: number;
+  /** Part of escrowBalance held for disputed bookings (from GET /api/wallet). */
+  disputedEscrowBalance: number;
   incomingEarnings: number;
   solanaAddress: string | null;
   evmAddress: string | null;
@@ -58,6 +60,7 @@ const loadCachedBalance = (userId?: string) => {
       pendingWithdrawal: 0,
       availableBalance: 0,
       escrowBalance: 0,
+      disputedEscrowBalance: 0,
       incomingEarnings: 0,
       hasCache: false,
     };
@@ -88,6 +91,7 @@ const loadCachedBalance = (userId?: string) => {
     pendingWithdrawal: 0,
     availableBalance: 0,
     escrowBalance: 0,
+    disputedEscrowBalance: 0,
     incomingEarnings: 0,
     hasCache: false,
   };
@@ -142,6 +146,7 @@ export function useWallet() {
     pendingWithdrawal: cached.pendingWithdrawal,
     availableBalance: cached.availableBalance,
     escrowBalance: cached.escrowBalance,
+    disputedEscrowBalance: 0,
     incomingEarnings: cached.incomingEarnings,
     solanaAddress: null,
     evmAddress: null,
@@ -168,6 +173,7 @@ export function useWallet() {
         pendingWithdrawal: userCached.pendingWithdrawal,
         availableBalance: userCached.availableBalance,
         escrowBalance: userCached.escrowBalance,
+        disputedEscrowBalance: 0,
         incomingEarnings: userCached.incomingEarnings,
         walletError: null,
         transactionsError: null,
@@ -221,6 +227,7 @@ export function useWallet() {
         pendingWithdrawal: newPendingWithdrawal,
         availableBalance: newAvailableBalance,
         escrowBalance: newEscrowBalance,
+        disputedEscrowBalance: Number(walletData?.disputedEscrowBalance) || 0,
         incomingEarnings: newIncomingEarnings,
         solanaAddress,
         evmAddress,

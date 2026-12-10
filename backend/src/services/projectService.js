@@ -98,51 +98,18 @@ class ProjectService {
       const client = await User.findById(clientId).session(session);
       const projectAmount = application.proposedBudget.amount;
 
-      // Calculate balance inline (avoid syncWalletBalances write conflict)
-      const userTransactions = await Transaction.find({
-        user: clientId,
-        status: 'completed'
-      }).session(session);
-      
-      let calculatedBalance = 0;
-      for (const tx of userTransactions) {
-        const amt = parseFloat(tx.amount) || 0;
-        const curr = (tx.currency || 'USDC').toUpperCase();
-        if (curr !== 'USDC') continue;
-        switch (tx.type) {
-          case 'deposit': case 'earning': case 'refund': case 'bonus': case 'onramp':
-            calculatedBalance += amt; break;
-          case 'withdrawal': case 'payment': case 'escrow': case 'verification': case 'offramp':
-            calculatedBalance -= amt; break;
-        }
-      }
-      
-      // Subtract active escrow (projects in progress with paid status) and pending withdrawals
-      const Project = require('../models/Project');
-      const activeEscrow = await Project.find({
-        clientId: clientId,
-        status: { $in: ['in_progress', 'delivered'] },
-        paymentStatus: 'paid'
-      }).session(session);
-      const escrowTotal = activeEscrow.reduce((sum, p) => sum + (parseFloat(p.acceptedAmount) || 0), 0);
-      const pendingWithdrawal = client.wallet?.pendingWithdrawal || client.pendingWithdrawal || 0;
-      calculatedBalance -= (escrowTotal + pendingWithdrawal);
-      calculatedBalance = Math.max(0, parseFloat(calculatedBalance.toFixed(6)));
-      
-      console.log(`[ProjectPayment] Calculated balance for ${clientId}: ${calculatedBalance} USDC (escrow: ${escrowTotal}, pendingWithdrawal: ${pendingWithdrawal})`);
-
-      if (calculatedBalance < projectAmount) {
-        throw new ErrorHandler(
-          `Insufficient balance. Required: ${projectAmount} USDC, Available: ${calculatedBalance} USDC`,
-          400
-        );
+      const ledgerService = require('./ledgerService');
+      if (!(Number(projectAmount) > 0)) {
+        throw new ErrorHandler('This project has no valid accepted amount to pay', 400);
       }
 
-      // Atomic update - keep both wallet.balance and balance in lockstep
+      // One definition of spendable balance (wallet.balance − pendingWithdrawal), checked atomically in
+      // the same update that debits it. Escrow already paid elsewhere was debited from wallet.balance
+      // when it was paid, so it is not subtracted a second time.
       const clientUpdate = await User.findOneAndUpdate(
         {
           _id: client._id,
-          'wallet.balance': { $gte: projectAmount }
+          ...ledgerService.spendableAtLeast(projectAmount)
         },
         {
           $inc: {
@@ -163,7 +130,11 @@ class ProjectService {
       );
 
       if (!clientUpdate) {
-        throw new ErrorHandler('Insufficient balance for this project', 400);
+        const available = ledgerService.getSpendableBalance(client);
+        throw new ErrorHandler(
+          `Insufficient balance. Required: ${projectAmount} USDC, Available: ${available} USDC`,
+          400
+        );
       }
 
       const timestamp = Date.now().toString(36).toUpperCase();

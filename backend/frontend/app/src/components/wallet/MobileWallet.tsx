@@ -7,6 +7,7 @@ export function MobileWallet({
   availableBalance,
   pendingWithdrawal = 0,
   escrowBalance = 0,
+  disputedEscrowBalance = 0,
   incomingEarnings = 0,
   userRole = 'client',
   transactions = [],
@@ -39,6 +40,7 @@ export function MobileWallet({
         layout="mobile"
         availableBalance={availableBalance}
         escrowBalance={escrowBalance}
+        disputedEscrowBalance={disputedEscrowBalance}
         pendingWithdrawal={pendingWithdrawal}
         incomingEarnings={incomingEarnings}
         userRole={userRole}

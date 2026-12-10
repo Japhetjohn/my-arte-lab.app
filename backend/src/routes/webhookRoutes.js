@@ -5,21 +5,28 @@ const ledgerService = require('../services/ledgerService');
 const FundingTransaction = require('../models/FundingTransaction');
 const Transaction = require('../models/Transaction');
 const crypto = require('crypto');
+const WebhookEvent = require('../models/WebhookEvent');
+const WithdrawalTransaction = require('../models/WithdrawalTransaction');
+
+const IN_FLIGHT_PROVIDER_STATUSES = ['PROCESSING', 'SCHEDULED', 'BLOCKED'];
 
 /**
  * Switch Webhook Handler
  * Endpoint: POST /webhooks or POST /api/webhooks or POST /api/webhooks/switch
- * 
- * Verifies authenticity of incoming Switch webhooks using HMAC-SHA256 signature and timestamp.
- * Updates FundingTransaction state machine upon verified payment status events.
- * Phase 5: Triggers idempotent settlement crediting to user balance when status is COMPLETED.
+ *
+ * - Verifies the HMAC-SHA256 signature (and the timestamp when Switch sends one).
+ * - Replay/duplicate protection: each verified delivery is recorded in WebhookEvent (keyed by
+ *   x-switch-event-id, or a hash of the signed body). A delivery already processed successfully is
+ *   acknowledged without being processed again. All ledger effects are also idempotent on their own.
+ * - If processing fails, responds 500 so Switch retries (Switch retries unacknowledged webhooks); the
+ *   handlers are idempotent, so a retry cannot double-credit or double-debit.
  */
 const handleSwitchWebhook = async (req, res) => {
   const signatureHeader = req.headers['x-switch-signature'];
   const timestampHeader = req.headers['x-switch-timestamp'];
   const rawBody = req.rawBody || (typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
 
-  // 1. Perform signature & replay protection check
+  // 1. Signature & timestamp check (unchanged)
   const verification = switchService.verifyWebhookSignature(rawBody, signatureHeader, timestampHeader);
 
   if (!verification.isValid) {
@@ -37,10 +44,40 @@ const handleSwitchWebhook = async (req, res) => {
   const eventType = payload.type || data.type || 'UNKNOWN_EVENT';
   const switchStatus = String(payload.status || data.status || '').toUpperCase();
   const reference = payload.reference || data.reference;
+  const bodyString = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
+  const eventId = String(req.headers['x-switch-event-id'] || `sha256:${crypto.createHash('sha256').update(bodyString).digest('hex')}`);
+
+  // 3. Duplicate / replay protection
+  let eventRecord = null;
+  try {
+    eventRecord = await WebhookEvent.findOneAndUpdate(
+      { eventId, provider: 'switch' },
+      {
+        $setOnInsert: {
+          eventId,
+          provider: 'switch',
+          eventType: String(eventType),
+          payload,
+          signature: String(signatureHeader)
+        },
+        $inc: { retryCount: 1 }
+      },
+      { upsert: true, new: true }
+    );
+    if (eventRecord.processed) {
+      console.log(`[Switch Webhook] Duplicate delivery ${eventId} ignored (already processed).`);
+      return res.status(200).json({ success: true, duplicate: true, message: 'Webhook already processed' });
+    }
+  } catch (recordErr) {
+    // Recording is defence-in-depth; processing below is idempotent, so continue.
+    console.warn(`[Switch Webhook] Could not record event ${eventId}: ${recordErr.message}`);
+  }
 
   console.log(`[Switch Webhook] Verified event received. Type: ${eventType}, Status: ${switchStatus}, Ref: ${reference || 'N/A'}`);
 
-  // 3. Handle Switch Wallet direct receive webhooks (e.g. Solana USDC received)
+  const errors = [];
+
+  // 4. Switch Wallet direct receive webhooks (e.g. Solana USDC received)
   const isExplicitReceive = eventType === 'receive' || eventType === 'WALLET_RECEIVE' || data.type === 'receive' || data.type === 'WALLET_RECEIVE';
   const isOutgoingOrPayout = ['send', 'OFFRAMP', 'WITHDRAWAL', 'payout'].includes(eventType) || ['send', 'OFFRAMP', 'WITHDRAWAL', 'payout'].includes(data.type);
 
@@ -51,16 +88,16 @@ const handleSwitchWebhook = async (req, res) => {
       console.log(`[Switch Webhook] Wallet receive event processed:`, receiveResult);
     } catch (walletErr) {
       console.error(`[Switch Webhook] Error processing wallet receive webhook:`, walletErr.message);
+      errors.push(`receive: ${walletErr.message}`);
     }
   }
 
-  // 4. Update matching FundingTransaction or WithdrawalTransaction if reference exists
+  // 5. Update matching FundingTransaction or WithdrawalTransaction if reference exists
   if (reference) {
     try {
-      // 3A. Check FundingTransaction (On-ramp)
+      // 5A. FundingTransaction (on-ramp)
       const fundingTx = await FundingTransaction.findOne({ reference });
       if (fundingTx) {
-        // Event deduplication check
         const alreadyRecorded = fundingTx.webhookEvents.some(
           e => e.status === switchStatus && (Date.now() - new Date(e.timestamp).getTime()) < 30000
         );
@@ -73,52 +110,59 @@ const handleSwitchWebhook = async (req, res) => {
             payload: data
           });
 
-          if (switchStatus) {
-            fundingTx.switchStatus = switchStatus;
+          const isFinal = fundingTx.isCredited || ['completed', 'failed', 'reversed', 'expired'].includes(fundingTx.status);
 
-            // Controlled state machine transitions
-            if (switchStatus === 'PROCESSING') {
+          if (switchStatus && fundingTx.isCredited && switchStatus !== 'COMPLETED') {
+            // Already credited: a later FAILED/REVERSED/EXPIRED must not silently flip the history row to
+            // failed while the balance stays credited, and must not auto-debit the user either.
+            fundingTx.metadata = {
+              ...(fundingTx.metadata || {}),
+              needsReview: true,
+              reviewReason: `Provider reported ${switchStatus} after this deposit was credited. No automatic balance change.`
+            };
+            fundingTx.markModified('metadata');
+            console.error(`[Switch Webhook] REVIEW: funding ${reference} reported ${switchStatus} after crediting.`);
+          } else if (switchStatus && !isFinal) {
+            fundingTx.switchStatus = switchStatus;
+            if (IN_FLIGHT_PROVIDER_STATUSES.includes(switchStatus)) {
               fundingTx.status = 'processing';
               await Transaction.findOneAndUpdate(
-                { reference: fundingTx.reference },
+                { reference: fundingTx.reference, status: { $in: ['pending', 'processing'] } },
                 { status: 'processing', processedAt: new Date() }
               );
-            } else if (switchStatus === 'COMPLETED') {
-              fundingTx.status = 'completed';
             } else if (switchStatus === 'FAILED') {
               fundingTx.status = 'failed';
               await Transaction.findOneAndUpdate(
-                { reference: fundingTx.reference },
+                { reference: fundingTx.reference, status: { $in: ['pending', 'processing'] } },
                 { status: 'failed', failedAt: new Date() }
               );
             } else if (switchStatus === 'REVERSED') {
               fundingTx.status = 'reversed';
               await Transaction.findOneAndUpdate(
-                { reference: fundingTx.reference },
+                { reference: fundingTx.reference, status: { $in: ['pending', 'processing'] } },
                 { status: 'failed', failedAt: new Date() }
               );
             } else if (switchStatus === 'EXPIRED') {
               fundingTx.status = 'expired';
               await Transaction.findOneAndUpdate(
-                { reference: fundingTx.reference },
+                { reference: fundingTx.reference, status: { $in: ['pending', 'processing'] } },
                 { status: 'cancelled', failedAt: new Date() }
               );
             }
           }
 
           await fundingTx.save();
-          console.log(`[Switch Webhook] Funding ${reference} transitioned to ${fundingTx.status} (Switch: ${switchStatus})`);
+          console.log(`[Switch Webhook] Funding ${reference} now ${fundingTx.status} (Switch: ${switchStatus})`);
         }
 
-        // Phase 5 settlement accounting: Idempotent balance crediting on settlement
+        // Settlement: idempotent, exactly-once credit (guarded by isCredited)
         if (switchStatus === 'COMPLETED') {
           const creditResult = await ledgerService.creditFundingDeposit(fundingTx);
           console.log(`[Switch Webhook] Settlement credit for ${reference}:`, creditResult);
         }
       }
 
-      // 3B. Check WithdrawalTransaction (Off-ramp)
-      const WithdrawalTransaction = require('../models/WithdrawalTransaction');
+      // 5B. WithdrawalTransaction (off-ramp)
       const withdrawalTx = await WithdrawalTransaction.findOne({ reference });
       if (withdrawalTx) {
         const alreadyRecorded = withdrawalTx.webhookEvents.some(
@@ -133,10 +177,12 @@ const handleSwitchWebhook = async (req, res) => {
             payload: data
           });
 
-          // Monotonic state progression: Prevent out-of-order webhooks from downgrading a completed withdrawal
-          if (withdrawalTx.status !== 'completed') {
-            if (switchStatus) {
-              withdrawalTx.switchStatus = switchStatus;
+          // Monotonic: never downgrade a finished withdrawal's provider status from a late event
+          if (switchStatus && ['reserved', 'processing'].includes(withdrawalTx.status)) {
+            withdrawalTx.switchStatus = switchStatus;
+            if (IN_FLIGHT_PROVIDER_STATUSES.includes(switchStatus)) {
+              // SCHEDULED / BLOCKED / PROCESSING: still in flight; the amount stays reserved.
+              withdrawalTx.status = 'processing';
             }
           }
 
@@ -144,22 +190,44 @@ const handleSwitchWebhook = async (req, res) => {
           console.log(`[Switch Webhook] Withdrawal ${reference} event recorded (Switch: ${switchStatus}, Current Status: ${withdrawalTx.status})`);
         }
 
-        // Monotonic settlement accounting: Never re-process failure if already completed
+        // Settlement / failure / reversal: each is an atomic, exactly-once state transition.
         if (switchStatus === 'COMPLETED') {
           const settleResult = await ledgerService.settleCompletedWithdrawal(withdrawalTx);
-          console.log(`[Switch Webhook] Withdrawal settlement debit for ${reference}:`, settleResult);
-        } else if (['FAILED', 'REVERSED', 'EXPIRED'].includes(switchStatus) && withdrawalTx.status !== 'completed') {
+          console.log(`[Switch Webhook] Withdrawal settlement for ${reference}:`, settleResult);
+        } else if (['FAILED', 'REVERSED', 'EXPIRED'].includes(switchStatus)) {
           const failureResult = await ledgerService.handleFailedOrReversedWithdrawal(withdrawalTx, switchStatus, data.message);
-          console.log(`[Switch Webhook] Withdrawal failure/reversal handled for ${reference}:`, failureResult);
+          console.log(`[Switch Webhook] Withdrawal ${switchStatus} handled for ${reference}:`, failureResult);
         }
       }
     } catch (dbErr) {
       console.error(`[Switch Webhook] Error updating transaction record for ${reference}:`, dbErr.message);
-      // Non-blocking: Still acknowledge to Switch to prevent endless webhook retries
+      errors.push(`reference ${reference}: ${dbErr.message}`);
     }
   }
 
-  // 4. Acknowledge receipt to Switch (200 OK)
+  if (errors.length > 0) {
+    if (eventRecord) {
+      await WebhookEvent.updateOne(
+        { _id: eventRecord._id },
+        { $set: { processed: false, processingError: errors.join('; ').slice(0, 1000) } }
+      ).catch(() => {});
+    }
+    // Not acknowledged: Switch will retry. Safe because processing is idempotent.
+    return res.status(500).json({
+      success: false,
+      retryable: true,
+      message: 'Webhook verified but processing failed; it will be retried'
+    });
+  }
+
+  if (eventRecord) {
+    await WebhookEvent.updateOne(
+      { _id: eventRecord._id },
+      { $set: { processed: true, processedAt: new Date(), processingError: null } }
+    ).catch(() => {});
+  }
+
+  // 6. Acknowledge receipt to Switch (200 OK)
   return res.status(200).json({
     success: true,
     message: 'Webhook received, verified and processed successfully',

@@ -774,6 +774,10 @@ const server = app.listen(PORT, () => {
   const verificationExpiryService = require('./services/verificationExpiryService');
   verificationExpiryService.start();
 
+  // Confirm submitted direct Solana withdrawals on-chain (settles or fails them; never guesses)
+  const solanaWithdrawalService = require('./services/solanaWithdrawalService');
+  solanaWithdrawalService.start();
+
   // Backfill SEO slugs for existing creators that don't have one
   const generateMissingSlugs = async () => {
     try {
@@ -849,6 +853,7 @@ process.on('SIGTERM', () => {
 
   const verificationExpiryService = require('./services/verificationExpiryService');
   verificationExpiryService.stop();
+  require('./services/solanaWithdrawalService').stop();
 
   server.close(async () => {
     try {

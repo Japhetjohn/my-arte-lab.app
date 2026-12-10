@@ -1,0 +1,684 @@
+/**
+ * Financial safety regression tests (Section 10 Phase B).
+ *
+ * ISOLATED: runs against a throwaway local MongoDB replica set only. Switch and Solana RPC calls are
+ * stubbed in-process, so no real payment, transfer, withdrawal or webhook is ever sent. These tests
+ * verify MyArteLab's own ledger logic; they do NOT verify real provider behaviour.
+ *
+ * Run:
+ *   npm i --no-save mongodb-memory-server   (or set MONGODB_TEST_URI to a LOCAL replica-set URI)
+ *   node --test tests/
+ */
+const { describe, it, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('crypto');
+const path = require('path');
+const Module = require('module');
+
+// ---- environment for module load (no real secrets, sandbox key prefix => sandbox corridors)
+process.env.NODE_ENV = 'test';
+process.env.WALLET_ENCRYPTION_KEY = process.env.WALLET_ENCRYPTION_KEY_TEST || 'x'.repeat(64);
+process.env.JWT_SECRET = 'test-jwt-secret-not-used';
+process.env.SWITCH_SERVICE_KEY = 'sandbox_test_service_key';
+delete process.env.SWITCH_ENV;
+
+const mongoose = require('mongoose');
+const SRC = path.resolve(__dirname, '../src');
+
+// Stub auth middleware before routes load: the test chooses the current user.
+let currentUser = null;
+const authPath = require.resolve(path.join(SRC, 'middleware/auth'));
+const stubAuth = new Module(authPath);
+stubAuth.filename = authPath;
+stubAuth.loaded = true;
+stubAuth.exports = {
+  protect: (req, res, next) => { req.user = currentUser; next(); },
+  authorize: () => (req, res, next) => next(),
+  optionalAuth: (req, res, next) => next()
+};
+require.cache[authPath] = stubAuth;
+
+const express = require('express');
+const request = require('supertest');
+
+const User = require(path.join(SRC, 'models/User'));
+const Booking = require(path.join(SRC, 'models/Booking'));
+const Transaction = require(path.join(SRC, 'models/Transaction'));
+const SwitchWallet = require(path.join(SRC, 'models/SwitchWallet'));
+const WithdrawalTransaction = require(path.join(SRC, 'models/WithdrawalTransaction'));
+const FundingTransaction = require(path.join(SRC, 'models/FundingTransaction'));
+const WebhookEvent = require(path.join(SRC, 'models/WebhookEvent'));
+const ledgerService = require(path.join(SRC, 'services/ledgerService'));
+const bookingService = require(path.join(SRC, 'services/bookingService'));
+const withdrawalService = require(path.join(SRC, 'services/withdrawalService'));
+const switchService = require(path.join(SRC, 'services/switchService'));
+const solanaDepositService = require(path.join(SRC, 'services/solanaDepositService'));
+const solanaWithdrawalService = require(path.join(SRC, 'services/solanaWithdrawalService'));
+const notificationService = require(path.join(SRC, 'services/notificationService'));
+
+let memServer = null;
+
+async function connect() {
+  let uri = process.env.MONGODB_TEST_URI;
+  if (uri) {
+    const host = new URL(uri.replace(/^mongodb(\+srv)?:/, 'http:')).hostname;
+    if (!['127.0.0.1', 'localhost'].includes(host)) {
+      throw new Error(`Refusing to run financial tests against non-local MongoDB host "${host}"`);
+    }
+  } else {
+    const { MongoMemoryReplSet } = require('mongodb-memory-server');
+    memServer = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+    uri = memServer.getUri();
+  }
+  await mongoose.connect(uri, { dbName: `myartelab_financial_test_${Date.now()}` });
+  await Promise.all([WithdrawalTransaction.syncIndexes(), Transaction.syncIndexes(), WebhookEvent.syncIndexes(), User.init(), Booking.init(), FundingTransaction.init()]);
+}
+
+// ---------- fixtures
+
+const originals = {};
+function stub(obj, name, fn) {
+  const key = `${obj.constructor?.name}.${name}`;
+  if (!originals[key]) originals[key] = { obj, name, fn: obj[name] };
+  obj[name] = fn;
+}
+function restoreStubs() {
+  for (const k of Object.keys(originals)) {
+    const { obj, name, fn } = originals[k];
+    obj[name] = fn;
+    delete originals[k];
+  }
+}
+
+async function makeUser({ balance = 0, pending = 0, escrow = 0, role = 'client' } = {}) {
+  const _id = new mongoose.Types.ObjectId();
+  await User.collection.insertOne({
+    _id,
+    firstName: 'Test',
+    lastName: role,
+    name: `Test ${role}`,
+    email: `${_id}@example.test`,
+    role,
+    balance,
+    pendingBalance: escrow,
+    pendingWithdrawal: pending,
+    wallet: { balance, pendingBalance: escrow, pendingWithdrawal: pending, currency: 'USDC' },
+    __v: 0
+  });
+  return User.findById(_id);
+}
+
+async function makeBooking({ client, creator, amount, status = 'awaiting_payment', paymentStatus = 'pending', counterProposal = null }) {
+  const now = new Date();
+  return Booking.create({
+    client: client._id,
+    creator: creator._id,
+    serviceTitle: 'Test service',
+    serviceDescription: 'Test',
+    category: 'photography',
+    bookingId: `BKG-TEST-${crypto.randomBytes(4).toString('hex')}`,
+    amount,
+    platformFee: amount * 0.1,
+    creatorAmount: amount * 0.9,
+    currency: 'USDC',
+    platformCommission: 10,
+    status,
+    paymentStatus,
+    escrowWallet: { address: `escrow-${crypto.randomUUID()}`, balance: paymentStatus === 'paid' ? amount : 0 },
+    startDate: now,
+    endDate: new Date(now.getTime() + 86400000),
+    counterProposal
+  });
+}
+
+async function wallet(userId) {
+  const u = await User.findById(userId).lean();
+  return { balance: u.wallet.balance, legacyBalance: u.balance, pending: u.wallet.pendingWithdrawal ?? 0, escrow: u.wallet.pendingBalance ?? 0 };
+}
+
+async function makeWithdrawal(user, amount, { status = 'processing', reserve = true, key } = {}) {
+  if (reserve) await ledgerService.reserveWithdrawalBalance(user._id, amount);
+  const wd = await WithdrawalTransaction.create({
+    user: user._id,
+    idempotencyKey: key || crypto.randomUUID(),
+    reference: crypto.randomUUID(),
+    amountUsdc: amount,
+    destinationCountry: 'NG',
+    destinationCurrency: 'NGN',
+    destinationAmount: amount * 1500,
+    exchangeRate: 1500,
+    payoutChannel: 'BANK',
+    status,
+    switchStatus: 'PROCESSING',
+    reservation: { isReserved: reserve, reservedAt: new Date() }
+  });
+  await ledgerService.upsertWithdrawalLedgerRecord(wd, 'processing');
+  return wd;
+}
+
+function walletApp() {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/wallet', require(path.join(SRC, 'routes/walletRoutes')));
+  return app;
+}
+
+function webhookApp() {
+  const app = express();
+  app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
+  app.use('/webhooks', require(path.join(SRC, 'routes/webhookRoutes')));
+  return app;
+}
+
+function signedWebhook(app, payload, headers = {}) {
+  const body = JSON.stringify(payload);
+  const sig = crypto.createHmac('sha256', process.env.SWITCH_SERVICE_KEY).update(body, 'utf8').digest('hex');
+  let r = request(app).post('/webhooks/switch').set('Content-Type', 'application/json').set('x-switch-signature', sig);
+  for (const [k, v] of Object.entries(headers)) r = r.set(k, v);
+  return r.send(body);
+}
+
+// ---------- lifecycle
+
+before(async () => {
+  await connect();
+  notificationService.createNotification = async () => null;
+});
+after(async () => {
+  restoreStubs();
+  solanaWithdrawalService.stop();
+  await mongoose.connection.dropDatabase().catch(() => {});
+  await mongoose.disconnect();
+  if (memServer) await memServer.stop();
+});
+beforeEach(async () => {
+  restoreStubs();
+  const cols = await mongoose.connection.db.collections();
+  await Promise.all(cols.map((c) => c.deleteMany({})));
+});
+
+// =====================================================================================
+describe('Booking payment: one spendable-balance rule (no double escrow subtraction)', () => {
+  it('pays from a partial balance when other escrow is already held', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    // Deposited 100, already paid 60 into escrow for another booking: balance 40, escrow 60.
+    const client = await makeUser({ balance: 40, escrow: 60 });
+    await Transaction.create({ transactionId: `TXN-T-${crypto.randomUUID()}`, user: client._id, type: 'deposit', amount: 100, currency: 'USDC', status: 'completed' });
+    await Transaction.create({ transactionId: `TXN-T-${crypto.randomUUID()}`, user: client._id, type: 'payment', amount: 60, currency: 'USDC', status: 'completed' });
+    await makeBooking({ client, creator, amount: 60, status: 'confirmed', paymentStatus: 'paid' });
+    const b = await makeBooking({ client, creator, amount: 40 });
+
+    await bookingService.processBookingPayment(b._id, client._id); // old code: 100-60-60 = -20 -> rejected
+    const w = await wallet(client._id);
+    assert.equal(w.balance, 0);
+    assert.equal(w.escrow, 100);
+    assert.equal((await Booking.findById(b._id)).paymentStatus, 'paid');
+  });
+
+  it('multiple bookings: second payment fails cleanly when the balance runs out', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 50 });
+    const b1 = await makeBooking({ client, creator, amount: 30 });
+    const b2 = await makeBooking({ client, creator, amount: 30 });
+    await bookingService.processBookingPayment(b1._id, client._id);
+    await assert.rejects(bookingService.processBookingPayment(b2._id, client._id), /Insufficient balance/);
+    const w = await wallet(client._id);
+    assert.equal(w.balance, 20);
+    assert.equal(w.escrow, 30);
+    assert.equal((await Booking.findById(b2._id)).paymentStatus, 'pending');
+  });
+
+  it('funds reserved for a withdrawal cannot be spent on a booking', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 50, pending: 30 });
+    const big = await makeBooking({ client, creator, amount: 30 });
+    const ok = await makeBooking({ client, creator, amount: 20 });
+    await assert.rejects(bookingService.processBookingPayment(big._id, client._id), /Available: 20/);
+    await bookingService.processBookingPayment(ok._id, client._id);
+    assert.deepEqual(await wallet(client._id), { balance: 30, legacyBalance: 30, pending: 30, escrow: 20 });
+  });
+
+  it('concurrent payments cannot overspend', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 50 });
+    const b1 = await makeBooking({ client, creator, amount: 30 });
+    const b2 = await makeBooking({ client, creator, amount: 30 });
+    const results = await Promise.allSettled([
+      bookingService.processBookingPayment(b1._id, client._id),
+      bookingService.processBookingPayment(b2._id, client._id)
+    ]);
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    const w = await wallet(client._id);
+    assert.equal(w.balance, 20);
+    assert.equal(w.escrow, 30);
+    assert.equal(await Transaction.countDocuments({ user: client._id, type: 'payment' }), 1);
+  });
+
+  it('the same booking cannot be paid twice', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 100 });
+    const b = await makeBooking({ client, creator, amount: 30 });
+    const results = await Promise.allSettled([
+      bookingService.processBookingPayment(b._id, client._id),
+      bookingService.processBookingPayment(b._id, client._id)
+    ]);
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    assert.equal((await wallet(client._id)).balance, 70);
+  });
+});
+
+describe('Counter-offers are never charged without acceptance', () => {
+  it('blocks payment while a counter-offer is unresolved and charges nothing', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 500 });
+    const b = await makeBooking({ client, creator, amount: 50, counterProposal: { amount: 200, creatorAmount: 180, platformFee: 20, proposedAt: new Date(), applied: false } });
+    await assert.rejects(bookingService.processBookingPayment(b._id, client._id), (err) => err.statusCode === 409 && /counter-offer/.test(err.message));
+    assert.equal((await wallet(client._id)).balance, 500);
+    const fresh = await Booking.findById(b._id);
+    assert.equal(fresh.amount, 50);
+    assert.equal(fresh.paymentStatus, 'pending');
+  });
+
+  it('charges the counter amount only after it was accepted, and the original after it was declined', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 500 });
+    const accepted = await makeBooking({ client, creator, amount: 200, counterProposal: { amount: 200, creatorAmount: 180, platformFee: 20, proposedAt: new Date(), applied: true } });
+    await bookingService.processBookingPayment(accepted._id, client._id);
+    assert.equal((await wallet(client._id)).balance, 300);
+
+    const declined = await makeBooking({ client, creator, amount: 50, counterProposal: null });
+    await bookingService.processBookingPayment(declined._id, client._id);
+    assert.equal((await wallet(client._id)).balance, 250);
+  });
+});
+
+describe('Escrow release, refund and disputes', () => {
+  it('disputed escrow cannot be released or refunded, and stays out of the spendable balance', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 10, escrow: 40 });
+    const b = await makeBooking({ client, creator, amount: 40, status: 'disputed', paymentStatus: 'paid' });
+    await assert.rejects(bookingService.releaseFundsWithTransaction(b._id, client._id), /Deliverables must be submitted/);
+    await assert.rejects(bookingService.refundBookingWithTransaction(b._id, client._id, 'test'), /Cannot refund booking with status 'disputed'/);
+    assert.equal(ledgerService.getSpendableBalance(await User.findById(client._id)), 10);
+    assert.equal((await wallet(creator._id)).balance, 0);
+  });
+
+  it('release is exactly-once', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 0, escrow: 100 });
+    const b = await makeBooking({ client, creator, amount: 100, status: 'delivered', paymentStatus: 'paid' });
+    await bookingService.releaseFundsWithTransaction(b._id, client._id);
+    await assert.rejects(bookingService.releaseFundsWithTransaction(b._id, client._id));
+    assert.equal((await wallet(creator._id)).balance, 90);
+    assert.equal(await Transaction.countDocuments({ user: creator._id, type: 'earning' }), 1);
+  });
+
+  it('refund is exactly-once', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 0, escrow: 100 });
+    const b = await makeBooking({ client, creator, amount: 100, status: 'in_progress', paymentStatus: 'paid' });
+    await bookingService.refundBookingWithTransaction(b._id, client._id, 'test');
+    await assert.rejects(bookingService.refundBookingWithTransaction(b._id, client._id, 'test'), /not paid/);
+    assert.equal((await wallet(client._id)).balance, 100);
+    assert.equal(await Transaction.countDocuments({ user: client._id, type: 'refund' }), 1);
+  });
+
+  it('a refund whose client credit does not apply is aborted instead of marking the booking refunded', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 0, escrow: 100 });
+    const b = await makeBooking({ client, creator, amount: 100, status: 'in_progress', paymentStatus: 'paid' });
+    const realFOU = User.findOneAndUpdate.bind(User);
+    let intercepted = false;
+    stub(User, 'findOneAndUpdate', function (filter, ...rest) {
+      if (!intercepted && filter && filter.__v !== undefined) {
+        intercepted = true;
+        return realFOU({ ...filter, __v: -1 }, ...rest); // simulate a concurrent change to the client doc
+      }
+      return realFOU(filter, ...rest);
+    });
+    await assert.rejects(bookingService.refundBookingWithTransaction(b._id, client._id, 'test'), /Nothing was refunded/);
+    restoreStubs();
+    const fresh = await Booking.findById(b._id);
+    assert.equal(fresh.paymentStatus, 'paid');
+    assert.equal(await Transaction.countDocuments({ user: client._id, type: 'refund' }), 0);
+  });
+});
+
+describe('GET /api/wallet is read-only and ledger-based', () => {
+  it('does not overwrite ledger balances with the on-chain balance (creator earnings survive)', async () => {
+    const creator = await makeUser({ role: 'creator', balance: 90 });
+    await SwitchWallet.collection.insertOne({ user: creator._id, switchWalletId: 'a'.repeat(24), solanaAddress: '7'.repeat(44) });
+    stub(switchService, 'getWalletBalance', async () => ({ isLive: true, balance: 0, providerStatus: 'live' }));
+    stub(switchService, 'resolveWalletSourceAsset', async () => ({ asset: 'solana:usdc', balance: 0 }));
+    stub(switchService, 'getNetworkTransferFee', async () => 0.1);
+    currentUser = await User.findById(creator._id);
+    const res = await request(walletApp()).get('/api/wallet');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.wallet.availableBalance, 90);
+    assert.equal(res.body.data.wallet.providerBalance, 0);
+    assert.equal(res.body.data.wallet.balanceSource, 'ledger');
+    assert.equal((await wallet(creator._id)).balance, 90); // old code wrote 0 here
+  });
+
+  it('does not truncate sub-cent balances on read when the provider is unavailable', async () => {
+    const client = await makeUser({ balance: 10.123456 });
+    currentUser = await User.findById(client._id);
+    stub(switchService, 'getOrCreateUserWallet', async () => { throw new Error('offline'); });
+    const res = await request(walletApp()).get('/api/wallet');
+    assert.equal(res.status, 200);
+    assert.equal((await wallet(client._id)).balance, 10.123456);
+  });
+
+  it('reports disputed escrow as protected and reconciles escrow against booking records', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 5, escrow: 70, pending: 2 });
+    await makeBooking({ client, creator, amount: 30, status: 'in_progress', paymentStatus: 'paid' });
+    await makeBooking({ client, creator, amount: 40, status: 'disputed', paymentStatus: 'paid' });
+    stub(switchService, 'getOrCreateUserWallet', async () => { throw new Error('offline'); });
+    currentUser = await User.findById(client._id);
+    const w = (await request(walletApp()).get('/api/wallet')).body.data.wallet;
+    assert.equal(w.escrowBalance, 70);
+    assert.equal(w.disputedEscrowBalance, 40);
+    assert.equal(w.escrowReconciled, true);
+    assert.equal(w.availableBalance, 3);
+    assert.equal(w.pendingWithdrawal, 2);
+  });
+
+  it('GET /reconcile reports without changing balances', async () => {
+    const client = await makeUser({ balance: 99 });
+    await Transaction.create({ transactionId: `TXN-T-${crypto.randomUUID()}`, user: client._id, type: 'deposit', amount: 50, currency: 'USDC', status: 'completed' });
+    currentUser = await User.findById(client._id);
+    const res = await request(walletApp()).get('/api/wallet/reconcile');
+    assert.equal(res.body.data.ledger.calculatedBalance, 50);
+    assert.equal(res.body.data.ledger.matchesStoredBalance, false);
+    assert.equal((await wallet(client._id)).balance, 99);
+  });
+});
+
+describe('Bank withdrawals: settlement, failure, reversal, reservations, history', () => {
+  it('settles exactly once and the pending history row becomes completed', async () => {
+    const user = await makeUser({ balance: 100 });
+    const wd = await makeWithdrawal(user, 40);
+    assert.equal((await Transaction.findOne({ reference: wd.reference })).status, 'processing');
+    await Promise.all([ledgerService.settleCompletedWithdrawal(wd), ledgerService.settleCompletedWithdrawal(wd)]);
+    await ledgerService.settleCompletedWithdrawal(wd);
+    assert.deepEqual(await wallet(user._id), { balance: 60, legacyBalance: 60, pending: 0, escrow: 0 });
+    const rows = await Transaction.find({ reference: wd.reference });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].status, 'completed');
+  });
+
+  it('a failed withdrawal releases only its own reservation, once', async () => {
+    const user = await makeUser({ balance: 100 });
+    const a = await makeWithdrawal(user, 10);
+    await makeWithdrawal(user, 5);
+    assert.equal((await wallet(user._id)).pending, 15);
+    await Promise.all([
+      ledgerService.handleFailedOrReversedWithdrawal(a, 'FAILED', 'x'),
+      ledgerService.handleFailedOrReversedWithdrawal(a, 'FAILED', 'x')
+    ]);
+    assert.equal((await wallet(user._id)).pending, 5);
+    assert.equal((await wallet(user._id)).balance, 100);
+    assert.equal((await Transaction.findOne({ reference: a.reference })).status, 'failed');
+  });
+
+  it('never zeroes other reservations when asked to release more than is reserved', async () => {
+    const user = await makeUser({ balance: 100, pending: 5 });
+    const res = await ledgerService.releaseWithdrawalReservation(user._id, 10);
+    assert.equal(res.released, false);
+    assert.equal(res.anomaly, true);
+    assert.equal((await wallet(user._id)).pending, 5); // old code set this to 0
+  });
+
+  it('reversal after completion credits back exactly once', async () => {
+    const user = await makeUser({ balance: 100 });
+    const wd = await makeWithdrawal(user, 40);
+    await ledgerService.settleCompletedWithdrawal(wd);
+    await Promise.all([
+      ledgerService.handleFailedOrReversedWithdrawal(wd, 'REVERSED', 'bank returned'),
+      ledgerService.handleFailedOrReversedWithdrawal(wd, 'REVERSED', 'bank returned')
+    ]);
+    assert.equal((await wallet(user._id)).balance, 100);
+    assert.equal(await Transaction.countDocuments({ user: user._id, type: 'refund' }), 1);
+    assert.equal((await WithdrawalTransaction.findById(wd._id)).status, 'reversed');
+  });
+
+  it('FAILED after completion is flagged for review, never auto-adjusted', async () => {
+    const user = await makeUser({ balance: 100 });
+    const wd = await makeWithdrawal(user, 40);
+    await ledgerService.settleCompletedWithdrawal(wd);
+    const r = await ledgerService.handleFailedOrReversedWithdrawal(wd, 'FAILED', 'late');
+    assert.equal(r.needsReview, true);
+    assert.equal((await wallet(user._id)).balance, 60);
+    assert.equal((await WithdrawalTransaction.findById(wd._id)).metadata.needsReview, true);
+  });
+
+  it('COMPLETED after failure is flagged, not debited a second time', async () => {
+    const user = await makeUser({ balance: 100 });
+    const wd = await makeWithdrawal(user, 40);
+    await ledgerService.handleFailedOrReversedWithdrawal(wd, 'FAILED', 'x');
+    const r = await ledgerService.settleCompletedWithdrawal(wd);
+    assert.equal(r.needsReview, true);
+    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 0, escrow: 0 });
+  });
+
+  it('simultaneous initiations with the same idempotency key create one withdrawal and one reservation', async () => {
+    const user = await makeUser({ balance: 100 });
+    await SwitchWallet.collection.insertOne({ user: user._id, switchWalletId: 'b'.repeat(24), solanaAddress: '8'.repeat(44) });
+    stub(switchService, 'resolveWalletSourceAsset', async () => ({ asset: 'solana:usdc', balance: 1000 }));
+    stub(switchService, 'getNetworkTransferFee', async () => 0.1);
+    stub(switchService, 'getOfframpQuote', async () => ({ rate: 1500, destination: { amount: 30000 }, expiry: new Date(Date.now() + 60000).toISOString() }));
+    let initiateCalls = 0;
+    stub(switchService, 'initiateOfframp', async () => { initiateCalls++; await new Promise((r) => setTimeout(r, 50)); return { status: 'PROCESSING' }; });
+    const args = { user, amount: 20, country: 'NG', currency: 'NGN', channel: 'BANK', beneficiary: { account_number: '0123456789', bank_code: '058' }, idempotencyKey: 'same-review-key' };
+    const results = await Promise.allSettled([withdrawalService.initiateWithdrawal(args), withdrawalService.initiateWithdrawal(args), withdrawalService.initiateWithdrawal(args)]);
+    assert.ok(results.every((r) => r.status === 'fulfilled'), JSON.stringify(results.map((r) => r.reason?.message)));
+    assert.equal(await WithdrawalTransaction.countDocuments({ user: user._id }), 1);
+    assert.equal(initiateCalls, 1);
+    assert.equal((await wallet(user._id)).pending, 20);
+    const row = await Transaction.findOne({ user: user._id, type: 'withdrawal' });
+    assert.equal(row.status, 'processing');
+  });
+
+  it('a provider-rejected bank withdrawal is visible in history as failed and releases its reservation', async () => {
+    const user = await makeUser({ balance: 100 });
+    await SwitchWallet.collection.insertOne({ user: user._id, switchWalletId: 'c'.repeat(24), solanaAddress: '9'.repeat(44) });
+    stub(switchService, 'resolveWalletSourceAsset', async () => ({ asset: 'solana:usdc', balance: 1000 }));
+    stub(switchService, 'getNetworkTransferFee', async () => 0.1);
+    stub(switchService, 'getOfframpQuote', async () => ({ rate: 1500, destination: { amount: 30000 } }));
+    stub(switchService, 'initiateOfframp', async () => { const e = new Error('Invalid account'); e.status = 422; throw e; });
+    await assert.rejects(withdrawalService.initiateWithdrawal({ user, amount: 20, country: 'NG', currency: 'NGN', beneficiary: { account_number: '1', bank_code: '058' }, idempotencyKey: 'k1' }), /Invalid account/);
+    assert.equal((await wallet(user._id)).pending, 0);
+    const row = await Transaction.findOne({ user: user._id, type: 'withdrawal' });
+    assert.equal(row.status, 'failed');
+  });
+});
+
+describe('Direct Solana withdrawals', () => {
+  const ADDR = '9'.repeat(44);
+  const HASH = '5'.repeat(88);
+  async function setup(balance = 100) {
+    const user = await makeUser({ balance });
+    await SwitchWallet.collection.insertOne({ user: user._id, switchWalletId: 'd'.repeat(24), solanaAddress: '7'.repeat(44) });
+    return { user, switchWallet: await SwitchWallet.findOne({ user: user._id }) };
+  }
+  function rpc({ status = null, verifyAmount = 25 } = {}) {
+    stub(solanaDepositService, '_callRpc', async (method) => {
+      if (method === 'getSignatureStatuses') return { value: [status] };
+      throw new Error(`unexpected rpc ${method}`);
+    });
+    stub(solanaDepositService, 'verifyTransactionOnChain', async () => ({ verified: true, amountUsdc: verifyAmount, slot: 123 }));
+  }
+
+  it('refuses without a Switch wallet and deducts nothing', async () => {
+    const user = await makeUser({ balance: 100 });
+    await assert.rejects(solanaWithdrawalService.submit({ userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet: null }), /Nothing was deducted/);
+    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 0, escrow: 0 });
+  });
+
+  it('submission reserves but does not debit; finalized on-chain confirmation settles exactly once', async () => {
+    const { user, switchWallet } = await setup();
+    stub(switchService, 'transferFunds', async () => ({ transaction_hash: HASH }));
+    rpc({ status: { confirmationStatus: 'confirmed', err: null } });
+    const { tx } = await solanaWithdrawalService.submit({ userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet, idempotencyKey: 'k' });
+    assert.equal(tx.status, 'processing');
+    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 25, escrow: 0 });
+
+    rpc({ status: { confirmationStatus: 'finalized', err: null } });
+    await Promise.all([solanaWithdrawalService.confirm(tx._id), solanaWithdrawalService.confirm(tx._id)]);
+    await solanaWithdrawalService.confirm(tx._id);
+    const done = await Transaction.findById(tx._id);
+    assert.equal(done.status, 'completed');
+    assert.ok(done.metadata.networkConfirmedAt);
+    assert.deepEqual(await wallet(user._id), { balance: 75, legacyBalance: 75, pending: 0, escrow: 0 });
+  });
+
+  it('an on-chain failure releases the reservation and debits nothing', async () => {
+    const { user, switchWallet } = await setup();
+    stub(switchService, 'transferFunds', async () => ({ transaction_hash: HASH }));
+    rpc({ status: null });
+    const { tx } = await solanaWithdrawalService.submit({ userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet, idempotencyKey: 'k' });
+    rpc({ status: { confirmationStatus: 'finalized', err: { InstructionError: [0, 'Custom'] } } });
+    await solanaWithdrawalService.confirm(tx._id);
+    assert.equal((await Transaction.findById(tx._id)).status, 'failed');
+    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 0, escrow: 0 });
+  });
+
+  it('a finalized transfer that does not match the amount is flagged and stays reserved', async () => {
+    const { user, switchWallet } = await setup();
+    stub(switchService, 'transferFunds', async () => ({ transaction_hash: HASH }));
+    rpc({ status: { confirmationStatus: 'finalized', err: null }, verifyAmount: 1 });
+    const { tx } = await solanaWithdrawalService.submit({ userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet, idempotencyKey: 'k' });
+    const fresh = await Transaction.findById(tx._id);
+    assert.equal(fresh.status, 'processing');
+    assert.equal(fresh.metadata.needsReview, true);
+    assert.equal((await wallet(user._id)).pending, 25);
+    assert.equal((await wallet(user._id)).balance, 100);
+  });
+
+  it('a definite provider rejection fails and releases; an unknown outcome stays reserved for review', async () => {
+    const { user, switchWallet } = await setup();
+    stub(switchService, 'transferFunds', async () => { const e = new Error('Bad recipient'); e.status = 400; throw e; });
+    await assert.rejects(solanaWithdrawalService.submit({ userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet, idempotencyKey: 'a' }), /Nothing was deducted/);
+    assert.equal((await wallet(user._id)).pending, 0);
+    assert.equal((await Transaction.findOne({ 'metadata.idempotencyKey': 'a' })).status, 'failed');
+
+    stub(switchService, 'transferFunds', async () => { throw new Error('Switch API request timed out after 25 seconds'); });
+    const { tx, outcomeUnknown } = await solanaWithdrawalService.submit({ userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet, idempotencyKey: 'b' });
+    assert.equal(outcomeUnknown, true);
+    assert.equal(tx.status, 'processing');
+    assert.equal(tx.metadata.needsReview, true);
+    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 25, escrow: 0 });
+  });
+
+  it('simultaneous requests with one idempotency key send one transfer', async () => {
+    const { user, switchWallet } = await setup();
+    let transfers = 0;
+    stub(switchService, 'transferFunds', async () => { transfers++; await new Promise((r) => setTimeout(r, 50)); return { transaction_hash: HASH }; });
+    rpc({ status: null });
+    const args = { userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet, idempotencyKey: 'one-review' };
+    const results = await Promise.allSettled([solanaWithdrawalService.submit(args), solanaWithdrawalService.submit(args), solanaWithdrawalService.submit(args)]);
+    assert.ok(results.every((r) => r.status === 'fulfilled'), JSON.stringify(results.map((r) => r.reason?.message)));
+    assert.equal(transfers, 1);
+    assert.equal(await Transaction.countDocuments({ user: user._id, type: 'withdrawal' }), 1);
+    assert.equal((await wallet(user._id)).pending, 25);
+  });
+});
+
+describe('Switch webhooks', () => {
+  async function funding(user, extra = {}) {
+    return FundingTransaction.create({
+      user: user._id,
+      idempotencyKey: crypto.randomUUID(),
+      reference: crypto.randomUUID(),
+      fiatAmount: 15000,
+      fiatCurrency: 'NGN',
+      quotedUsdcAmount: 10,
+      quoteRate: 1500,
+      country: 'NG',
+      channel: 'BANK',
+      destinationAddress: '7'.repeat(44),
+      status: 'pending',
+      ...extra
+    });
+  }
+
+  it('rejects an invalid signature', async () => {
+    const res = await request(webhookApp()).post('/webhooks/switch').set('x-switch-signature', 'bad').send({ reference: 'x', status: 'COMPLETED' });
+    assert.equal(res.status, 401);
+  });
+
+  it('credits a completed deposit once; an identical redelivery is acknowledged as duplicate', async () => {
+    const user = await makeUser({ balance: 0 });
+    const f = await funding(user);
+    const app = webhookApp();
+    const payload = { reference: f.reference, status: 'COMPLETED', type: 'ONRAMP' };
+    assert.equal((await signedWebhook(app, payload)).status, 200);
+    const again = await signedWebhook(app, payload);
+    assert.equal(again.status, 200);
+    assert.equal(again.body.duplicate, true);
+    assert.equal((await wallet(user._id)).balance, 10);
+  });
+
+  it('crediting a deposit never rewrites an unrelated ledger row of the same user', async () => {
+    const user = await makeUser({ balance: 0 });
+    const other = await Transaction.create({ transactionId: `TXN-T-${crypto.randomUUID()}`, user: user._id, type: 'payment', amount: 7, currency: 'USDC', status: 'completed', reference: 'BOOK-PAY-1' });
+    const f = await funding(user);
+    await ledgerService.creditFundingDeposit(f);
+    const after = await Transaction.findById(other._id);
+    assert.equal(after.type, 'payment');
+    assert.equal(after.amount, 7);
+    const dep = await Transaction.findOne({ user: user._id, type: 'deposit' });
+    assert.ok(dep, 'a deposit row is created');
+    assert.equal(dep.amount, 10);
+    assert.equal(dep.reference, f.reference);
+  });
+
+  it('returns a retryable 500 when processing fails, and the retry succeeds without double credit', async () => {
+    const user = await makeUser({ balance: 0 });
+    const f = await funding(user);
+    const app = webhookApp();
+    const real = ledgerService.creditFundingDeposit.bind(ledgerService);
+    let fail = true;
+    stub(ledgerService, 'creditFundingDeposit', async (tx) => { if (fail) { fail = false; throw new Error('db down'); } return real(tx); });
+    const payload = { reference: f.reference, status: 'COMPLETED' };
+    const first = await signedWebhook(app, payload);
+    assert.equal(first.status, 500);
+    assert.equal(first.body.retryable, true);
+    assert.equal((await signedWebhook(app, payload)).status, 200);
+    assert.equal((await signedWebhook(app, payload)).body.duplicate, true);
+    assert.equal((await wallet(user._id)).balance, 10);
+  });
+
+  it('a failure reported after a deposit was credited is flagged, not hidden or auto-debited', async () => {
+    const user = await makeUser({ balance: 0 });
+    const f = await funding(user);
+    const app = webhookApp();
+    await signedWebhook(app, { reference: f.reference, status: 'COMPLETED' });
+    await signedWebhook(app, { reference: f.reference, status: 'REVERSED', n: 2 });
+    assert.equal((await wallet(user._id)).balance, 10);
+    assert.equal((await FundingTransaction.findById(f._id)).metadata.needsReview, true);
+    assert.equal((await Transaction.findOne({ reference: f.reference })).status, 'completed');
+  });
+
+  it('SCHEDULED and BLOCKED keep a withdrawal in flight with its reservation; REVERSED after completion refunds once', async () => {
+    const user = await makeUser({ balance: 100 });
+    const wd = await makeWithdrawal(user, 40, { status: 'reserved' });
+    const app = webhookApp();
+    await signedWebhook(app, { reference: wd.reference, status: 'SCHEDULED' });
+    let fresh = await WithdrawalTransaction.findById(wd._id);
+    assert.equal(fresh.status, 'processing');
+    assert.equal(fresh.switchStatus, 'SCHEDULED');
+    await signedWebhook(app, { reference: wd.reference, status: 'BLOCKED' });
+    fresh = await WithdrawalTransaction.findById(wd._id);
+    assert.equal(fresh.switchStatus, 'BLOCKED');
+    assert.equal((await wallet(user._id)).pending, 40);
+
+    await signedWebhook(app, { reference: wd.reference, status: 'COMPLETED' });
+    assert.deepEqual(await wallet(user._id), { balance: 60, legacyBalance: 60, pending: 0, escrow: 0 });
+    await signedWebhook(app, { reference: wd.reference, status: 'REVERSED' });
+    await signedWebhook(app, { reference: wd.reference, status: 'REVERSED', retry: 1 });
+    assert.equal((await wallet(user._id)).balance, 100);
+    assert.equal(await Transaction.countDocuments({ user: user._id, type: 'refund' }), 1);
+  });
+});

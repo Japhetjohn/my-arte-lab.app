@@ -162,6 +162,8 @@ const withdrawalTransactionSchema = new mongoose.Schema({
       'FAILED',
       'REVERSED',
       'EXPIRED',
+      'SCHEDULED',
+      'BLOCKED',
       'UNKNOWN'
     ],
     default: 'INITIATED'
@@ -224,5 +226,13 @@ const withdrawalTransactionSchema = new mongoose.Schema({
 
 withdrawalTransactionSchema.index({ user: 1, createdAt: -1 });
 withdrawalTransactionSchema.index({ status: 1, createdAt: -1 });
+// Hard guarantee against duplicate withdrawals for the same idempotency key, including simultaneous
+// requests (the service's findOne check alone cannot stop two concurrent inserts). Partial, so legacy
+// rows without a key are unaffected. If legacy duplicates exist the index build fails and is logged;
+// run scripts/check-withdrawal-idempotency-duplicates.js (read-only) to list them.
+withdrawalTransactionSchema.index(
+  { user: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } }, name: 'uniq_user_idempotencyKey' }
+);
 
 module.exports = mongoose.model('WithdrawalTransaction', withdrawalTransactionSchema);

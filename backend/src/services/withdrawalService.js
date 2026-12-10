@@ -143,8 +143,8 @@ class WithdrawalService {
           if (numAmount > maxSpendable || (numAmount + estimatedFee > liveBal)) {
             const balErr = new Error(
               `Insufficient Solana USDC balance on Switch to cover withdrawal and network transfer fee. ` +
-              `Switch requires ~$${estimatedFee.toFixed(2)} USDC for Solana network transfer fees. ` +
-              `Your maximum spendable withdrawal amount is $${maxSpendable.toFixed(2)} USDC.`
+              `Switch requires about ${estimatedFee.toFixed(2)} USDC for Solana network transfer fees. ` +
+              `Your maximum withdrawal from this wallet is ${maxSpendable.toFixed(2)} USDC.`
             );
             balErr.status = 400;
             balErr.statusCode = 400;
@@ -193,8 +193,12 @@ class WithdrawalService {
       mobileNumber: beneficiary.mobileNumber || beneficiary.mobile_number || beneficiary.accountNumber
     };
 
-    // 6. Create WithdrawalTransaction record with status 'reserved'
-    const withdrawalTx = await WithdrawalTransaction.create({
+    // 6. Create WithdrawalTransaction record with status 'reserved'.
+    // The unique (user, idempotencyKey) index makes this the hard guard against simultaneous duplicate
+    // requests: the loser of the race releases its own reservation and returns the existing withdrawal.
+    let withdrawalTx;
+    try {
+      withdrawalTx = await WithdrawalTransaction.create({
       user: userId,
       idempotencyKey: resolvedKey,
       reference,
@@ -223,6 +227,23 @@ class WithdrawalService {
         reservedAt: new Date()
       }
     });
+    } catch (createErr) {
+      await ledgerService.releaseWithdrawalReservation(userId, numAmount);
+      if (createErr && createErr.code === 11000) {
+        const winner = await WithdrawalTransaction.findOne({ user: userId, idempotencyKey: resolvedKey });
+        if (winner) {
+          return {
+            success: true,
+            message: 'Existing withdrawal returned (idempotent)',
+            data: this._formatWithdrawalResponse(winner)
+          };
+        }
+      }
+      throw createErr;
+    }
+
+    // Visible in transaction history from the start (pending rows never affect balances).
+    await ledgerService.upsertWithdrawalLedgerRecord(withdrawalTx, 'pending');
 
     // 7. Initiate payout on Switch API
     const callbackUrl = process.env.SWITCH_CALLBACK_URL || 'https://app.myartelab.com/webhooks';
@@ -359,6 +380,7 @@ class WithdrawalService {
             withdrawalTx.reservation.isReserved = false;
             withdrawalTx.reservation.releasedAt = new Date();
             await withdrawalTx.save();
+            await ledgerService.upsertWithdrawalLedgerRecord(withdrawalTx, 'failed', { 'metadata.failureReason': failureReasonMsg });
 
             transferErr.status = transferErr.status || transferErr.statusCode || 400;
             transferErr.statusCode = transferErr.statusCode || transferErr.status || 400;
@@ -369,6 +391,7 @@ class WithdrawalService {
       }
 
       // Update status to processing on successful call
+      await ledgerService.upsertWithdrawalLedgerRecord(withdrawalTx, 'processing');
       withdrawalTx.status = 'processing';
       withdrawalTx.switchStatus = switchInitiateResult.status || 'PROCESSING';
       withdrawalTx.switchReference = switchInitiateResult.reference || reference;
@@ -418,6 +441,7 @@ class WithdrawalService {
       withdrawalTx.reservation.isReserved = false;
       withdrawalTx.reservation.releasedAt = new Date();
       await withdrawalTx.save();
+      await ledgerService.upsertWithdrawalLedgerRecord(withdrawalTx, 'failed', { 'metadata.failureReason': apiErr.message });
 
       // Preserve status code and mark operational for user-facing error response
       apiErr.status = apiErr.status || apiErr.statusCode || 400;
@@ -457,14 +481,19 @@ class WithdrawalService {
             await ledgerService.settleCompletedWithdrawal(withdrawalTx);
           } else if (['FAILED', 'REVERSED', 'EXPIRED'].includes(switchStatus)) {
             await ledgerService.handleFailedOrReversedWithdrawal(withdrawalTx, switchStatus, statusRes?.message);
-          } else if (switchStatus === 'PROCESSING') {
+          } else if (['PROCESSING', 'SCHEDULED', 'BLOCKED'].includes(switchStatus)) {
+            // Still in flight (BLOCKED = held by the provider): keep the reservation, never release.
             withdrawalTx.status = 'processing';
+            await withdrawalTx.save();
+          } else {
             await withdrawalTx.save();
           }
         } else if (switchStatus === 'AWAITING_DEPOSIT') {
           // If the deposit window has expired without funding (>30 minutes old), release reservation
           const ageMs = Date.now() - new Date(withdrawalTx.createdAt).getTime();
-          if (ageMs > 30 * 60 * 1000 && !withdrawalTx.metadata?.fundedAt) {
+          // Never release if a funding transfer was attempted (it may have landed after a timeout).
+          const transferAttempted = Boolean(withdrawalTx.metadata?.fundedAt || withdrawalTx.metadata?.switchDepositAddress || withdrawalTx.metadata?.transferResult);
+          if (ageMs > 30 * 60 * 1000 && !transferAttempted) {
             console.log(`[WithdrawalService] Withdrawal ${reference} expired in AWAITING_DEPOSIT without funding. Releasing reservation.`);
             await ledgerService.handleFailedOrReversedWithdrawal(
               withdrawalTx,

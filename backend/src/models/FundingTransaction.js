@@ -94,6 +94,8 @@ const fundingTransactionSchema = new mongoose.Schema({
       'FAILED',
       'REVERSED',
       'EXPIRED',
+      'SCHEDULED',
+      'BLOCKED',
       'UNKNOWN'
     ],
     default: 'INITIATED'

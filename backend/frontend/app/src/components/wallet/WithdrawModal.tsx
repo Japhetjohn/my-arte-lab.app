@@ -44,6 +44,9 @@ interface WithdrawCorridor {
 }
 
 interface WithdrawQuote {
+  /** Present when the provider returned a fee; feeProvided is false when the values are placeholders. */
+  fee?: { total: number; platform?: number; developer?: number; currency: string };
+  feeProvided?: boolean;
   rate: number;
   expiry: string;
   settlement: string;
@@ -203,14 +206,68 @@ export function WithdrawModal({
   const withdrawKeyRef = useRef<string | null>(null);
   const bankSubmitRef = useRef(false);
   const solanaSubmitRef = useRef(false);
+  // One idempotency key per Solana review: retries of the same review reuse it (server rejects duplicates).
+  const solanaKeyRef = useRef<string | null>(null);
   const [solanaResult, setSolanaResult] = useState<{
     amount: number;
     toAddress: string;
     reference?: string;
     transactionHash?: string | null;
     explorerUrl?: string | null;
+    status?: string;
+    networkConfirmed?: boolean;
+    needsReview?: boolean;
+    failureReason?: string | null;
   } | null>(null);
   const [quoteSecondsLeft, setQuoteSecondsLeft] = useState<number | null>(null);
+
+  const onSuccessRef = useRef(onSuccess);
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+  }, [onSuccess]);
+  const solanaRef = solanaResult?.reference;
+  const solanaInFlight = solanaResult?.status === 'pending' || solanaResult?.status === 'processing';
+  useEffect(() => {
+    if (!isOpen || step !== 'wallet-submitted' || !solanaRef || !solanaInFlight) return;
+    let cancelled = false;
+    let attempts = 0;
+    const timer = window.setInterval(async () => {
+      attempts += 1;
+      if (attempts > 30) {
+        window.clearInterval(timer);
+        return;
+      }
+      try {
+        const res = await walletService.getSolanaWithdrawalStatus(solanaRef);
+        const d = res.data?.data;
+        if (!cancelled && d) {
+          setSolanaResult((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: d.status,
+                  networkConfirmed: Boolean(d.networkConfirmed),
+                  needsReview: Boolean(d.needsReview),
+                  failureReason: d.failureReason || null,
+                  transactionHash: d.transactionHash || prev.transactionHash,
+                  explorerUrl: d.explorerUrl || prev.explorerUrl,
+                }
+              : prev
+          );
+          if (d.status !== 'pending' && d.status !== 'processing') {
+            window.clearInterval(timer);
+            onSuccessRef.current?.();
+          }
+        }
+      } catch {
+        /* keep the last known state; the user can close and check history */
+      }
+    }, 10000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [isOpen, step, solanaRef, solanaInFlight]);
 
   // External Wallet state
   const [walletAmount, setWalletAmount] = useState<string>('');
@@ -311,6 +368,7 @@ export function WithdrawModal({
       // Reset state on close
       setSolanaResult(null);
       withdrawKeyRef.current = null;
+      solanaKeyRef.current = null;
       setStep('select-method');
       setSelectedMethod('bank');
       setAmountUsdc('');
@@ -806,6 +864,7 @@ export function WithdrawModal({
     }
 
     setErrorMessage(null);
+    solanaKeyRef.current = `sol-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     setStep('wallet-review');
   };
 
@@ -847,6 +906,7 @@ export function WithdrawModal({
       const res = await walletService.withdrawSolana({
         amount: num,
         solanaAddress: cleanAddr,
+        idempotencyKey: solanaKeyRef.current || undefined,
       });
 
       if (res.data?.success) {
@@ -861,6 +921,10 @@ export function WithdrawModal({
           reference: d.reference || d.transactionId,
           transactionHash: d.transactionHash || null,
           explorerUrl: d.explorerUrl || null,
+          status: d.status,
+          networkConfirmed: Boolean(d.networkConfirmed),
+          needsReview: Boolean(d.needsReview),
+          failureReason: d.failureReason || null,
         });
         setStep('wallet-submitted');
         if (onSuccess) onSuccess();
@@ -1581,6 +1645,14 @@ export function WithdrawModal({
                   1 USDC ≈ {quote.rate.toLocaleString('en-US', { maximumFractionDigits: 2 })} {quote.destination.currency}
                 </span>
               </div>
+              {quote.feeProvided && quote.fee && (
+                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2" data-testid="quote-fee">
+                  <span className="text-gray-500 font-medium">Fees (from provider)</span>
+                  <span className="text-sm sm:text-base font-semibold text-gray-900">
+                    {quote.fee.total.toLocaleString('en-US', { maximumFractionDigits: 6 })} {quote.fee.currency}
+                  </span>
+                </div>
+              )}
 
               {quote.settlement && (
                 <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
@@ -1932,15 +2004,41 @@ export function WithdrawModal({
         {step === 'wallet-submitted' && solanaResult && (
           <div className="space-y-4 text-center py-2" data-testid="solana-submitted">
             <div className="flex justify-center pt-1">
-              <div className="w-14 h-14 rounded-full bg-purple-50 border border-purple-100 flex items-center justify-center text-[#9747FF]">
-                <Clock className="w-8 h-8" />
+              <div
+                className={cn(
+                  'w-14 h-14 rounded-full border flex items-center justify-center',
+                  solanaResult.status === 'completed'
+                    ? 'bg-emerald-50 border-emerald-100 text-emerald-600'
+                    : solanaResult.status === 'failed'
+                      ? 'bg-red-50 border-red-100 text-red-600'
+                      : 'bg-purple-50 border-purple-100 text-[#9747FF]'
+                )}
+              >
+                {solanaResult.status === 'completed' ? (
+                  <CheckCircle2 className="w-8 h-8" />
+                ) : solanaResult.status === 'failed' ? (
+                  <AlertCircle className="w-8 h-8" />
+                ) : (
+                  <Clock className="w-8 h-8" />
+                )}
               </div>
             </div>
-            <div className="space-y-1">
-              <h3 className="text-xl font-bold text-gray-900 tracking-tight">Submitted to the Solana network</h3>
+            <div className="space-y-1" role="status" aria-live="polite">
+              <h3 className="text-xl font-bold text-gray-900 tracking-tight" data-testid="solana-state">
+                {solanaResult.status === 'completed'
+                  ? 'Confirmed on the Solana network'
+                  : solanaResult.status === 'failed'
+                    ? 'Withdrawal not sent'
+                    : 'Submitted, awaiting network confirmation'}
+              </h3>
               <p className="text-[14px] text-gray-600 max-w-sm mx-auto leading-relaxed">
-                MyArteLab records this withdrawal when the transfer is submitted. Network confirmation is not tracked
-                here yet, so use the transaction hash to check it on the network.
+                {solanaResult.status === 'completed'
+                  ? 'The transfer is final on the Solana network and has been deducted from your balance.'
+                  : solanaResult.status === 'failed'
+                    ? `${solanaResult.failureReason || 'The transfer did not go through.'} The reserved amount was released back to your available balance.`
+                    : solanaResult.needsReview
+                      ? 'The amount stays reserved while we confirm what happened with this transfer. It is not deducted until the network confirms it, and it is released if the transfer failed.'
+                      : 'The amount is reserved and is deducted only once the network confirms the transfer. This usually takes under a minute; you can close this window and check Recent transactions.'}
               </p>
             </div>
             <div className="bg-white border border-gray-150 rounded-2xl divide-y divide-gray-100 text-left text-[14px] overflow-hidden">

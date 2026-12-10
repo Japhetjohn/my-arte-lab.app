@@ -27,6 +27,7 @@ export function Wallet() {
     availableBalance,
     pendingWithdrawal,
     escrowBalance,
+    disputedEscrowBalance,
     incomingEarnings,
     solanaAddress,
     userCountry,
@@ -104,6 +105,7 @@ export function Wallet() {
           availableBalance={availableBalance}
           pendingWithdrawal={pendingWithdrawal}
           escrowBalance={escrowBalance}
+          disputedEscrowBalance={disputedEscrowBalance}
           incomingEarnings={incomingEarnings}
           solanaAddress={solanaAddress}
           userCountry={userCountry}
@@ -134,6 +136,7 @@ export function Wallet() {
           availableBalance={availableBalance}
           pendingWithdrawal={pendingWithdrawal}
           escrowBalance={escrowBalance}
+          disputedEscrowBalance={disputedEscrowBalance}
           incomingEarnings={incomingEarnings}
           solanaAddress={solanaAddress}
           userCountry={userCountry}

@@ -722,6 +722,11 @@ exports.acceptCounterOffer = catchAsync(async (req, res, next) => {
     return next(new ErrorHandler('No active counter offer to accept', 400));
   }
 
+  // A counter-offer can only change the price before escrow is funded.
+  if (!['pending', 'awaiting_payment'].includes(booking.status) || booking.paymentStatus === 'paid') {
+    return next(new ErrorHandler(`This counter offer can no longer be accepted (booking status: ${booking.status})`, 400));
+  }
+
   booking.amount = booking.counterProposal.amount;
   booking.platformFee = booking.counterProposal.platformFee;
   booking.creatorAmount = booking.counterProposal.creatorAmount;

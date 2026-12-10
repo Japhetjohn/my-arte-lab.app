@@ -101,8 +101,11 @@ export const walletService = {
   getCountries: () =>
     api.get('/wallet/countries'),
 
-  withdrawSolana: (data: { amount: number; solanaAddress: string }) =>
+  withdrawSolana: (data: { amount: number; solanaAddress: string; idempotencyKey?: string }) =>
     api.post('/wallet/withdraw/solana', data),
+
+  getSolanaWithdrawalStatus: (reference: string) =>
+    api.get(`/wallet/withdraw/solana/${encodeURIComponent(reference)}`),
 
   getSwitchWallet: () =>
     api.get('/wallet/switch'),

@@ -27,22 +27,29 @@ router.get('/', protect, catchAsync(async (req, res) => {
     return res.status(404).json({ success: false, error: 'User not found' });
   }
 
-  // Aggregate active escrow balance from bookings
+  // Escrow actually held for this user's bookings and projects (read-only aggregation).
+  // Disputed bookings stay protected: their funds were debited when paid and are not spendable, so they
+  // are included in the protected total (and also reported separately).
   const Booking = require('../models/Booking');
-  const activeBookings = await Booking.find({
-    client: req.user._id,
-    status: { $in: ['confirmed', 'in_progress', 'delivered'] },
-    paymentStatus: 'paid'
-  });
-  const escrowBalance = activeBookings.reduce((sum, b) => sum + (parseFloat(b.amount) || 0), 0);
+  const Project = require('../models/Project');
+  const HELD_BOOKING_STATUSES = ['confirmed', 'in_progress', 'delivered', 'disputed'];
+  const sumAmount = (docs, field) => docs.reduce((sum, d) => sum + (parseFloat(d[field]) || 0), 0);
 
-  // Incoming earnings for creators
-  const creatorBookings = await Booking.find({
-    creator: req.user._id,
-    status: { $in: ['confirmed', 'in_progress', 'delivered'] },
-    paymentStatus: 'paid'
-  });
-  const incomingEarnings = creatorBookings.reduce((sum, b) => sum + (parseFloat(b.creatorAmount || b.amount) || 0), 0);
+  const [clientBookings, clientProjects, creatorBookings] = await Promise.all([
+    Booking.find({ client: req.user._id, status: { $in: HELD_BOOKING_STATUSES }, paymentStatus: 'paid' }).select('amount status'),
+    Project.find({ clientId: req.user._id, status: { $in: ['in_progress', 'delivered'] }, paymentStatus: 'paid' }).select('acceptedAmount status').catch(() => []),
+    Booking.find({ creator: req.user._id, status: { $in: HELD_BOOKING_STATUSES }, paymentStatus: 'paid' }).select('amount creatorAmount status')
+  ]);
+  const round6 = (n) => Math.round((Number(n) || 0) * 1e6) / 1e6;
+  const escrowBalance = round6(sumAmount(clientBookings, 'amount') + sumAmount(clientProjects, 'acceptedAmount'));
+  const disputedEscrowBalance = round6(
+    sumAmount(clientBookings.filter((b) => b.status === 'disputed'), 'amount') +
+    sumAmount(clientProjects.filter((p) => p.status === 'disputed'), 'acceptedAmount')
+  );
+  // Creator side: payments held for the creator's active bookings, released on client approval.
+  const activeCreatorBookings = creatorBookings.filter((b) => b.status !== 'disputed');
+  const incomingEarnings = round6(activeCreatorBookings.reduce((sum, b) => sum + (parseFloat(b.creatorAmount || b.amount) || 0), 0));
+  const disputedIncomingEarnings = round6(creatorBookings.filter((b) => b.status === 'disputed').reduce((sum, b) => sum + (parseFloat(b.creatorAmount || b.amount) || 0), 0));
 
   // Retrieve existing Switch wallet if provisioned, or initialize once if missing
   let switchWallet = await SwitchWallet.findOne({ user: req.user._id });
@@ -56,11 +63,15 @@ router.get('/', protect, catchAsync(async (req, res) => {
     }
   }
 
-  // Live Switch Provider Reconciliation
+  // Provider (on-chain) balance is reported for information only. It is NOT written back to the ledger:
+  // reading the wallet must never change financial records. (Previously this overwrote wallet.balance
+  // with on-chain minus escrow, which could erase ledger-only creator earnings and booking refunds.)
   let switchBalanceInfo = null;
   let isSwitchLive = false;
   let providerStatus = 'unavailable';
+  let providerBalance = null;
   let lastUpdated = user.updatedAt ? user.updatedAt.toISOString() : new Date().toISOString();
+  let estimatedNetworkFee = 0;
 
   if (switchWallet?.switchWalletId) {
     try {
@@ -71,78 +82,43 @@ router.get('/', protect, catchAsync(async (req, res) => {
         if (switchBalanceInfo.retrievedAt) {
           lastUpdated = switchBalanceInfo.retrievedAt;
         }
+        if (isSwitchLive && typeof switchBalanceInfo.balance === 'number') {
+          providerBalance = Number(switchBalanceInfo.balance) || 0;
+          try {
+            const sourceAssetInfo = await switchService.resolveWalletSourceAsset(switchWallet.switchWalletId);
+            estimatedNetworkFee = await switchService.getNetworkTransferFee({
+              walletId: switchWallet.switchWalletId,
+              amount: 1,
+              asset: sourceAssetInfo?.asset || 'solana:usdc'
+            });
+          } catch (feeErr) {
+            estimatedNetworkFee = 0;
+          }
+        }
       }
     } catch (swErr) {
       console.warn('[Wallet] Switch balance query error on GET /:', swErr.message);
     }
   }
 
-  // Internal Ledger and DB balances
+  // Ledger balances: the source of truth used by every spend/reserve path (booking and project payment,
+  // withdrawal reservation, internal transfer). available = balance - reserved for withdrawals; escrow
+  // was already debited from balance when paid, so it is not subtracted again.
   const rawBalance = user.wallet?.balance !== undefined && user.wallet?.balance !== null
     ? user.wallet.balance
     : (user.balance || 0);
-  const dbBalance = Math.floor((Number(rawBalance) || 0) * 100) / 100;
+  const authoritativeBalance = Math.floor((Number(rawBalance) || 0) * 100) / 100;
 
   const rawPendingWithdrawal = user.wallet?.pendingWithdrawal !== undefined && user.wallet?.pendingWithdrawal !== null
     ? user.wallet.pendingWithdrawal
     : (user.pendingWithdrawal || 0);
   const pendingWithdrawal = Math.ceil((Number(rawPendingWithdrawal) || 0) * 100) / 100;
 
-  let authoritativeBalance = dbBalance;
-  let availableBalance = Math.max(0, Math.floor((dbBalance - pendingWithdrawal) * 100) / 100);
-  let estimatedNetworkFee = 0;
+  const availableBalance = Math.max(0, Math.floor(((Number(rawBalance) || 0) - (Number(rawPendingWithdrawal) || 0)) * 100) / 100);
 
-  // Accounting Rule: Available balance = reconciled Switch balance - applicable escrow/reserved funds - valid holds - estimated network transfer fee
-  // NEVER subtract holds twice!
-  // CRITICAL: NEVER round UP live crypto balances (e.g. Math.round(3.627485*100)/100 -> 3.63).
-  // Rounding up creates phantom fractions of a cent that do not exist on-chain and cause Switch offramp to reject with Insufficient Balance.
-  // ALWAYS floor to 2 decimal places to ensure safe, spendable available balance.
-  if (isSwitchLive && typeof switchBalanceInfo?.balance === 'number') {
-    const rawLiveBalance = Number(switchBalanceInfo.balance) || 0;
-    const liveSwitchBalance = Math.floor(rawLiveBalance * 100) / 100;
-
-    // Estimate network transfer fee for on-chain wallet operations
-    try {
-      const sourceAssetInfo = await switchService.resolveWalletSourceAsset(switchWallet.switchWalletId);
-      estimatedNetworkFee = await switchService.getNetworkTransferFee({
-        walletId: switchWallet.switchWalletId,
-        amount: 1,
-        asset: sourceAssetInfo?.asset || 'solana:usdc'
-      });
-    } catch (feeErr) {
-      estimatedNetworkFee = 0.095;
-    }
-
-    // Switch on-chain balance does not yet have escrow or network fee deducted: subtract escrow, network fee, and pending withdrawals
-    // CRITICAL: Available balance is the true spendable balance net of provider transfer fees.
-    availableBalance = Math.max(
-      0,
-      Math.floor((rawLiveBalance - estimatedNetworkFee - escrowBalance - pendingWithdrawal) * 100) / 100
-    );
-    authoritativeBalance = liveSwitchBalance;
-
-    // Keep DB balance synchronized with floored live Switch balance
-    const expectedDbBalance = Math.max(0, Math.floor((liveSwitchBalance - escrowBalance) * 100) / 100);
-    if (Math.abs(dbBalance - expectedDbBalance) > 0.005) {
-      await User.findByIdAndUpdate(user._id, {
-        $set: {
-          'wallet.balance': expectedDbBalance,
-          'balance': expectedDbBalance
-        }
-      });
-      authoritativeBalance = expectedDbBalance;
-    }
-  } else {
-    // If Switch is unavailable or sandbox: fall back to honest ledger balance without fabricating or zeroing
-    if (user.balance !== authoritativeBalance || user.wallet?.balance !== authoritativeBalance) {
-      await User.findByIdAndUpdate(user._id, {
-        $set: {
-          'wallet.balance': authoritativeBalance,
-          'balance': authoritativeBalance
-        }
-      });
-    }
-  }
+  // Escrow reconciliation (report only): the ledger's escrow counter vs. the escrow records above.
+  const ledgerEscrow = round6(user.wallet?.pendingBalance ?? user.pendingBalance ?? 0);
+  const escrowReconciled = Math.abs(ledgerEscrow - escrowBalance) < 0.005;
 
   const { normalizeCountryCode, getCountryName, getDefaultCurrency, getCountryPaymentCapabilities } = require('../utils/countryUtils');
   const userCountryCode = user.countryCode || normalizeCountryCode(user.location?.country) || 'NG';
@@ -161,7 +137,12 @@ router.get('/', protect, catchAsync(async (req, res) => {
         availableBalance,
         estimatedNetworkFee,
         escrowBalance,
+        disputedEscrowBalance,
         incomingEarnings,
+        disputedIncomingEarnings,
+        escrowReconciled,
+        providerBalance,
+        balanceSource: 'ledger',
         currency: user.currency || 'USDC',
         solanaAddress: switchWallet?.solanaAddress || null,
         evmAddress: switchWallet?.evmAddress || null,
@@ -188,7 +169,16 @@ router.get('/', protect, catchAsync(async (req, res) => {
  * @access  Private
  */
 router.get('/reconcile', protect, catchAsync(async (req, res) => {
-  const syncResult = await ledgerService.syncUserBalance(req.user._id);
+  // Report only: a GET must not rewrite balances. Correcting a mismatch is a manual, reviewed action.
+  const ledgerCalc = await ledgerService.calculateAuthoritativeBalance(req.user._id);
+  const storedUser = await User.findById(req.user._id).select('wallet balance');
+  const storedRaw = storedUser?.wallet?.balance ?? storedUser?.balance ?? 0;
+  const syncResult = {
+    totalCredits: ledgerCalc.totalCredits,
+    totalDebits: ledgerCalc.totalDebits,
+    newBalance: ledgerCalc.calculatedBalance,
+    previousBalance: Math.round((Number(storedRaw) || 0) * 100) / 100
+  };
 
   let switchBalance = null;
   let switchWallet = await SwitchWallet.findOne({ user: req.user._id });
@@ -210,8 +200,11 @@ router.get('/reconcile', protect, catchAsync(async (req, res) => {
         totalCredits: syncResult.totalCredits,
         totalDebits: syncResult.totalDebits,
         calculatedBalance: syncResult.newBalance,
+        storedBalance: syncResult.previousBalance,
         previousStoredBalance: syncResult.previousBalance,
-        reconciled: true
+        matchesStoredBalance: Math.abs(syncResult.newBalance - syncResult.previousBalance) < 0.005,
+        reconciled: false,
+        note: 'Report only. No balances were changed.'
       },
       switch: {
         walletId: switchWallet?.switchWalletId || null,
@@ -1649,7 +1642,7 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
         if (numAmount > maxSpendable || (numAmount + networkTransferFee > liveBal)) {
           return res.status(400).json({
             success: false,
-            error: `Insufficient wallet balance on Switch to cover transfer and network fee. Switch requires ~$${networkTransferFee.toFixed(2)} USDC for network transfer fees. Your maximum spendable withdrawal amount is $${maxSpendable.toFixed(2)} USDC.`
+            error: `Insufficient wallet balance on Switch to cover transfer and network fee. Switch requires about ${networkTransferFee.toFixed(2)} USDC for network transfer fees. Your maximum withdrawal from this wallet is ${maxSpendable.toFixed(2)} USDC.`
           });
         }
       }
@@ -1672,115 +1665,32 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
   }
 
   try {
-    // 1. Atomically reserve balance (throws if availableBalance < numAmount)
-    await ledgerService.reserveWithdrawalBalance(req.user._id, numAmount);
+    const solanaWithdrawalService = require('../services/solanaWithdrawalService');
+    const idempotencyKey = req.body.idempotencyKey || req.headers['idempotency-key'];
+    const { tx, existing, outcomeUnknown } = await solanaWithdrawalService.submit({
+      userId: req.user._id,
+      amount: numAmount,
+      solanaAddress: cleanAddress,
+      idempotencyKey,
+      switchWallet,
+      estimatedNetworkFee: networkTransferFee
+    });
+    const data = solanaWithdrawalService.toPublic(tx);
 
-    // 2. Generate unique reference and transaction ID
-    const timestamp = Date.now().toString(36).toUpperCase();
-    const random = crypto.randomBytes(3).toString('hex').toUpperCase();
-    const transactionId = `TXN-SOL-WTH-${timestamp}-${random}`;
-    const reference = crypto.randomUUID();
-
-    // 3. Execute on-chain transfer via Switch if active
-    let transferResult = null;
-    if (switchWallet?.switchWalletId) {
-      try {
-        transferResult = await switchService.transferFunds({
-          walletId: switchWallet.switchWalletId,
-          asset: 'solana:usdc',
-          recipient: cleanAddress,
-          amount: numAmount
-        });
-      } catch (transferErr) {
-        // Safely release reserved balance upon on-chain rejection
-        await ledgerService.releaseWithdrawalReservation(req.user._id, numAmount);
-
-        let clientMessage = transferErr.message || 'On-chain transfer failed';
-        if (clientMessage.includes('On-chain execution error')) {
-          clientMessage = 'On-chain Solana transfer failed. Ensure the recipient Solana wallet is initialized with an active USDC token account and try again.';
-        }
-
-        const safeErr = new Error(clientMessage);
-        safeErr.status = transferErr.status || transferErr.statusCode || 400;
-        safeErr.statusCode = safeErr.status;
-        safeErr.isOperational = true;
-        throw safeErr;
-      }
+    let message;
+    if (data.status === 'completed') {
+      message = existing ? 'This withdrawal was already confirmed on the Solana network.' : `${numAmount} USDC withdrawal confirmed on the Solana network.`;
+    } else if (data.status === 'failed') {
+      message = 'This withdrawal failed. Nothing was deducted.';
+    } else if (outcomeUnknown) {
+      message = 'The transfer was sent to the payment provider but its outcome is not known yet. The amount stays reserved until it is confirmed or fails.';
+    } else {
+      message = existing
+        ? 'This withdrawal was already submitted. The amount stays reserved until the network confirms it.'
+        : 'Withdrawal submitted to the Solana network. The amount stays reserved until the network confirms it.';
     }
 
-    // 4. Atomically finalize balance debit and clear pending reservation
-    const updatedUser = await User.findOneAndUpdate(
-      {
-        _id: req.user._id,
-        $expr: {
-          $and: [
-            { $gte: [{ $ifNull: ['$wallet.balance', '$balance'] }, numAmount] },
-            { $gte: [{ $ifNull: ['$wallet.pendingWithdrawal', 0] }, numAmount] }
-          ]
-        }
-      },
-      {
-        $inc: {
-          'wallet.balance': -numAmount,
-          'balance': -numAmount,
-          'wallet.pendingWithdrawal': -numAmount,
-          'pendingWithdrawal': -numAmount
-        },
-        $set: {
-          'wallet.lastUpdated': new Date(),
-          'lastUpdated': new Date()
-        }
-      },
-      { new: true }
-    );
-
-    const txHash = transferResult?.transaction_hash || transferResult?.data?.transaction_hash || null;
-    const explorerUrl = transferResult?.explorer_url || transferResult?.data?.explorer_url || null;
-
-    // 5. Create authoritative completed transaction record in ledger
-    const ledgerTx = await Transaction.create({
-      transactionId,
-      user: req.user._id,
-      type: 'withdrawal',
-      amount: numAmount,
-      netAmount: numAmount,
-      currency: 'USDC',
-      status: 'completed',
-      reference,
-      paymentMethod: 'crypto',
-      description: `Direct Solana USDC Withdrawal to ${cleanAddress.slice(0, 4)}...${cleanAddress.slice(-4)}`,
-      blockchainNetwork: 'SOLANA',
-      toAddress: cleanAddress,
-      metadata: {
-        provider: 'switch_wallet',
-        destinationAddress: cleanAddress,
-        network: 'SOLANA',
-        token: 'USDC',
-        transactionHash: txHash,
-        explorerUrl,
-        estimatedNetworkFee: networkTransferFee
-      },
-      completedAt: new Date()
-    });
-
-    const finalBal = updatedUser?.wallet?.balance !== undefined ? updatedUser.wallet.balance : updatedUser?.balance;
-
-    res.status(201).json({
-      success: true,
-      message: `Successfully withdrew ${numAmount} USDC to Solana wallet`,
-      data: {
-        reference,
-        transactionId,
-        amount: numAmount,
-        currency: 'USDC',
-        toAddress: cleanAddress,
-        status: 'completed',
-        balance: finalBal,
-        transactionHash: txHash,
-        explorerUrl,
-        ledgerTx
-      }
-    });
+    res.status(existing ? 200 : 201).json({ success: true, message, data });
   } catch (err) {
     const statusCode = err.statusCode || err.status || 400;
     return res.status(statusCode).json({
@@ -1789,6 +1699,31 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
       statusCode
     });
   }
+}));
+
+/**
+ * @route   GET /api/wallet/withdraw/solana/:reference
+ * @desc    Current status of a direct Solana withdrawal; checks the network and settles/fails it if final
+ * @access  Private
+ */
+router.get('/withdraw/solana/:reference', protect, catchAsync(async (req, res) => {
+  const solanaWithdrawalService = require('../services/solanaWithdrawalService');
+  const tx = await Transaction.findOne({
+    user: req.user._id,
+    reference: String(req.params.reference),
+    type: 'withdrawal',
+    'metadata.provider': 'switch_wallet'
+  });
+  if (!tx) {
+    return res.status(404).json({ success: false, error: 'Withdrawal not found' });
+  }
+  let current = tx;
+  try {
+    current = (await solanaWithdrawalService.confirm(tx)).tx || tx;
+  } catch (err) {
+    console.warn(`[Wallet] Solana withdrawal status check failed for ${tx.reference}: ${err.message}`);
+  }
+  res.json({ success: true, data: solanaWithdrawalService.toPublic(current) });
 }));
 
 /**

@@ -883,6 +883,9 @@ class SwitchService {
         developer: quoteData.fee?.developer !== undefined ? quoteData.fee.developer : 0,
         currency: quoteData.fee?.currency || 'USD'
       },
+      // True only when Switch itself returned a fee total and currency (the 0/'USD' values above are
+      // placeholders otherwise). The UI discloses a fee only when this is true.
+      feeProvided: Boolean(quoteData.fee && typeof quoteData.fee.total === 'number' && quoteData.fee.currency),
       source: {
         amount: quoteData.source?.amount,
         amountUsd: quoteData.source?.amount_usd,
@@ -1101,6 +1104,9 @@ class SwitchService {
         developer: quoteData.fee?.developer !== undefined ? quoteData.fee.developer : 0,
         currency: quoteData.fee?.currency || 'USD'
       },
+      // True only when Switch itself returned a fee total and currency (the 0/'USD' values above are
+      // placeholders otherwise). The UI discloses a fee only when this is true.
+      feeProvided: Boolean(quoteData.fee && typeof quoteData.fee.total === 'number' && quoteData.fee.currency),
       asset: payload.asset,
       network: quoteData.source?.network || (payload.asset.startsWith('solana') ? 'SOLANA' : 'BASE'),
       source: {

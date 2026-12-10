@@ -7,6 +7,7 @@ export interface WalletViewProps {
   availableBalance: number;
   pendingWithdrawal?: number;
   escrowBalance?: number;
+  disputedEscrowBalance?: number;
   incomingEarnings?: number;
   solanaAddress?: string | null;
   userCountry?: { countryCode: string; countryName: string; defaultCurrency: string } | null;

@@ -4,7 +4,100 @@ const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 const FundingTransaction = require('../models/FundingTransaction');
 
+/**
+ * Spendable (available) balance, as one expression used everywhere:
+ *   ledger balance (wallet.balance, falling back to legacy balance) − amount reserved for withdrawals.
+ * Escrowed booking/project payments are already debited from wallet.balance when paid, so they must
+ * NOT be subtracted again.
+ */
+const SPENDABLE_EXPR = {
+  $subtract: [
+    { $ifNull: ['$wallet.balance', '$balance'] },
+    { $ifNull: ['$wallet.pendingWithdrawal', 0] }
+  ]
+};
+
+/**
+ * Removes floating-point noise from balance fields atomically (single-document update pipeline),
+ * instead of a read-then-$set that could overwrite a concurrent update (lost update) or clamp a
+ * negative balance to zero and hide an accounting error.
+ */
+const ROUND_BALANCES_PIPELINE = [
+  {
+    $set: {
+      'wallet.balance': { $round: [{ $ifNull: ['$wallet.balance', 0] }, 6] },
+      balance: { $round: [{ $ifNull: ['$balance', 0] }, 6] },
+      'wallet.pendingWithdrawal': { $round: [{ $ifNull: ['$wallet.pendingWithdrawal', 0] }, 6] },
+      pendingWithdrawal: { $round: [{ $ifNull: ['$pendingWithdrawal', 0] }, 6] }
+    }
+  }
+];
+
 class LedgerService {
+  /** Mongo filter fragment: spendable balance (balance − pendingWithdrawal) >= amount. */
+  spendableAtLeast(amount) {
+    return { $expr: { $gte: [SPENDABLE_EXPR, amount] } };
+  }
+
+  /** Spendable balance of a loaded user document (same definition as spendableAtLeast). */
+  getSpendableBalance(userDoc) {
+    if (!userDoc) return 0;
+    const bal = userDoc.wallet?.balance ?? userDoc.balance ?? 0;
+    const pending = userDoc.wallet?.pendingWithdrawal ?? 0;
+    return Math.max(0, parseFloat(((Number(bal) || 0) - (Number(pending) || 0)).toFixed(6)));
+  }
+
+  async roundUserBalances(userId, session = null) {
+    await User.updateOne({ _id: userId }, ROUND_BALANCES_PIPELINE, session ? { session } : {});
+  }
+
+  /**
+   * Keeps the user-visible ledger Transaction for a withdrawal in step with its lifecycle, so pending,
+   * completed and failed withdrawals all appear in history. Only 'completed' rows count towards
+   * calculateAuthoritativeBalance, so pending/failed rows never change balances.
+   */
+  async upsertWithdrawalLedgerRecord(withdrawalTx, status, extra = {}) {
+    const amount = parseFloat(Number(withdrawalTx.amountUsdc).toFixed(6));
+    const update = {
+      status,
+      amount,
+      netAmount: amount,
+      currency: 'USDC',
+      ...(status === 'completed' ? { completedAt: new Date() } : {}),
+      ...(status === 'failed' ? { failedAt: new Date() } : {}),
+      ...extra
+    };
+    const existing = await Transaction.findOneAndUpdate(
+      { user: withdrawalTx.user, reference: withdrawalTx.reference, type: 'withdrawal' },
+      { $set: update },
+      { new: true }
+    );
+    if (existing) return existing;
+
+    const timestamp = Date.now().toString(36).toUpperCase();
+    const random = crypto.randomBytes(3).toString('hex').toUpperCase();
+    return Transaction.create({
+      transactionId: `TXN-WD-${timestamp}-${random}`,
+      user: withdrawalTx.user,
+      type: 'withdrawal',
+      reference: withdrawalTx.reference,
+      paymentMethod: (withdrawalTx.payoutChannel === 'MOBILEMONEY' || withdrawalTx.payoutChannel === 'MOBILE_MONEY') ? 'mobile_money' : 'bank_transfer',
+      description: `Switch Offramp Payout: ${amount} USDC -> ${withdrawalTx.destinationAmount ?? '?'} ${withdrawalTx.destinationCurrency || ''}`.trim(),
+      blockchainNetwork: 'SOLANA',
+      metadata: {
+        provider: 'switch',
+        withdrawalTransactionId: withdrawalTx._id,
+        destinationCurrency: withdrawalTx.destinationCurrency,
+        destinationAmount: withdrawalTx.destinationAmount,
+        exchangeRate: withdrawalTx.exchangeRate,
+        payoutChannel: withdrawalTx.payoutChannel,
+        country: withdrawalTx.destinationCountry,
+        switchReference: withdrawalTx.switchReference
+      },
+      ...update
+    });
+  }
+
   /**
    * Credit on-ramp funding deposit to user balance atomically and idempotently.
    * Ensures exactly-once balance increment at the database query level.
@@ -249,20 +342,23 @@ class LedgerService {
       { new: true }
     );
 
-    // If pending was less than releaseAmount, clamp to 0 safely
+    // If less is reserved than this withdrawal's amount, the reservation is already inconsistent.
+    // Never zero the field: whatever remains belongs to OTHER in-flight withdrawals. Leave it untouched
+    // and surface the anomaly for manual reconciliation.
     if (!userUpdate) {
-      await User.findByIdAndUpdate(userId, {
-        $set: {
-          'wallet.pendingWithdrawal': 0,
-          'pendingWithdrawal': 0,
-          'wallet.lastUpdated': new Date(),
-          'lastUpdated': new Date()
-        }
-      });
+      const current = await User.findById(userId).select('wallet.pendingWithdrawal pendingWithdrawal');
+      const currentPending = current?.wallet?.pendingWithdrawal ?? 0;
+      console.error(`[Ledger] RESERVATION ANOMALY for user ${userId}: asked to release ${releaseAmount} USDC but only ${currentPending} USDC is reserved. Nothing changed; needs manual review.`);
+      return {
+        released: false,
+        anomaly: true,
+        releasedAmount: 0,
+        pendingWithdrawal: currentPending
+      };
     }
 
-    const updatedUser = userUpdate || await User.findById(userId);
-    const currentPending = updatedUser?.wallet?.pendingWithdrawal || updatedUser?.pendingWithdrawal || 0;
+    await this.roundUserBalances(userId);
+    const currentPending = userUpdate?.wallet?.pendingWithdrawal ?? 0;
 
     console.log(`[Ledger] Released ${releaseAmount} USDC reservation for user ${userId}. New pending: ${currentPending} USDC`);
 
@@ -274,12 +370,17 @@ class LedgerService {
   }
 
   /**
-   * Finalizes and settles a completed off-ramp withdrawal:
-   * Atomically decrements wallet.balance, clears pendingWithdrawal, and logs Transaction to ledger.
-   * Exactly-once transition guard prevents duplicate debits.
-   * 
+   * Finalizes a withdrawal the provider has confirmed COMPLETED:
+   * atomically debits wallet.balance and releases this withdrawal's own reservation, then marks the
+   * history row completed. Exactly-once: only a withdrawal that is still in flight (reserved/processing)
+   * can be settled, so a duplicate webhook or poll cannot debit twice.
+   *
+   * A COMPLETED report for a withdrawal that was already failed/reversed/cancelled (its reservation
+   * already released) is NOT auto-debited: it is flagged for manual review, because debiting again
+   * could take funds the user has since spent.
+   *
    * @param {Object} withdrawalTx WithdrawalTransaction document or object
-   * @returns {Promise<{ settled: boolean, alreadySettled?: boolean, amount?: number, ledgerTx?: Object }>}
+   * @returns {Promise<{ settled: boolean, alreadySettled?: boolean, needsReview?: boolean, amount?: number, ledgerTx?: Object }>}
    */
   async settleCompletedWithdrawal(withdrawalTx) {
     if (!withdrawalTx || !withdrawalTx._id) {
@@ -287,108 +388,61 @@ class LedgerService {
     }
 
     const WithdrawalTransaction = require('../models/WithdrawalTransaction');
+    const now = new Date();
 
-    // 1. Query-level atomic guard: update only if status is NOT already completed
+    // 1. Atomic state transition guard: only in-flight withdrawals can settle.
     const lockedWithdrawalTx = await WithdrawalTransaction.findOneAndUpdate(
-      {
-        _id: withdrawalTx._id,
-        status: { $ne: 'completed' }
-      },
+      { _id: withdrawalTx._id, status: { $in: ['reserved', 'processing'] } },
       {
         $set: {
           status: 'completed',
           switchStatus: 'COMPLETED',
-          completedAt: new Date(),
-          'reservation.settledAt': new Date()
+          completedAt: now,
+          'reservation.settledAt': now,
+          'reservation.isReserved': false
         }
       },
-      { new: true }
+      { new: false } // previous state: tells us whether this withdrawal still held a reservation
     );
 
     if (!lockedWithdrawalTx) {
+      const current = await WithdrawalTransaction.findById(withdrawalTx._id);
+      if (current && ['failed', 'reversed', 'cancelled'].includes(current.status)) {
+        await WithdrawalTransaction.updateOne(
+          { _id: current._id },
+          { $set: { 'metadata.needsReview': true, 'metadata.reviewReason': `Provider reported COMPLETED after the withdrawal was marked ${current.status}; reservation was already released, so no automatic debit was made.` } }
+        );
+        console.error(`[Ledger] REVIEW: withdrawal ${current.reference} reported COMPLETED after being ${current.status}. Not auto-debited.`);
+        return { settled: false, needsReview: true, reference: current.reference };
+      }
       console.log(`[Ledger] Withdrawal ${withdrawalTx.reference || withdrawalTx._id} is already completed. Preventing duplicate debit.`);
-      return {
-        settled: false,
-        alreadySettled: true,
-        reference: withdrawalTx.reference
-      };
+      return { settled: false, alreadySettled: true, reference: withdrawalTx.reference };
     }
 
     const settleAmount = parseFloat(Number(lockedWithdrawalTx.amountUsdc).toFixed(6));
-
-    // 2. Create authoritative completed transaction in the ledger
-    const timestamp = Date.now().toString(36).toUpperCase();
-    const random = crypto.randomBytes(3).toString('hex').toUpperCase();
-    const transactionId = `TXN-WD-${timestamp}-${random}`;
-
-    const ledgerTx = await Transaction.create({
-      transactionId,
-      user: lockedWithdrawalTx.user,
-      type: 'withdrawal',
-      amount: settleAmount,
-      netAmount: settleAmount,
-      currency: 'USDC',
-      status: 'completed',
-      reference: lockedWithdrawalTx.reference,
-      paymentMethod: (lockedWithdrawalTx.payoutChannel === 'MOBILEMONEY' || lockedWithdrawalTx.payoutChannel === 'MOBILE_MONEY') ? 'mobile_money' : 'bank_transfer',
-      description: `Switch Offramp Payout: ${settleAmount} USDC -> ${lockedWithdrawalTx.destinationAmount} ${lockedWithdrawalTx.destinationCurrency}`,
-      blockchainNetwork: 'SOLANA',
-      metadata: {
-        provider: 'switch',
-        withdrawalTransactionId: lockedWithdrawalTx._id,
-        destinationCurrency: lockedWithdrawalTx.destinationCurrency,
-        destinationAmount: lockedWithdrawalTx.destinationAmount,
-        exchangeRate: lockedWithdrawalTx.exchangeRate,
-        fee: lockedWithdrawalTx.fee,
-        beneficiary: lockedWithdrawalTx.beneficiary,
-        payoutChannel: lockedWithdrawalTx.payoutChannel,
-        country: lockedWithdrawalTx.destinationCountry,
-        switchReference: lockedWithdrawalTx.switchReference
-      },
-      completedAt: new Date()
-    });
-
-    // 3. Atomically debit user balance and clear pending reservation if currently active
     const wasReserved = lockedWithdrawalTx.reservation?.isReserved === true;
-    const incPayload = {
-      'wallet.balance': -settleAmount,
-      'balance': -settleAmount
-    };
+
+    // 2. Atomically debit the balance and release ONLY this withdrawal's reservation.
+    const incPayload = { 'wallet.balance': -settleAmount, balance: -settleAmount };
     if (wasReserved) {
       incPayload['wallet.pendingWithdrawal'] = -settleAmount;
-      incPayload['pendingWithdrawal'] = -settleAmount;
+      incPayload.pendingWithdrawal = -settleAmount;
     }
-
     const userUpdate = await User.findByIdAndUpdate(
       lockedWithdrawalTx.user,
-      {
-        $inc: incPayload,
-        $set: {
-          'wallet.lastUpdated': new Date(),
-          'lastUpdated': new Date()
-        }
-      },
+      { $inc: incPayload, $set: { 'wallet.lastUpdated': now, lastUpdated: now } },
       { new: true }
     );
+    await this.roundUserBalances(lockedWithdrawalTx.user);
 
-    // Safeguard: Ensure clean floating-point precision and non-negative balances
-    if (userUpdate) {
-      const rawBal = userUpdate.wallet?.balance !== undefined ? userUpdate.wallet.balance : (userUpdate.balance || 0);
-      const cleanBal = Math.max(0, Math.round(Number(rawBal) * 100) / 100);
-      const rawPending = userUpdate.wallet?.pendingWithdrawal !== undefined ? userUpdate.wallet.pendingWithdrawal : (userUpdate.pendingWithdrawal || 0);
-      const cleanPending = Math.max(0, Math.round(Number(rawPending) * 100) / 100);
+    // 3. History row: the pending row created at initiation becomes completed (or one is created).
+    const ledgerTx = await this.upsertWithdrawalLedgerRecord(lockedWithdrawalTx, 'completed', {
+      'metadata.fee': lockedWithdrawalTx.fee,
+      'metadata.beneficiary': lockedWithdrawalTx.beneficiary,
+      'metadata.switchReference': lockedWithdrawalTx.switchReference
+    });
 
-      await User.findByIdAndUpdate(lockedWithdrawalTx.user, {
-        $set: {
-          'wallet.balance': cleanBal,
-          'balance': cleanBal,
-          'wallet.pendingWithdrawal': cleanPending,
-          'pendingWithdrawal': cleanPending
-        }
-      });
-    }
-
-    console.log(`[Ledger] Successfully settled withdrawal of ${settleAmount} USDC for user ${lockedWithdrawalTx.user}. New balance: ${userUpdate?.wallet?.balance || userUpdate?.balance} USDC. LedgerTx: ${transactionId}`);
+    console.log(`[Ledger] Settled withdrawal of ${settleAmount} USDC for user ${lockedWithdrawalTx.user}. New balance: ${userUpdate?.wallet?.balance} USDC. LedgerTx: ${ledgerTx?.transactionId}`);
 
     return {
       settled: true,
@@ -400,14 +454,19 @@ class LedgerService {
   }
 
   /**
-   * Handles failed, expired, or reversed off-ramp transactions:
-   * Releases locked pendingWithdrawal reservation back to available balance.
-   * If already completed and reversed by bank, refunds balance and logs reversal.
-   * 
+   * Handles provider FAILED / EXPIRED / REVERSED outcomes.
+   *
+   * - In-flight withdrawal (reserved/processing): atomically moves it to failed/reversed and releases
+   *   only its own reservation (once). Nothing was debited, so nothing is refunded.
+   * - Already-completed withdrawal reported REVERSED: the payout came back, so the debited amount is
+   *   credited back exactly once (atomic transition completed -> reversed + a refund history row).
+   * - Already-completed withdrawal reported FAILED/EXPIRED: not a valid automatic transition; it is
+   *   flagged for manual review and balances are left untouched.
+   *
    * @param {Object} withdrawalTx
    * @param {string} [failureStatus='FAILED']
    * @param {string} [failureReason]
-   * @returns {Promise<{ handled: boolean, released: boolean, status: string }>}
+   * @returns {Promise<{ handled: boolean, released?: boolean, refunded?: boolean, needsReview?: boolean, status?: string }>}
    */
   async handleFailedOrReversedWithdrawal(withdrawalTx, failureStatus = 'FAILED', failureReason = '') {
     if (!withdrawalTx || !withdrawalTx._id) {
@@ -415,61 +474,92 @@ class LedgerService {
     }
 
     const WithdrawalTransaction = require('../models/WithdrawalTransaction');
-    const cleanStatus = failureStatus.toUpperCase() === 'REVERSED' ? 'reversed' : 'failed';
+    const providerStatus = String(failureStatus || 'FAILED').toUpperCase();
+    const cleanStatus = providerStatus === 'REVERSED' ? 'reversed' : 'failed';
     const amount = parseFloat(Number(withdrawalTx.amountUsdc).toFixed(6));
+    const reason = failureReason || `Switch reported status ${providerStatus}`;
+    const now = new Date();
 
-    // 1. Fetch current status before atomic transition
-    const currentTx = await WithdrawalTransaction.findById(withdrawalTx._id);
-    if (!currentTx || ['failed', 'reversed', 'cancelled'].includes(currentTx.status)) {
-      return { handled: false, alreadyHandled: true, reference: withdrawalTx.reference };
+    // A. In-flight -> failed/reversed (atomic; a duplicate event finds nothing to transition).
+    const inFlight = await WithdrawalTransaction.findOneAndUpdate(
+      { _id: withdrawalTx._id, status: { $in: ['draft', 'reserved', 'processing'] } },
+      {
+        $set: {
+          status: cleanStatus,
+          switchStatus: providerStatus,
+          failureReason: reason,
+          'reservation.releasedAt': now,
+          'reservation.isReserved': false
+        }
+      },
+      { new: false }
+    );
+
+    if (inFlight) {
+      let released = false;
+      if (inFlight.reservation?.isReserved) {
+        const res = await this.releaseWithdrawalReservation(inFlight.user, amount);
+        released = res.released;
+      }
+      await this.upsertWithdrawalLedgerRecord(inFlight, 'failed', { 'metadata.failureReason': reason });
+      console.log(`[Ledger] Withdrawal ${inFlight.reference} ${cleanStatus}; reservation released: ${released}`);
+      return { handled: true, released, status: cleanStatus };
     }
 
-    const previousStatus = currentTx.status;
+    const current = await WithdrawalTransaction.findById(withdrawalTx._id);
+    if (!current) return { handled: false, reference: withdrawalTx.reference };
 
-    // 2. Transition state
-    currentTx.status = cleanStatus;
-    currentTx.switchStatus = failureStatus.toUpperCase();
-    currentTx.failureReason = failureReason || `Switch reported status ${failureStatus}`;
-    currentTx.reservation.releasedAt = new Date();
-    await currentTx.save();
-
-    // 3. If previous status was 'completed', funds were already deducted from wallet.balance -> perform full refund
-    if (previousStatus === 'completed') {
-      await User.findByIdAndUpdate(currentTx.user, {
-        $inc: {
-          'wallet.balance': amount,
-          'balance': amount
+    // B. Completed -> reversed: credit back exactly once.
+    if (current.status === 'completed' && providerStatus === 'REVERSED') {
+      const reversed = await WithdrawalTransaction.findOneAndUpdate(
+        { _id: current._id, status: 'completed' },
+        {
+          $set: {
+            status: 'reversed',
+            switchStatus: 'REVERSED',
+            failureReason: reason,
+            reversalDetails: { reversedAt: now, reason, refundedAmount: amount }
+          }
         },
-        $set: {
-          'wallet.lastUpdated': new Date(),
-          'lastUpdated': new Date()
-        }
-      });
+        { new: true }
+      );
+      if (!reversed) return { handled: false, alreadyHandled: true, reference: current.reference };
 
-      const timestamp = Date.now().toString(36).toUpperCase();
-      const random = crypto.randomBytes(3).toString('hex').toUpperCase();
+      await User.findByIdAndUpdate(current.user, {
+        $inc: { 'wallet.balance': amount, balance: amount },
+        $set: { 'wallet.lastUpdated': now, lastUpdated: now }
+      });
+      await this.roundUserBalances(current.user);
+
       await Transaction.create({
-        transactionId: `TXN-REF-${timestamp}-${random}`,
-        user: currentTx.user,
+        transactionId: `TXN-REV-${String(current.reference).replace(/[^A-Za-z0-9-]/g, '').slice(0, 48)}`,
+        user: current.user,
         type: 'refund',
         amount,
         netAmount: amount,
         currency: 'USDC',
         status: 'completed',
-        reference: currentTx.reference,
-        description: `Refund for reversed withdrawal ${currentTx.reference}`,
-        completedAt: new Date()
+        reference: current.reference,
+        description: `Returned to balance: withdrawal ${current.reference} was reversed by the payment provider`,
+        metadata: { provider: 'switch', withdrawalTransactionId: current._id, reason },
+        completedAt: now
       });
 
-      console.log(`[Ledger] Refunded ${amount} USDC for reversed completed withdrawal ${currentTx.reference}`);
-      return { handled: true, refunded: true, status: cleanStatus };
+      console.log(`[Ledger] Credited back ${amount} USDC for reversed completed withdrawal ${current.reference}`);
+      return { handled: true, refunded: true, status: 'reversed' };
     }
 
-    // Otherwise, funds were in pendingWithdrawal reservation -> release pending reservation
-    await this.releaseWithdrawalReservation(currentTx.user, amount);
-    console.log(`[Ledger] Released reservation of ${amount} USDC for failed withdrawal ${currentTx.reference}`);
+    // C. Completed -> FAILED/EXPIRED, or anything else: never auto-adjust; flag for review.
+    if (current.status === 'completed') {
+      await WithdrawalTransaction.updateOne(
+        { _id: current._id },
+        { $set: { 'metadata.needsReview': true, 'metadata.reviewReason': `Provider reported ${providerStatus} after completion. No automatic balance change.` } }
+      );
+      console.error(`[Ledger] REVIEW: completed withdrawal ${current.reference} reported ${providerStatus}. Not auto-adjusted.`);
+      return { handled: false, needsReview: true, status: current.status };
+    }
 
-    return { handled: true, released: true, status: cleanStatus };
+    return { handled: false, alreadyHandled: true, reference: current.reference };
   }
 
   /**
@@ -890,20 +980,14 @@ class LedgerService {
       throw recordErr;
     }
 
-    const rawSenderBal = senderUpdate.wallet?.balance !== undefined ? senderUpdate.wallet.balance : senderUpdate.balance;
-    const cleanSenderBal = Math.max(0, Math.round(Number(rawSenderBal) * 100) / 100);
-    const rawRecipientBal = recipientUpdate.wallet?.balance !== undefined ? recipientUpdate.wallet.balance : recipientUpdate.balance;
-    const cleanRecipientBal = Math.max(0, Math.round(Number(rawRecipientBal) * 100) / 100);
-
-    // Persist clean rounded balances to eliminate float precision anomalies
-    await Promise.all([
-      User.findByIdAndUpdate(senderId, {
-        $set: { 'wallet.balance': cleanSenderBal, 'balance': cleanSenderBal }
-      }),
-      User.findByIdAndUpdate(recipientId, {
-        $set: { 'wallet.balance': cleanRecipientBal, 'balance': cleanRecipientBal }
-      })
+    // Clean float noise atomically (no read-then-$set, which could overwrite a concurrent update).
+    await Promise.all([this.roundUserBalances(senderId), this.roundUserBalances(recipientId)]);
+    const [senderAfter, recipientAfter] = await Promise.all([
+      User.findById(senderId).select('wallet.balance balance'),
+      User.findById(recipientId).select('wallet.balance balance')
     ]);
+    const cleanSenderBal = senderAfter?.wallet?.balance ?? senderAfter?.balance ?? 0;
+    const cleanRecipientBal = recipientAfter?.wallet?.balance ?? recipientAfter?.balance ?? 0;
 
     console.log(`[Ledger] Successfully executed internal transfer of ${numAmount} USDC from ${senderId} to ${recipientId}. Ref: ${resolvedReference}`);
 

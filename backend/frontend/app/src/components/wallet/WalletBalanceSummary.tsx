@@ -8,6 +8,8 @@ interface WalletBalanceSummaryProps {
   availableBalance: number;
   /** Escrow total as returned by GET /api/wallet (escrowBalance). */
   escrowBalance: number;
+  /** Part of escrowBalance held for disputed bookings. */
+  disputedEscrowBalance?: number;
   /** Amount reserved for in-flight withdrawals (pendingWithdrawal). */
   pendingWithdrawal: number;
   /** Creator side: payments held for the creator's active bookings (incomingEarnings). */
@@ -42,6 +44,7 @@ function BreakdownRow({ label, hint, value, testId }: { label: string; hint: str
 export function WalletBalanceSummary({
   availableBalance,
   escrowBalance,
+  disputedEscrowBalance = 0,
   pendingWithdrawal,
   incomingEarnings,
   userRole,
@@ -132,7 +135,11 @@ export function WalletBalanceSummary({
         <BreakdownRow
           testId="protected-funds"
           label="Protected in escrow"
-          hint="Paid for your active bookings. Not spendable until released or refunded."
+          hint={
+            disputedEscrowBalance > 0
+              ? `Paid for your active bookings. Not spendable until released or refunded. Includes ${formatUsdcNumber(disputedEscrowBalance)} USDC held while a dispute is reviewed.`
+              : 'Paid for your active bookings. Not spendable until released or refunded.'
+          }
           value={escrowBalance}
         />
         <BreakdownRow
