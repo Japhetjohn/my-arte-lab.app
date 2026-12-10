@@ -10,6 +10,7 @@ const {
   getVerificationDetails,
   addOneCalendarMonth
 } = require('../utils/verificationHelper');
+const ledgerService = require('./ledgerService');
 
 const VERIFICATION_PRICE = 1.00; // 1 USDC per month
 const VERIFICATION_CURRENCY = 'USDC';
@@ -59,30 +60,9 @@ class VerificationService {
         newExpiresAt = addOneCalendarMonth(now);
       }
 
-      // Calculate live balance from completed transactions (accounting ledger)
-      const userTransactions = await Transaction.find({
-        user: userId,
-        status: 'completed'
-      }).session(session);
-
-      let calculatedBalance = 0;
-      for (const tx of userTransactions) {
-        const amt = parseFloat(tx.amount) || 0;
-        if ((tx.currency || 'USDC').toUpperCase() !== 'USDC') continue;
-        if (['deposit', 'earning', 'bonus', 'onramp', 'refund', 'transfer_in'].includes(tx.type)) calculatedBalance += amt;
-        if (['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out'].includes(tx.type)) calculatedBalance -= amt;
-      }
-
-      // Subtract active escrow & pending withdrawal reservations
-      const Booking = require('../models/Booking');
-      const activeEscrow = await Booking.find({
-        client: userId,
-        status: { $in: ['confirmed', 'in_progress', 'delivered'] },
-        paymentStatus: 'paid'
-      }).session(session);
-      const escrowTotal = activeEscrow.reduce((sum, b) => sum + (parseFloat(b.amount) || 0), 0);
-      const pendingWithdrawal = user.wallet?.pendingWithdrawal || user.pendingWithdrawal || 0;
-      const liveBalance = Math.max(0, calculatedBalance - escrowTotal - pendingWithdrawal);
+      // Spendable = ledger balance minus withdrawal reservations. Escrowed booking payments were
+      // already deducted from the ledger balance when paid, so they are not subtracted again.
+      const liveBalance = Math.max(0, ledgerService.getSpendableBalance(user));
 
       if (liveBalance < VERIFICATION_PRICE) {
         throw new ErrorHandler(
@@ -93,7 +73,7 @@ class VerificationService {
 
       // Atomic balance update: decrement both wallet.balance and balance
       const userUpdate = await User.findOneAndUpdate(
-        { _id: userId, 'wallet.balance': { $gte: VERIFICATION_PRICE } },
+        { _id: userId, ...ledgerService.spendableAtLeast(VERIFICATION_PRICE) },
         {
           $inc: {
             'wallet.balance': -VERIFICATION_PRICE,
@@ -258,17 +238,7 @@ class VerificationService {
     let renewedCount = 0;
     for (const user of usersToRenew) {
       try {
-        const userTransactions = await Transaction.find({ user: user._id, status: 'completed' });
-        let calculatedBalance = 0;
-        for (const tx of userTransactions) {
-          const amt = parseFloat(tx.amount) || 0;
-          if ((tx.currency || 'USDC').toUpperCase() !== 'USDC') continue;
-          if (['deposit', 'earning', 'bonus', 'onramp', 'refund', 'transfer_in'].includes(tx.type)) calculatedBalance += amt;
-          if (['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out'].includes(tx.type)) calculatedBalance -= amt;
-        }
-
-        const pendingWithdrawal = user.wallet?.pendingWithdrawal || user.pendingWithdrawal || 0;
-        const availableBalance = Math.max(0, calculatedBalance - pendingWithdrawal);
+        const availableBalance = Math.max(0, ledgerService.getSpendableBalance(user));
 
         if (availableBalance >= VERIFICATION_PRICE) {
           await this.subscribe(user._id);

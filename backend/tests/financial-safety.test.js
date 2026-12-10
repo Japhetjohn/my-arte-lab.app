@@ -55,6 +55,7 @@ const switchService = require(path.join(SRC, 'services/switchService'));
 const solanaDepositService = require(path.join(SRC, 'services/solanaDepositService'));
 const solanaWithdrawalService = require(path.join(SRC, 'services/solanaWithdrawalService'));
 const notificationService = require(path.join(SRC, 'services/notificationService'));
+const verificationService = require(path.join(SRC, 'services/verificationService'));
 
 let memServer = null;
 
@@ -680,5 +681,31 @@ describe('Switch webhooks', () => {
     await signedWebhook(app, { reference: wd.reference, status: 'REVERSED', retry: 1 });
     assert.equal((await wallet(user._id)).balance, 100);
     assert.equal(await Transaction.countDocuments({ user: user._id, type: 'refund' }), 1);
+  });
+});
+
+// =====================================================================================
+describe('Verification subscription charge uses the same spendable-balance rule', () => {
+  it('does not subtract escrow twice: a client with 1 USDC spendable and escrow held can subscribe', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 1, escrow: 60 });
+    await Transaction.create({ transactionId: `TXN-T-${crypto.randomUUID()}`, user: client._id, type: 'deposit', amount: 61, currency: 'USDC', status: 'completed' });
+    await Transaction.create({ transactionId: `TXN-T-${crypto.randomUUID()}`, user: client._id, type: 'payment', amount: 60, currency: 'USDC', status: 'completed' });
+    await makeBooking({ client, creator, amount: 60, status: 'confirmed', paymentStatus: 'paid' });
+
+    await verificationService.subscribe(client._id); // old code: 61-60-60 < 1 -> rejected
+    const w = await wallet(client._id);
+    assert.equal(w.balance, 0);
+    assert.equal(w.legacyBalance, 0);
+    assert.equal(w.escrow, 60);
+  });
+
+  it('funds reserved for a withdrawal cannot pay for verification', async () => {
+    const user = await makeUser({ balance: 5, pending: 4.5 });
+    await assert.rejects(verificationService.subscribe(user._id), /Insufficient balance/);
+    const w = await wallet(user._id);
+    assert.equal(w.balance, 5);
+    assert.equal(w.pending, 4.5);
+    assert.equal(await Transaction.countDocuments({ user: user._id, type: 'verification' }), 0);
   });
 });
