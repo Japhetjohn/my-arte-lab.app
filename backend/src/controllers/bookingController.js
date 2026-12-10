@@ -264,9 +264,16 @@ exports.getBooking = catchAsync(async (req, res, next) => {
     bookingObj.client.isFounder = isFounder(bookingObj.client);
   }
 
+  // The requester's own ledger records for this booking, so they can trace payment, release or refund.
+  const transactions = await Transaction.find({ booking: booking._id, user: req.user._id })
+    .select('transactionId type amount currency status description createdAt completedAt -_id')
+    .sort({ createdAt: 1 })
+    .lean();
+
   successResponse(res, 200, 'Booking retrieved successfully', { 
     booking: bookingObj,
-    availableActions
+    availableActions,
+    transactions
   });
 });
 
@@ -957,6 +964,15 @@ exports.startWork = catchAsync(async (req, res, next) => {
     return next(new ErrorHandler('Not authorized to update this booking', 403));
   }
 
+  if (booking.creator._id.toString() !== req.user._id.toString()) {
+    return next(new ErrorHandler('Only the creator can start work on this booking', 403));
+  }
+
+  // Work can only start once the client has funded escrow.
+  if (booking.status !== 'confirmed' || booking.paymentStatus !== 'paid') {
+    return next(new ErrorHandler(`Work can only start after escrow is funded (current status: ${booking.status})`, 400));
+  }
+
   booking.status = 'in_progress';
   await booking.save();
 
@@ -985,6 +1001,10 @@ exports.requestRevision = catchAsync(async (req, res, next) => {
 
   if (booking.client._id.toString() !== req.user._id.toString()) {
     return next(new ErrorHandler('Only the client can request a revision', 403));
+  }
+
+  if (booking.status !== 'delivered') {
+    return next(new ErrorHandler(`A revision can only be requested after work is delivered (current status: ${booking.status})`, 400));
   }
 
   booking.status = 'in_progress';
@@ -1028,6 +1048,16 @@ exports.approveBooking = catchAsync(async (req, res, next) => {
 
   if (booking.client._id.toString() !== req.user._id.toString()) {
     return next(new ErrorHandler('Only the client can approve this booking', 403));
+  }
+
+  // Approval releases escrow, so it is only valid on delivered work. A completed booking may still
+  // receive its (single) review through this route.
+  if (booking.status === 'completed') {
+    if (booking.review && booking.review.rating) {
+      return next(new ErrorHandler('This booking has already been reviewed', 400));
+    }
+  } else if (booking.status !== 'delivered') {
+    return next(new ErrorHandler(`Only delivered work can be approved (current status: ${booking.status})`, 400));
   }
 
   // If the booking is funded into escrow, execute the authoritative escrow release transaction

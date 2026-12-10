@@ -91,6 +91,22 @@ export interface BookingWorkflowItem {
     notes?: string;
     [key: string]: any;
   };
+  fundsReleasedAt?: string;
+  cancelledAt?: string;
+  disputedAt?: string;
+  /** The signed-in user's own ledger records for this booking (detail endpoint only). */
+  transactions?: BookingTransaction[];
+}
+
+export interface BookingTransaction {
+  transactionId: string;
+  type: string;
+  amount: number;
+  currency: string;
+  status: string;
+  description?: string;
+  createdAt: string;
+  completedAt?: string;
 }
 
 // Local cache helper to hydrate rich workflow extensions across sessions
@@ -206,7 +222,7 @@ export function mergeBookingWithWorkflow(rawBooking: any): BookingWorkflowItem {
     revisionRequests,
     attachments,
     counterProposal,
-    review: rawBooking.review || cached?.review,
+    review: rawBooking.review?.rating ? rawBooking.review : undefined,
   };
 }
 
@@ -253,7 +269,7 @@ export const bookingWorkflowService = {
     const res = await api.get(`/bookings/${id}`);
     const booking = res.data?.data?.booking;
     if (!booking) throw new Error('Booking not found');
-    return mergeBookingWithWorkflow(booking);
+    return { ...mergeBookingWithWorkflow(booking), transactions: res.data?.data?.transactions || [] };
   },
 
   /**
@@ -323,15 +339,10 @@ export const bookingWorkflowService = {
    * Move project directly to In Progress (Dev preview / ready for work)
    */
   async startWork(id: string): Promise<BookingWorkflowItem> {
-    try {
-      const res = await api.post(`/bookings/${id}/start-work`);
-      const booking = res.data?.data?.booking;
-      return mergeBookingWithWorkflow(booking);
-    } catch {
-      // Fallback local update if offline
-      setWorkflowCache(id, { status: 'in_progress' } as any);
-      return this.getBooking(id);
-    }
+    // Errors propagate: a status is only shown once the server has recorded it.
+    const res = await api.post(`/bookings/${id}/start-work`);
+    const booking = res.data?.data?.booking;
+    return mergeBookingWithWorkflow(booking);
   },
 
   /**
@@ -397,37 +408,15 @@ export const bookingWorkflowService = {
    * Client requests a revision
    */
   async requestRevision(id: string, notes: string): Promise<BookingWorkflowItem> {
-    try {
-      const res = await api.post(`/bookings/${id}/request-revision`, { notes });
-      const currentCache = getWorkflowCache(id) || {};
-      const revisions = currentCache.revisionRequests || [];
-      const newRev: RevisionRequest = {
-        id: `rev-${Date.now()}`,
-        requestedAt: new Date().toISOString(),
-        notes,
-      };
-
-      setWorkflowCache(id, {
-        revisionRequests: [...revisions, newRev],
-      });
-
-      const booking = res.data?.data?.booking || (await api.get(`/bookings/${id}`)).data?.data?.booking;
-      return mergeBookingWithWorkflow(booking);
-    } catch {
-      // Fallback if backend route had issue
-      const currentCache = getWorkflowCache(id) || {};
-      const revisions = currentCache.revisionRequests || [];
-      const newRev: RevisionRequest = {
-        id: `rev-${Date.now()}`,
-        requestedAt: new Date().toISOString(),
-        notes,
-      };
-      setWorkflowCache(id, {
-        revisionRequests: [...revisions, newRev],
-        status: 'in_progress' as any,
-      });
-      return this.getBooking(id);
-    }
+    // Errors propagate: the revision is only recorded once the server accepts it.
+    const res = await api.post(`/bookings/${id}/request-revision`, { notes });
+    const currentCache = getWorkflowCache(id) || {};
+    const revisions = currentCache.revisionRequests || [];
+    setWorkflowCache(id, {
+      revisionRequests: [...revisions, { id: `rev-${Date.now()}`, requestedAt: new Date().toISOString(), notes }],
+    });
+    const booking = res.data?.data?.booking || (await api.get(`/bookings/${id}`)).data?.data?.booking;
+    return mergeBookingWithWorkflow(booking);
   },
 
   /**
@@ -437,30 +426,17 @@ export const bookingWorkflowService = {
     id: string,
     review?: { rating: number; comment: string }
   ): Promise<BookingWorkflowItem> {
-    try {
-      const res = await api.post(`/bookings/${id}/approve`, review || {});
-      const booking = res.data?.data?.booking;
+    // Errors propagate: approval releases escrow, so success is only reported once the server
+    // has confirmed the release. Never mark a booking completed locally.
+    const res = await api.post(`/bookings/${id}/approve`, review || {});
+    const booking = res.data?.data?.booking;
 
-      const currentCache = getWorkflowCache(id) || {};
-      const updatedDeliverables = (currentCache.expectedDeliverables || []).map((del) => ({
-        ...del,
-        status: 'approved' as const,
-      }));
+    const currentCache = getWorkflowCache(id) || {};
+    setWorkflowCache(id, {
+      expectedDeliverables: (currentCache.expectedDeliverables || []).map((del) => ({ ...del, status: 'approved' as const })),
+    });
 
-      setWorkflowCache(id, {
-        expectedDeliverables: updatedDeliverables,
-        review: review ? { ...review, createdAt: new Date().toISOString() } : undefined,
-      });
-
-      return mergeBookingWithWorkflow(booking);
-    } catch {
-      // Fallback
-      setWorkflowCache(id, {
-        status: 'completed' as any,
-        review: review ? { ...review, createdAt: new Date().toISOString() } : undefined,
-      });
-      return this.getBooking(id);
-    }
+    return mergeBookingWithWorkflow(booking);
   },
 
   /**

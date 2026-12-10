@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { EmptyState } from '@/components/shared/EmptyState';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
 import { NewBookingModal } from '@/components/booking/NewBookingModal';
@@ -13,22 +12,26 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/contexts/AuthContext';
 import { isSameAccount } from '@/lib/ownership';
 import { getAvatarUrl } from '@/lib/imageUrl';
+import { bookingWorkflowService, mergeBookingWithWorkflow, type BookingWorkflowItem } from '@/lib/bookingWorkflow';
+import { BookingStatusPill } from '@/components/booking/BookingStatusPill';
 import {
-  bookingWorkflowService,
-  type BookingWorkflowItem,
-} from '@/lib/bookingWorkflow';
+  actionHref,
+  bookingRole,
+  bookingTiming,
+  canCancel,
+  escrowView,
+  formatMoney,
+  priceForRole,
+  sortBookings,
+  statusView,
+} from '@/lib/bookingStatus';
+import { formatCategory } from '@/lib/formatCategory';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
-import {
-  Calendar,
-  DollarSign,
-  Star,
-  MoreVertical,
-  Package,
-} from 'lucide-react';
+import { MoreVertical, MessageSquare } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { AppSidebar, RailSection, RailStat, EscrowNote } from '@/components/layout/Rail';
+import { AppSidebar, RailSection, RailStat, RailText, RailLink } from '@/components/layout/Rail';
 
 interface CreatorInfo {
   id: string;
@@ -38,20 +41,78 @@ interface CreatorInfo {
   isVerified?: boolean;
 }
 
+const BUTTON_BASE =
+  'relative inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
+const PRIMARY_BUTTON = `${BUTTON_BASE} bg-[#9747FF] hover:bg-[#8534f0] text-white`;
+const SECONDARY_BUTTON = `${BUTTON_BASE} border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05]`;
+
+const PAGE_SIZE = 100;
+
 export function Bookings() {
   const { user } = useAuth();
   useSEO({ title: 'Bookings', noindex: true });
+  const userId = String(user?.id || (user as { _id?: string } | null)?._id || '');
   const [bookings, setBookings] = useState<BookingWorkflowItem[]>([]);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   // New Booking Modal (triggered by URL ?creator=...)
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [selectedCreator, setSelectedCreator] = useState<CreatorInfo | null>(null);
 
-  // Cancel Booking Modal state (Type A centered modal)
-  const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
+  // Cancel Booking Modal
+  const [cancellingBooking, setCancellingBooking] = useState<BookingWorkflowItem | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
+
+  const fetchBookings = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setLoadError(false);
+      const res = await api.get('/bookings', { params: { limit: PAGE_SIZE } });
+      const list = (res.data?.data?.bookings || []).map(mergeBookingWithWorkflow);
+      setBookings(list);
+      setTotal(res.data?.data?.pagination?.total ?? list.length);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const fetchCreatorAndOpenModal = useCallback(
+    async (creatorId: string) => {
+      try {
+        // Invariant: Never allow self-booking
+        if (user && isSameAccount(user, { id: creatorId, _id: creatorId })) {
+          toast.error('You cannot book your own account for a creative project.');
+          return;
+        }
+
+        const response = await api.get(`/creators/${creatorId}`);
+        const creator = response.data.data?.creator;
+        if (creator) {
+          if (isSameAccount(user, creator)) {
+            toast.error('You cannot book your own account for a creative project.');
+            return;
+          }
+
+          setSelectedCreator({
+            id: creator.id || creator._id,
+            name: creator.name || `${creator.firstName || ''} ${creator.lastName || ''}`.trim() || 'Creator',
+            avatar: creator.avatar,
+            category: creator.category,
+            isVerified: creator.isVerified,
+          });
+          setIsBookingModalOpen(true);
+        }
+      } catch {
+        toast.error("We couldn't load creator details right now.");
+      }
+    },
+    [user]
+  );
 
   // Check for creator query param in URL on mount
   useEffect(() => {
@@ -63,413 +124,274 @@ export function Bookings() {
       url.searchParams.delete('creator');
       window.history.replaceState({}, '', url);
     }
+    // Run once on mount, as before.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     fetchBookings();
-  }, []);
-
-  const fetchCreatorAndOpenModal = async (creatorId: string) => {
-    try {
-      // Invariant: Never allow self-booking
-      if (user && isSameAccount(user, { id: creatorId, _id: creatorId })) {
-        toast.error('You cannot book your own account for a creative project.');
-        return;
-      }
-
-      const response = await api.get(`/creators/${creatorId}`);
-      const creator = response.data.data?.creator;
-      if (creator) {
-        if (isSameAccount(user, creator)) {
-          toast.error('You cannot book your own account for a creative project.');
-          return;
-        }
-
-        setSelectedCreator({
-          id: creator.id || creator._id,
-          name: creator.name || `${creator.firstName || ''} ${creator.lastName || ''}`.trim() || 'Creator',
-          avatar: creator.avatar,
-          category: creator.category,
-          isVerified: creator.isVerified,
-        });
-        setIsBookingModalOpen(true);
-      }
-    } catch {
-      toast.error("We couldn't load creator details right now.");
-    }
-  };
-
-  const fetchBookings = async () => {
-    try {
-      setIsLoading(true);
-      const list = await bookingWorkflowService.getMyBookings();
-      setBookings(list);
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || "We couldn't load your bookings right now.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleCancelBooking = (bookingId: string) => {
-    setCancellingBookingId(bookingId);
-    setCancelReason('');
-  };
+  }, [fetchBookings]);
 
   const handleConfirmCancel = async () => {
-    if (!cancellingBookingId) return;
+    if (!cancellingBooking) return;
     try {
       setIsCancelling(true);
-      await bookingWorkflowService.cancelBooking(cancellingBookingId, cancelReason.trim() || 'Cancelled by user');
+      await bookingWorkflowService.cancelBooking(cancellingBooking._id, cancelReason.trim() || 'Cancelled by user');
       toast.success('Booking cancelled.');
-      setCancellingBookingId(null);
+      setCancellingBooking(null);
       fetchBookings();
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || "Couldn't cancel booking right now.");
+    } catch (error) {
+      const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(message || "Couldn't cancel this booking. Please try again.");
     } finally {
       setIsCancelling(false);
     }
   };
 
-  // Sort bookings: active/pending items first, completed/cancelled later, newest first
-  const sortedBookings = [...bookings].sort((a, b) => {
-    const priorityOrder: Record<string, number> = {
-      pending: 1,
-      awaiting_payment: 2,
-      delivered: 3,
-      in_progress: 4,
-      confirmed: 5,
-      completed: 6,
-      cancelled: 7,
-      disputed: 8,
-    };
-    const priorityDiff = (priorityOrder[a.status] || 99) - (priorityOrder[b.status] || 99);
-    if (priorityDiff !== 0) return priorityDiff;
-    const timeA = new Date(a.createdAt || a.startDate || 0).getTime();
-    const timeB = new Date(b.createdAt || b.startDate || 0).getTime();
-    return timeB - timeA;
-  });
+  const roleOf = useCallback((b: BookingWorkflowItem) => bookingRole(b, userId), [userId]);
+  const sorted = useMemo(() => sortBookings(bookings, roleOf), [bookings, roleOf]);
 
-  // Calculate stats for overview
-  const activeCount = bookings.filter((b) => ['in_progress', 'confirmed', 'delivered'].includes(b.status)).length;
-  const completedCount = bookings.filter((b) => b.status === 'completed').length;
-  const totalValue = bookings
-    .filter((b) => b.status !== 'cancelled')
-    .reduce((acc, curr) => acc + (curr.amount || 0), 0);
+  // Overview: counts and escrow, using the same rule as the wallet (paid bookings that are confirmed,
+  // in progress or delivered).
+  const overview = useMemo(() => {
+    let needsAction = 0;
+    let active = 0;
+    let completed = 0;
+    let heldAsClient = 0;
+    let incomingAsCreator = 0;
+    bookings.forEach((b) => {
+      const role = roleOf(b);
+      const v = statusView(b, role);
+      if (v.tone === 'action' && v.action !== 'leave-review') needsAction++;
+      if (['confirmed', 'in_progress', 'delivered'].includes(b.status)) active++;
+      if (b.status === 'completed') completed++;
+      if (b.paymentStatus === 'paid' && ['confirmed', 'in_progress', 'delivered'].includes(b.status)) {
+        if (role === 'client') heldAsClient += b.amount || 0;
+        if (role === 'creator') incomingAsCreator += b.creatorAmount ?? b.amount ?? 0;
+      }
+    });
+    return { needsAction, active, completed, heldAsClient, incomingAsCreator };
+  }, [bookings, roleOf]);
 
-  // Status display helper - restrained typography label matching home feed
-  const getStatusDisplay = (b: BookingWorkflowItem) => {
-    const isRevision = Boolean(b.revisionRequests && b.revisionRequests.length > 0 && b.status === 'in_progress');
-    const hasActiveCounter = Boolean(b.counterProposal?.amount && !b.counterProposal?.applied);
-
-    if (hasActiveCounter) {
-      const isClient = user?.id === b.client._id;
-      return {
-        label: isClient ? 'Counter offer received' : 'Counter offer pending',
-        textClassName: 'text-[#9747FF]',
-      };
-    }
-
-    if (isRevision) {
-      return {
-        label: 'Revision requested',
-        textClassName: 'text-amber-600 dark:text-amber-400',
-      };
-    }
-
-    switch (b.status) {
-      case 'pending':
-        return {
-          label: 'Pending response',
-          textClassName: 'text-blue-600 dark:text-blue-400',
-        };
-      case 'awaiting_payment':
-        return {
-          label: 'Awaiting escrow deposit',
-          textClassName: 'text-[#9747FF]',
-        };
-      case 'confirmed':
-      case 'in_progress':
-        return {
-          label: 'In progress',
-          textClassName: 'text-indigo-600 dark:text-indigo-400',
-        };
-      case 'delivered':
-        return {
-          label: 'Delivered — in review',
-          textClassName: 'text-emerald-600 dark:text-emerald-400',
-        };
-      case 'completed':
-        return {
-          label: 'Completed',
-          textClassName: 'text-emerald-600 dark:text-emerald-400',
-        };
-      case 'cancelled':
-        return {
-          label: 'Cancelled',
-          textClassName: 'text-gray-500 dark:text-gray-400',
-        };
-      case 'disputed':
-        return {
-          label: 'Disputed',
-          textClassName: 'text-rose-600 dark:text-rose-400',
-        };
-      default:
-        return {
-          label: b.status,
-          textClassName: 'text-gray-600 dark:text-gray-400',
-        };
-    }
-  };
-
-  const renderBookingItem = (b: BookingWorkflowItem) => {
-    const isClient = user?.id === b.client._id;
-    const otherParty = isClient ? b.creator : b.client;
-    const statusInfo = getStatusDisplay(b);
-    const deliverablesCount = (b.expectedDeliverables || []).length;
+  const renderBooking = (b: BookingWorkflowItem) => {
+    const role = roleOf(b);
+    const other = role === 'client' ? b.creator : b.client;
+    const otherName = other?.name || (role === 'client' ? 'Creator' : 'Client');
+    const view = statusView(b, role);
+    const price = priceForRole(b, role);
+    const timing = bookingTiming(b);
+    const escrow = escrowView(b, role);
+    const titleId = `booking-title-${b._id}`;
+    const href = `/bookings/${b._id}`;
+    const showCancel = canCancel(b) && (role === 'client' || role === 'creator');
 
     return (
-      <article
-        key={b._id}
-        onClick={() => (window.location.href = `/bookings/${b._id}`)}
-        className="p-4 sm:p-5 transition-colors hover:bg-gray-50/70 dark:hover:bg-white/[0.02] cursor-pointer group"
-      >
-        <div className="flex items-start gap-3 sm:gap-3.5">
-          {/* Avatar on the left */}
-          <a
-            href={isClient ? `/creators/${b.creator._id}` : undefined}
-            onClick={(e) => {
-              e.stopPropagation();
-            }}
-            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 border border-[#DADDE1] dark:border-[#2f3032] shrink-0 block mt-0.5 focus:outline-none"
-          >
-            {otherParty.avatar ? (
-              <img
-                src={getAvatarUrl(otherParty.avatar)}
-                alt={otherParty.name || 'User'}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center font-bold text-[#9747FF] text-sm">
-                {(otherParty.name || 'U')[0]?.toUpperCase()}
+      <li key={b._id}>
+        <article aria-labelledby={titleId} className="p-4 sm:p-5" data-testid="booking-card">
+          {/* Who */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 shrink-0 flex items-center justify-center text-[15px] font-semibold text-gray-700 dark:text-gray-200">
+                {other?.avatar ? (
+                  <img src={getAvatarUrl(other.avatar)} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  otherName.charAt(0).toUpperCase()
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="flex items-center gap-1 text-[15px] font-semibold text-gray-900 dark:text-gray-100 min-w-0">
+                  <span className="truncate">{otherName}</span>
+                  {other?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
+                </p>
+                <p className="text-[14px] text-gray-500 dark:text-gray-400 truncate">
+                  {role === 'client' ? 'Creator' : role === 'creator' ? 'Client' : 'Booking'}
+                  {b.category ? ` · ${formatCategory(b.category)}` : ''}
+                </p>
+              </div>
+            </div>
+            <BookingStatusPill label={view.label} tone={view.tone} />
+          </div>
+
+          {/* What */}
+          <h2 id={titleId} className="mt-3 text-[17px] font-semibold text-gray-900 dark:text-gray-100 leading-snug">
+            <a href={href} className="hover:text-[#9747FF] outline-none focus-visible:underline focus-visible:decoration-2 focus-visible:decoration-[#9747FF]">
+              {b.serviceTitle}
+            </a>
+          </h2>
+
+          {/* Next step */}
+          {view.next && (
+            <p className={cn('mt-1 text-[15px] leading-snug', view.tone === 'action' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400')}>
+              {view.next}
+            </p>
+          )}
+
+          {/* Key facts */}
+          <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-gray-600 dark:text-gray-400">
+            <div className="flex gap-1">
+              <dt>{price.label}</dt>
+              <dd className="font-semibold text-gray-900 dark:text-gray-100">{price.value}</dd>
+            </div>
+            {timing.text && (
+              <div>
+                <dt className="sr-only">Timing</dt>
+                <dd className={cn(timing.overdue && 'text-rose-700 dark:text-rose-300 font-medium')}>{timing.text}</dd>
               </div>
             )}
-          </a>
+            <div className="flex gap-1">
+              <dt className="sr-only">Payment</dt>
+              <dd>{escrow.label}</dd>
+            </div>
+          </dl>
 
-          {/* Right Content Column (takes up the rest of the card) */}
-          <div className="flex-1 min-w-0">
-            {/* Row 1: Name, Verified Badge, Role Tag on left; Status label & 3-dot dropdown on right */}
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 min-w-0 flex-wrap sm:flex-nowrap">
-                  <a
-                    href={isClient ? `/creators/${b.creator._id}` : undefined}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                    }}
-                    className="font-bold text-sm sm:text-base text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors truncate inline-flex items-center gap-1.5 leading-tight"
-                  >
-                    <span className="truncate">{otherParty.name}</span>
-                    {otherParty.isVerified && (
-                      <VerifiedBadge className="w-4 h-4 shrink-0 inline-block align-middle" showTooltip={false} />
-                    )}
-                  </a>
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800/80 shrink-0">
-                    {isClient ? 'Hired Creator' : 'Client'}
-                  </span>
-                </div>
-
-                {/* Subtitle: Category & Booking ID */}
-                <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-1">
-                  {b.category ? `${b.category} • ` : ''}ID: <span className="font-mono text-[11px]">{b.bookingId || b._id.slice(-8).toUpperCase()}</span>
-                </p>
-              </div>
-
-              {/* Status & Options Menu */}
-              <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                <span
-                  className={cn(
-                    'text-xs font-semibold tracking-tight text-right px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800/80 sm:bg-transparent sm:dark:bg-transparent',
-                    statusInfo.textClassName
-                  )}
+          {/* Actions */}
+          <div className="mt-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032] flex items-center gap-2">
+            {view.action ? (
+              <a href={actionHref(b, view.action)} className={cn(PRIMARY_BUTTON, 'flex-1 sm:flex-none')}>
+                {view.actionLabel}
+              </a>
+            ) : (
+              <a href={href} className={cn(SECONDARY_BUTTON, 'flex-1 sm:flex-none')}>
+                View booking
+              </a>
+            )}
+            {other?._id && (
+              <a href={`/messages?user=${other._id}`} className={SECONDARY_BUTTON} aria-label={`Message ${otherName}`}>
+                <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Message</span>
+              </a>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="ml-auto w-[44px] h-[44px] shrink-0 flex items-center justify-center rounded-[10px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+                  aria-label={`More options for ${b.serviceTitle}`}
                 >
-                  {statusInfo.label}
-                </span>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                      }}
-                      className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors cursor-pointer outline-none"
-                      aria-label="Booking options"
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    onClick={(e) => e.stopPropagation()}
-                    className="bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-xl shadow-md p-1 min-w-[150px]"
+                  <MoreVertical className="w-5 h-5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-xl shadow-md p-1 min-w-[190px]"
+              >
+                <DropdownMenuItem onSelect={() => (window.location.href = href)} className="text-[15px] min-h-[40px] cursor-pointer">
+                  Open booking
+                </DropdownMenuItem>
+                {role === 'client' && b.creator?._id && (
+                  <DropdownMenuItem
+                    onSelect={() => (window.location.href = `/creators/${b.creator._id}`)}
+                    className="text-[15px] min-h-[40px] cursor-pointer"
                   >
-                    <DropdownMenuItem
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        window.location.href = `/bookings/${b._id}`;
-                      }}
-                      className="text-xs cursor-pointer"
-                    >
-                      Open booking
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        window.location.href = `/messages?user=${otherParty._id}`;
-                      }}
-                      className="text-xs cursor-pointer"
-                    >
-                      Message {otherParty.name?.split(' ')[0]}
-                    </DropdownMenuItem>
-                    {isClient && (
-                      <DropdownMenuItem
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          window.location.href = `/creators/${b.creator._id}`;
-                        }}
-                        className="text-xs cursor-pointer"
-                      >
-                        View creator profile
-                      </DropdownMenuItem>
-                    )}
-                    {b.status !== 'completed' && b.status !== 'cancelled' && (
-                      <DropdownMenuItem
-                        className="text-xs text-rose-600 cursor-pointer"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCancelBooking(b._id);
-                        }}
-                      >
-                        Cancel booking
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-
-            {/* Row 2: Booking title and brief description - cleanly aligned inside the right column */}
-            <div className="mt-2 space-y-0.5">
-              <h4 className="text-sm sm:text-[15px] font-bold text-gray-900 dark:text-gray-100 group-hover:text-[#9747FF] transition-colors leading-snug">
-                {b.serviceTitle}
-              </h4>
-              {b.serviceDescription && (
-                <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2 leading-relaxed mt-0.5">
-                  {b.serviceDescription}
-                </p>
-              )}
-            </div>
-
-            {/* Row 3: Agreed price & currency, due date, deliverables count / star rating */}
-            <div className="mt-3 flex items-center gap-x-4 gap-y-1.5 flex-wrap text-xs text-gray-500 dark:text-gray-400 pt-1.5 border-t border-gray-100 dark:border-gray-800/60">
-              <div className="flex items-center gap-1 font-bold text-gray-900 dark:text-gray-100">
-                <DollarSign className="w-3.5 h-3.5 text-[#9747FF]" />
-                <span>{b.amount} {b.currency}</span>
-              </div>
-
-              <div className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                <span>Due {new Date(b.endDate).toLocaleDateString()}</span>
-              </div>
-
-              {b.status === 'completed' && b.review?.rating ? (
-                <div className="flex items-center gap-1 text-amber-500 font-semibold">
-                  <Star className="w-3.5 h-3.5 fill-current" />
-                  <span>{b.review.rating}.0</span>
-                </div>
-              ) : deliverablesCount > 0 ? (
-                <div className="flex items-center gap-1">
-                  <Package className="w-3.5 h-3.5 text-gray-400" />
-                  <span>{deliverablesCount} {deliverablesCount === 1 ? 'deliverable' : 'deliverables'}</span>
-                </div>
-              ) : null}
-            </div>
+                    View creator profile
+                  </DropdownMenuItem>
+                )}
+                {showCancel && (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setCancelReason('');
+                      setCancellingBooking(b);
+                    }}
+                    className="text-[15px] min-h-[40px] text-rose-600 cursor-pointer"
+                  >
+                    {role === 'creator' && b.status === 'pending' ? 'Cancel request' : 'Cancel booking'}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-        </div>
-      </article>
+        </article>
+      </li>
     );
   };
 
-
   return (
     <div className="w-full relative">
-      {/* 3-Column Standardized Desktop Layout with continuous ash-gray dividers */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-        {/* =========================================================================
-            LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
-            Profile summary & platform navigation
-           ========================================================================= */}
+        {/* LEFT: profile summary & primary navigation */}
         <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
           <AppSidebar />
         </aside>
 
-        {/* =========================================================================
-            CENTER COLUMN (lg:col-span-6, full width on mobile)
-            Interactive Bookings Stream
-           ========================================================================= */}
-        <main className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto flex flex-col pb-16">
-          {/* Header */}
-          <div className="px-4 pt-2 pb-3.5 flex items-center justify-between bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] border-b-0 rounded-t-2xl">
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
-                Bookings
-              </h1>
-              {bookings.length > 0 && (
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF]">
-                  {bookings.length}
-                </span>
+        {/* CENTRE: bookings */}
+        <section aria-label="Bookings" className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-[680px] mx-auto flex flex-col pb-16">
+          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-t-xl px-4 pt-4 pb-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h1 className="text-[22px] sm:text-[24px] font-bold text-gray-900 dark:text-gray-100">Bookings</h1>
+              {!isLoading && !loadError && bookings.length > 0 && (
+                <p className="text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
+                  {overview.needsAction > 0
+                    ? `${overview.needsAction} ${overview.needsAction === 1 ? 'needs' : 'need'} your action`
+                    : `${total} ${total === 1 ? 'booking' : 'bookings'}`}
+                </p>
               )}
             </div>
+            {/* Escrow summary for small screens (the rail shows it on wide screens) */}
+            {!isLoading && !loadError && (overview.heldAsClient > 0 || overview.incomingAsCreator > 0) && (
+              <p className="xl:hidden mt-1 text-[14px] text-gray-600 dark:text-gray-400">
+                {overview.heldAsClient > 0 && <>Held in escrow: <strong className="font-semibold text-gray-900 dark:text-gray-100">{formatMoney(overview.heldAsClient)}</strong>. </>}
+                {overview.incomingAsCreator > 0 && <>Due to you on approval: <strong className="font-semibold text-gray-900 dark:text-gray-100">{formatMoney(overview.incomingAsCreator)}</strong>. </>}
+                <a href="/wallet" className="text-[#9747FF] font-medium hover:underline">View in wallet</a>
+              </p>
+            )}
           </div>
 
-          {/* Bookings Stream - Clean Continuous List with Thin Ash-Gray Dividers */}
-          {isLoading ? (
-            <div className="py-24 flex items-center justify-center bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-b-2xl">
-              <Spinner size="lg" variant="primary" />
-            </div>
-          ) : sortedBookings.length === 0 ? (
-            <div className="py-16 px-4 bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-b-2xl">
-              <EmptyState
-                image="/images/empty-bookings.png"
-                title="No bookings yet"
-                description="When a client books you or you commission a project, it will appear here."
-                actionLabel="Explore creators"
-                onAction={() => (window.location.href = '/creators')}
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col divide-y divide-[#DADDE1] dark:divide-[#2f3032] bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-b-2xl overflow-hidden shadow-2xs">
-              {sortedBookings.map(renderBookingItem)}
-            </div>
-          )}
-        </main>
+          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-b sm:border-x border-[#DADDE1] dark:border-[#2f3032] sm:rounded-b-xl">
+            {isLoading ? (
+              <div className="py-24 flex items-center justify-center">
+                <Spinner size="md" variant="primary" />
+              </div>
+            ) : loadError ? (
+              <div className="py-16 px-6 text-center" role="alert">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">Bookings could not be loaded</p>
+                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">Check your connection and try again.</p>
+                <button type="button" onClick={fetchBookings} className={cn(PRIMARY_BUTTON, 'mt-4')}>
+                  Try again
+                </button>
+              </div>
+            ) : sorted.length === 0 ? (
+              <div className="py-16 px-6 text-center">
+                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">No bookings yet</p>
+                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
+                  {user?.role === 'creator'
+                    ? 'When a client books you, the request appears here for you to accept, decline or price.'
+                    : 'Book a creator and your request appears here. You only pay, into escrow, after they accept.'}
+                </p>
+                <a href={user?.role === 'creator' ? '/projects' : '/creators'} className={cn(PRIMARY_BUTTON, 'mt-4')}>
+                  {user?.role === 'creator' ? 'Browse opportunities' : 'Find a creator'}
+                </a>
+              </div>
+            ) : (
+              <>
+                <ul className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">{sorted.map(renderBooking)}</ul>
+                {total > bookings.length && (
+                  <p className="px-4 py-3 text-[14px] text-gray-500 dark:text-gray-400 border-t border-[#DADDE1] dark:border-[#2f3032]">
+                    Showing your {bookings.length} most recent bookings of {total}.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </section>
 
-        {/* =========================================================================
-            RIGHT COLUMN (lg:col-span-3, hidden on mobile/tablet)
-            Escrow Security Guarantee & Wallet Summary
-           ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
+        {/* RIGHT: overview and where the money is */}
+        <aside className="hidden xl:flex flex-col gap-6 xl:col-span-3 sticky top-20">
           <RailSection title="Overview">
-            <RailStat label="Active bookings" value={activeCount} />
-            <RailStat label="Completed bookings" value={completedCount} />
-            <RailStat label="Total volume" value={`${totalValue} USDC`} emphasis />
+            <RailStat label="Need your action" value={overview.needsAction} emphasis={overview.needsAction > 0} />
+            <RailStat label="Active" value={overview.active} />
+            <RailStat label="Completed" value={overview.completed} />
           </RailSection>
 
-          <EscrowNote />
+          <RailSection title="Escrow">
+            {overview.heldAsClient > 0 && <RailStat label="Held for your bookings" value={formatMoney(overview.heldAsClient)} emphasis />}
+            {overview.incomingAsCreator > 0 && <RailStat label="Due to you on approval" value={formatMoney(overview.incomingAsCreator)} emphasis />}
+            <RailText className="mt-1">
+              Clients fund escrow after a creator accepts. The money stays reserved in the client's wallet and is released to the
+              creator only when the client approves the work. Funds in escrow are not part of your available balance.
+            </RailText>
+            <RailLink href="/wallet">See balances and transactions in Wallet</RailLink>
+          </RailSection>
         </aside>
-
       </div>
 
       {/* New Booking Modal (when navigating with ?creator=...) */}
@@ -489,24 +411,29 @@ export function Bookings() {
         />
       )}
 
-      {/* Cancel Booking Confirmation Modal (Type A: Centered Modal on both mobile & desktop) */}
+      {/* Cancel confirmation */}
       <ConfirmationModal
-        isOpen={!!cancellingBookingId}
-        onClose={() => !isCancelling && setCancellingBookingId(null)}
+        isOpen={!!cancellingBooking}
+        onClose={() => !isCancelling && setCancellingBooking(null)}
         onConfirm={handleConfirmCancel}
         title="Cancel this booking?"
         description={
           <div className="space-y-3 pt-1 text-left">
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Cancelling will stop this project and notify the other party.
+            <p className="text-[14px] text-gray-600 dark:text-gray-400">
+              {cancellingBooking?.serviceTitle ? <>"{cancellingBooking.serviceTitle}" will be marked as cancelled. </> : null}
+              No payment has been taken for this booking, so nothing is refunded. This cannot be undone.
             </p>
-            <input
-              type="text"
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="Reason for cancellation (optional)"
-              className="w-full text-[16px] px-0 py-2 border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none bg-transparent text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-colors"
-            />
+            <label className="block">
+              <span className="sr-only">Reason for cancelling (optional)</span>
+              <input
+                type="text"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Reason (optional)"
+                maxLength={300}
+                className="w-full text-[16px] px-0 py-2 border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none bg-transparent text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-colors"
+              />
+            </label>
           </div>
         }
         confirmLabel="Cancel booking"

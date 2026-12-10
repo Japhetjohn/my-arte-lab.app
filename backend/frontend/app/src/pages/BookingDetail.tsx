@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -51,7 +51,21 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { AppSidebar, RailSection, RailStat, RailText, RailAvatar } from '@/components/layout/Rail';
+import { AppSidebar, RailSection, RailStat, RailAvatar } from '@/components/layout/Rail';
+import { BookingStatusPill } from '@/components/booking/BookingStatusPill';
+import { formatCategory } from '@/lib/formatCategory';
+import {
+  bookingRole,
+  bookingTiming,
+  escrowView,
+  formatDate,
+  formatMoney,
+  hasActiveCounter as bookingHasActiveCounter,
+  priceBreakdown,
+  priceForRole,
+  statusView,
+  TRANSACTION_LABEL,
+} from '@/lib/bookingStatus';
 
 interface BookingDetailProps {
   bookingId?: string;
@@ -72,8 +86,16 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
   // Escrow Funding Modal state
   const [isFundingModalOpen, setIsFundingModalOpen] = useState(false);
   const [walletAvailableBalance, setWalletAvailableBalance] = useState<number | null>(null);
+  const [walletEscrowBalance, setWalletEscrowBalance] = useState<number | null>(null);
+  const [walletCheckFailed, setWalletCheckFailed] = useState(false);
   const [isLoadingWallet, setIsLoadingWallet] = useState(false);
   const [isSubmittingFunding, setIsSubmittingFunding] = useState(false);
+  const [fundingError, setFundingError] = useState('');
+  // Refs as well as state: two fast clicks can fire before React re-renders the disabled button,
+  // and a second payment/release request must never be sent.
+  const fundingInFlight = useRef(false);
+  const approvalInFlight = useRef(false);
+  const [approvalError, setApprovalError] = useState('');
 
   // Submission Modal state
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
@@ -116,18 +138,27 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
     }
   }, [id]);
 
-  // Check URL query parameters for direct modal triggers (e.g., ?action=submit or ?action=review)
+  // ?action=submit|review|fund opens the matching dialog once the booking has loaded, and only when
+  // that action is permitted for this person and status (the server re-checks every action anyway).
+  const [urlActionHandled, setUrlActionHandled] = useState(false);
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const action = params.get('action');
-      if (action === 'submit') {
-        setIsSubmitModalOpen(true);
-      } else if (action === 'review') {
-        setIsApprovalModalOpen(true);
-      }
+    if (!booking || urlActionHandled || typeof window === 'undefined') return;
+    setUrlActionHandled(true);
+    const action = new URLSearchParams(window.location.search).get('action');
+    if (!action) return;
+    const role = bookingRole(booking, user?.id);
+    const counter = bookingHasActiveCounter(booking);
+    if (action === 'submit' && role === 'creator' && ['confirmed', 'in_progress'].includes(booking.status)) {
+      setIsSubmitModalOpen(true);
+    } else if (action === 'review' && role === 'client' && (booking.status === 'delivered' || (booking.status === 'completed' && !booking.review))) {
+      setApprovalError('');
+      setIsApprovalModalOpen(true);
+    } else if (action === 'fund' && role === 'client' && booking.status === 'awaiting_payment' && !counter) {
+      openFunding();
     }
-  }, []);
+    // openFunding is stable for this purpose; run once per load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking, urlActionHandled, user?.id]);
 
   const fetchBookingDetails = async () => {
     try {
@@ -144,17 +175,32 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
     }
   };
 
+  // GET /wallet returns { data: { wallet: { availableBalance, escrowBalance, ... } } }. An unknown balance
+  // stays null (never shown as 0): the server re-checks the balance when the payment is submitted.
   const fetchWalletBalance = async () => {
     setIsLoadingWallet(true);
+    setWalletCheckFailed(false);
     try {
       const res = await api.get('/wallet');
-      const avail = res.data?.availableBalance ?? res.data?.data?.availableBalance ?? res.data?.balance ?? 0;
-      setWalletAvailableBalance(parseFloat(Number(avail).toFixed(2)));
+      const wallet = res.data?.data?.wallet;
+      const avail = Number(wallet?.availableBalance);
+      setWalletAvailableBalance(Number.isFinite(avail) ? Math.floor(avail * 100) / 100 : null);
+      const held = Number(wallet?.escrowBalance);
+      setWalletEscrowBalance(Number.isFinite(held) ? held : null);
+      if (!Number.isFinite(avail)) setWalletCheckFailed(true);
     } catch {
-      setWalletAvailableBalance(0);
+      setWalletAvailableBalance(null);
+      setWalletEscrowBalance(null);
+      setWalletCheckFailed(true);
     } finally {
       setIsLoadingWallet(false);
     }
+  };
+
+  const openFunding = () => {
+    setFundingError('');
+    fetchWalletBalance();
+    setIsFundingModalOpen(true);
   };
 
   const isClient = user?.id === booking?.client?._id;
@@ -163,17 +209,23 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
   // Escrow Funding
   const handleConfirmFunding = async () => {
-    if (!booking) return;
+    if (!booking || fundingInFlight.current) return;
+    fundingInFlight.current = true;
     try {
       setIsSubmittingFunding(true);
+      setFundingError('');
+      // Success is only shown after the server confirms the escrow payment was recorded.
       await bookingWorkflowService.payBooking(booking._id);
-      toast.success('Funds deposited into escrow. The creator has been notified to begin work.');
+      toast.success(`Payment confirmed. ${formatMoney(booking.amount, booking.currency)} is now held in escrow.`);
       setIsFundingModalOpen(false);
       fetchBookingDetails();
     } catch (err: any) {
-      const msg = err.response?.data?.error || err.response?.data?.message || "We couldn't fund escrow. Please try again.";
-      toast.error(msg);
+      const msg = err.response
+        ? err.response?.data?.error || err.response?.data?.message || 'The payment was not completed.'
+        : 'No connection to MyArteLab. The payment was not sent; check your connection and try again.';
+      setFundingError(`${msg.replace(/\.?$/, '.')} Nothing was charged.`);
     } finally {
+      fundingInFlight.current = false;
       setIsSubmittingFunding(false);
     }
   };
@@ -351,20 +403,34 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
   // Client Approves Project & Releases Escrow
   const handleApproveProject = async () => {
-    if (!booking) return;
+    if (!booking || approvalInFlight.current) return;
+    approvalInFlight.current = true;
+    const releasing = booking.status === 'delivered';
     try {
       setIsSubmittingApproval(true);
-      await bookingWorkflowService.approveAndComplete(booking._id, {
+      setApprovalError('');
+      // Errors propagate from the service: success is only shown once the server confirms.
+      const updated = await bookingWorkflowService.approveAndComplete(booking._id, {
         rating,
         comment: reviewComment.trim(),
       });
 
-      toast.success('Deliverables approved. Funds released to the creator.');
+      if (!releasing) {
+        toast.success('Review saved. Thank you.');
+      } else if (updated?.paymentStatus === 'released') {
+        toast.success(`Approved. ${formatMoney(updated.creatorAmount ?? priceBreakdown(booking).net, booking.currency)} was released to ${booking.creator.name}.`);
+      } else {
+        toast.success('Approved. The booking is complete.');
+      }
       setIsApprovalModalOpen(false);
       fetchBookingDetails();
     } catch (err: any) {
-      toast.error(err.response?.data?.error || "We couldn't approve the project.");
+      const msg = err.response
+        ? err.response?.data?.error || 'The approval was not completed.'
+        : 'No connection to MyArteLab. Nothing was released; check your connection and try again.';
+      setApprovalError(releasing ? `${msg.replace(/\.?$/, '.')} The payment is still held in escrow.` : msg);
     } finally {
+      approvalInFlight.current = false;
       setIsSubmittingApproval(false);
     }
   };
@@ -392,6 +458,16 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
       </div>
     );
   }
+
+  // Shared status / price / escrow presentation (same wording as the bookings list)
+  const role = bookingRole(booking, user?.id);
+  const view = statusView(booking, role);
+  const price = priceForRole(booking, role);
+  const breakdown = priceBreakdown(booking);
+  const timing = bookingTiming(booking);
+  const escrow = escrowView(booking, role);
+  const transactions = booking.transactions || [];
+  const showStepper = !['cancelled', 'disputed'].includes(booking.status);
 
   // Stepper phase mapping (5 unified phases)
   const getTimelineSteps = () => {
@@ -454,66 +530,67 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
   const isLongDescription = (booking.serviceDescription || '').length > 240;
   const deliverablesCount = deliverables.length;
 
-  const getStatusBadge = () => {
-    const isRevision = !!(booking.revisionRequests && booking.revisionRequests.length > 0) && booking.status === 'in_progress';
-    if (hasActiveCounterOffer) {
-      return {
-        label: isClient ? 'Counter offer received' : 'Counter offer sent',
-        className: 'bg-purple-100 text-[#9747FF] dark:bg-purple-950/60 dark:text-purple-300',
-      };
-    }
-    if (isRevision) {
-      return {
-        label: 'Revision requested',
-        className: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-      };
-    }
-    switch (booking.status) {
-      case 'pending':
-        return {
-          label: 'Pending response',
-          className: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
-        };
-      case 'awaiting_payment':
-        return {
-          label: 'Awaiting escrow funding',
-          className: 'bg-purple-100 text-[#9747FF] dark:bg-purple-950/60 dark:text-purple-300',
-        };
-      case 'confirmed':
-      case 'in_progress':
-        return {
-          label: 'In progress',
-          className: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
-        };
-      case 'delivered':
-        return {
-          label: 'Delivered — in review',
-          className: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-        };
-      case 'completed':
-        return {
-          label: 'Completed',
-          className: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-        };
-      case 'cancelled':
-        return {
-          label: 'Cancelled',
-          className: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-        };
-      case 'disputed':
-        return {
-          label: 'Disputed',
-          className: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
-        };
-      default:
-        return {
-          label: booking.status,
-          className: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
-        };
-    }
+  /** Price, fee, where the money is, and the user's own transaction records for this booking. */
+  const renderPaymentSummary = (rail: boolean) => {
+    const cur = booking.currency;
+    const body = (
+      <div className="space-y-3" data-testid={rail ? 'payment-summary-rail' : 'payment-summary'}>
+        <dl className="space-y-1.5 text-[14px]">
+          <div className="flex justify-between gap-3">
+            <dt className="text-gray-600 dark:text-gray-400">Booking price</dt>
+            <dd className="font-semibold text-gray-900 dark:text-gray-100">{formatMoney(breakdown.total, cur)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-gray-600 dark:text-gray-400">Platform fee ({breakdown.rate}%)</dt>
+            <dd className="text-gray-800 dark:text-gray-200">{formatMoney(breakdown.fee, cur)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-gray-600 dark:text-gray-400">{role === 'creator' ? 'You receive' : 'Creator receives'}</dt>
+            <dd className="text-gray-800 dark:text-gray-200">{formatMoney(breakdown.net, cur)}</dd>
+          </div>
+        </dl>
+        <div className="pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
+          <p className="text-[14px] font-semibold text-gray-900 dark:text-gray-100">{escrow.label}</p>
+          <p className="text-[14px] text-gray-600 dark:text-gray-400 leading-snug">{escrow.detail}</p>
+        </div>
+        {transactions.length > 0 && (
+          <div className="pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
+            <p className="text-[14px] font-semibold text-gray-900 dark:text-gray-100">Your transactions</p>
+            <ul className="mt-1 space-y-2">
+              {transactions.map((t) => (
+                <li key={t.transactionId} className="text-[14px]">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-gray-700 dark:text-gray-300">{TRANSACTION_LABEL[t.type] || formatCategory(t.type)}</span>
+                    <span className="font-medium text-gray-900 dark:text-gray-100">
+                      {t.type === 'payment' ? '−' : '+'}
+                      {formatMoney(t.amount, t.currency)}
+                    </span>
+                  </div>
+                  <div className="text-[12px] text-gray-500 dark:text-gray-400">
+                    {formatCategory(t.status)} · {formatDate(t.completedAt || t.createdAt)} ·{' '}
+                    <span className="font-mono break-all">{t.transactionId}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p className="text-[12px] text-gray-500 dark:text-gray-400">
+          Booking reference <span className="font-mono break-all">{booking.bookingId || booking._id}</span>
+        </p>
+        <a href="/wallet" className="inline-flex items-center min-h-[40px] text-[14px] font-medium text-[#9747FF] hover:underline">
+          View balances and history in Wallet
+        </a>
+      </div>
+    );
+    if (rail) return <RailSection title="Payment & escrow">{body}</RailSection>;
+    return (
+      <section aria-label="Payment and escrow" className="rounded-xl border border-[#DADDE1] dark:border-[#2f3032] p-3">
+        <h3 className="text-[14px] font-bold text-gray-500 dark:text-gray-400 mb-2">Payment &amp; escrow</h3>
+        {body}
+      </section>
+    );
   };
-
-  const statusBadge = getStatusBadge();
 
   const renderStatusAction = () => {
     // 1. Creator - Pending request
@@ -599,10 +676,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           </div>
           <Button
             size="sm"
-            onClick={() => {
-              fetchWalletBalance();
-              setIsFundingModalOpen(true);
-            }}
+            onClick={openFunding}
             className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs flex items-center gap-1.5 cursor-pointer"
           >
             <Lock className="w-3.5 h-3.5" />
@@ -658,7 +732,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <div className="flex items-center gap-2 flex-wrap">
             <Button
               size="sm"
-              onClick={() => setIsApprovalModalOpen(true)}
+              onClick={() => { setApprovalError(''); setIsApprovalModalOpen(true); }}
               className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
             >
               Approve &amp; release funds
@@ -686,7 +760,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           </div>
           <Button
             size="sm"
-            onClick={() => setIsApprovalModalOpen(true)}
+            onClick={() => { setApprovalError(''); setIsApprovalModalOpen(true); }}
             className="h-[56px] px-4 text-[16px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-2xs cursor-pointer"
           >
             <Star className="w-3.5 h-3.5 mr-1 fill-current" />
@@ -696,7 +770,29 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
       );
     }
 
-    return null;
+    // Everything else: say what happens next (waiting, done, cancelled, disputed, creator in progress).
+    return (
+      <div
+        className={cn(
+          'pt-2 p-3 rounded-xl border text-[15px] flex flex-wrap items-center justify-between gap-3',
+          view.tone === 'alert'
+            ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 text-rose-900 dark:text-rose-200'
+            : 'border-[#DADDE1] dark:border-[#2f3032] bg-gray-50/60 dark:bg-white/[0.02] text-gray-700 dark:text-gray-300'
+        )}
+        data-testid="next-step"
+      >
+        <p>{view.next}</p>
+        {view.action === 'submit' && role === 'creator' && (
+          <Button
+            size="sm"
+            onClick={() => setIsSubmitModalOpen(true)}
+            className="h-[44px] px-4 text-[15px] font-semibold rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white cursor-pointer"
+          >
+            {view.actionLabel}
+          </Button>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -748,78 +844,72 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               SECTION A: BOOKING SUMMARY & STATUS (Compact, Status-Aware, Contextual)
              ========================================================================= */}
           <div className="pb-5 border-b border-[#DADDE1] dark:border-[#2f3032] space-y-4">
-            {/* Creator Identity & Metadata */}
-            <div className="flex items-center gap-3">
-              <a
-                href={`/creators/${booking.creator._id}`}
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/40 shrink-0 hover:opacity-90 transition-opacity"
-              >
-                {booking.creator.avatar ? (
-                  <img src={getAvatarUrl(booking.creator.avatar)} alt={booking.creator.name} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center font-bold text-[#9747FF] text-sm">
-                    {(booking.creator.name || 'C')[0]?.toUpperCase()}
+            {/* The other party */}
+            {(() => {
+              const other = role === 'creator' ? booking.client : booking.creator;
+              const otherRole = role === 'creator' ? 'Client' : 'Creator';
+              const profileHref = role === 'creator' ? undefined : `/creators/${booking.creator._id}`;
+              const avatar = (
+                <span className="w-11 h-11 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 shrink-0 flex items-center justify-center font-semibold text-gray-700 dark:text-gray-200">
+                  {other?.avatar ? <img src={getAvatarUrl(other.avatar)} alt="" className="w-full h-full object-cover" /> : (other?.name || 'U')[0]?.toUpperCase()}
+                </span>
+              );
+              return (
+                <div className="flex items-center gap-3">
+                  {profileHref ? <a href={profileHref} aria-hidden="true" tabIndex={-1}>{avatar}</a> : avatar}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {profileHref ? (
+                        <a href={profileHref} className="font-semibold text-[16px] text-gray-900 dark:text-gray-100 hover:text-[#9747FF] truncate">
+                          {other?.name}
+                        </a>
+                      ) : (
+                        <span className="font-semibold text-[16px] text-gray-900 dark:text-gray-100 truncate">{other?.name}</span>
+                      )}
+                      {other?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
+                      <span className="text-[13px] text-gray-500 dark:text-gray-400">· {otherRole}</span>
+                    </div>
+                    <p className="text-[14px] text-gray-500 dark:text-gray-400">Requested {formatDate(booking.createdAt)}</p>
                   </div>
-                )}
-              </a>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <a
-                    href={`/creators/${booking.creator._id}`}
-                    className="font-bold text-sm sm:text-base text-gray-900 dark:text-gray-100 hover:text-[#9747FF] transition-colors truncate"
-                  >
-                    {booking.creator.name}
-                  </a>
-                  {booking.creator.isVerified && <VerifiedBadge className="w-4 h-4" showTooltip={false} />}
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] border border-purple-200/50 dark:border-purple-800/40">
-                    Creator
-                  </span>
                 </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Created on {new Date(booking.createdAt).toLocaleDateString()}
-                </p>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Project Title & Category */}
             <div className="space-y-1">
-              <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                {booking.category}
+              <span className="text-[14px] font-medium text-gray-500 dark:text-gray-400">
+                {formatCategory(booking.category)}
               </span>
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 tracking-tight leading-snug">
                 {booking.serviceTitle}
               </h1>
             </div>
 
-            {/* Key Metrics in One Compact Clean Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 border-y border-[#DADDE1] dark:border-[#2f3032]">
+            {/* Key facts */}
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 border-y border-[#DADDE1] dark:border-[#2f3032]">
               <div>
-                <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">Status</span>
-                <span className={cn('inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full mt-0.5 capitalize', statusBadge.className)}>
-                  {statusBadge.label}
-                </span>
+                <dt className="text-[13px] text-gray-500 dark:text-gray-400">Status</dt>
+                <dd className="mt-1"><BookingStatusPill label={view.label} tone={view.tone} /></dd>
               </div>
               <div>
-                <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">Agreed budget</span>
-                <span className="text-sm font-bold text-gray-900 dark:text-gray-100 mt-0.5 block">
-                  {booking.amount} {booking.currency}
-                </span>
+                <dt className="text-[13px] text-gray-500 dark:text-gray-400">{price.label}</dt>
+                <dd className="mt-0.5 text-[15px] font-semibold text-gray-900 dark:text-gray-100">{price.value}</dd>
+                {price.detail && <dd className="text-[12px] text-gray-500 dark:text-gray-400">{price.detail}</dd>}
               </div>
               <div>
-                <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">Target completion</span>
-                <span className="text-xs font-semibold text-gray-800 dark:text-gray-200 mt-0.5 block">
-                  {new Date(booking.endDate).toLocaleDateString()}
-                </span>
+                <dt className="text-[13px] text-gray-500 dark:text-gray-400">Timing</dt>
+                <dd className={cn('mt-0.5 text-[14px] font-medium', timing.overdue ? 'text-rose-700 dark:text-rose-300' : 'text-gray-800 dark:text-gray-200')}>
+                  {timing.text || '—'}
+                </dd>
               </div>
               <div>
-                <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">Deliverables</span>
-                <span className="text-xs font-semibold text-gray-800 dark:text-gray-200 mt-0.5 block">
-                  {deliverablesCount} item{deliverablesCount === 1 ? '' : 's'}
-                </span>
+                <dt className="text-[13px] text-gray-500 dark:text-gray-400">Payment</dt>
+                <dd className="mt-0.5 text-[14px] font-medium text-gray-800 dark:text-gray-200">{escrow.label}</dd>
               </div>
-            </div>
+            </dl>
 
-            {/* Milestone Progress Tracker */}
+            {/* Milestone Progress Tracker (forward path only: hidden for cancelled / disputed bookings) */}
+            {showStepper && (
             <div className="space-y-3 pt-1">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -890,17 +980,14 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               </div>
             </div>
 
+            )}
+
             {/* Contextual Action Callout (Display only the action relevant to current status) */}
             {renderStatusAction()}
 
-            {/* Mobile Escrow Protection Indicator (visible only on mobile/tablet) */}
-            <div className="lg:hidden flex items-center gap-2 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-[#DADDE1] dark:border-[#2f3032] text-xs">
-              <ShieldCheck className="w-4 h-4 text-[#9747FF] shrink-0" />
-              <span className="text-gray-600 dark:text-gray-400 font-medium">
-                {booking.paymentStatus === 'paid'
-                  ? (booking.status === 'completed' ? 'Escrow released to creator' : 'Escrow funded: payment held securely')
-                  : (booking.status === 'awaiting_payment' ? 'Escrow deposit required' : 'Escrow pending proposal acceptance')}
-              </span>
+            {/* Payment & escrow summary on small screens (the right rail shows it on desktop) */}
+            <div className="lg:hidden">
+              {renderPaymentSummary(false)}
             </div>
           </div>
 
@@ -987,7 +1074,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               <h3 className="font-bold text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Deliverables &amp; submissions ({deliverablesCount})
               </h3>
-              {isCreator && ['in_progress', 'confirmed', 'delivered'].includes(booking.status) && (
+              {isCreator && ['in_progress', 'confirmed'].includes(booking.status) && (
                 <Button
                   size="sm"
                   onClick={() => setIsSubmitModalOpen(true)}
@@ -1174,26 +1261,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             </div>
           </RailSection>
 
-          <RailSection title="Payment">
-            <RailStat label="Agreed budget" value={`${booking.amount} ${booking.currency}`} emphasis />
-            <RailStat
-              label="Platform fee (10%)"
-              value={`${booking.platformFee || (booking.amount * 0.1).toFixed(2)} ${booking.currency}`}
-            />
-            <RailStat
-              label="Creator earnings"
-              value={`${booking.creatorAmount || (booking.amount * 0.9).toFixed(2)} ${booking.currency}`}
-            />
-            <RailText className="mt-2">
-              {booking.paymentStatus === 'paid'
-                ? booking.status === 'completed'
-                  ? 'Escrow released to the creator.'
-                  : 'Payment is held in escrow.'
-                : booking.status === 'awaiting_payment'
-                  ? 'Escrow deposit required.'
-                  : 'Escrow starts once the proposal is accepted.'}
-            </RailText>
-          </RailSection>
+          {renderPaymentSummary(true)}
 
           <RailSection title="Dates">
             <RailStat label="Start" value={new Date(booking.startDate).toLocaleDateString()} />
@@ -1209,146 +1277,121 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           MODALS & DRAWERS (Responsive mobile Drawer / desktop Dialog)
          ========================================================================= */}
 
-      {/* 1. Escrow Funding Modal */}
-      {isMobile ? (
-        <Drawer open={isFundingModalOpen} onOpenChange={setIsFundingModalOpen}>
-          <DrawerContent className="p-4 bg-white dark:bg-[#18191a] border-[#DADDE1] dark:border-[#2f3032]">
-            <DrawerHeader className="text-left pb-3 border-b border-[#DADDE1] dark:border-[#2f3032]">
-              <DrawerTitle className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                <Lock className="w-4 h-4 text-[#9747FF]" />
-                <span>Fund escrow</span>
-              </DrawerTitle>
-              <DrawerDescription className="text-xs text-gray-500">
-                Deposit payment for "{booking.serviceTitle}" into escrow.
-              </DrawerDescription>
-            </DrawerHeader>
-
-            <div className="py-4 space-y-4">
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1 border-b border-[#DADDE1]/60 dark:border-[#2f3032]">
-                  <span className="text-gray-500">Creator:</span>
-                  <span className="font-semibold text-gray-900 dark:text-gray-100">{booking.creator.name}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-[#DADDE1]/60 dark:border-[#2f3032]">
-                  <span className="text-gray-500">Escrow deposit:</span>
-                  <span className="font-bold text-gray-900 dark:text-gray-100">{booking.amount} {booking.currency}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-[#DADDE1]/60 dark:border-[#2f3032]">
-                  <span className="text-gray-500">Available wallet balance:</span>
-                  <span className="font-semibold text-[#9747FF]">
-                    {isLoadingWallet ? 'Checking...' : `${walletAvailableBalance ?? 0} ${booking.currency}`}
-                  </span>
-                </div>
+      {/* 1. Escrow Funding — everything the client needs before committing money */}
+      {(() => {
+        const cur = booking.currency;
+        const short = walletAvailableBalance !== null && walletAvailableBalance < booking.amount;
+        const body = (
+          <div className="space-y-4" data-testid="funding-body">
+            <dl className="space-y-1.5 text-[15px]">
+              <div className="flex justify-between gap-3">
+                <dt className="text-gray-600 dark:text-gray-400">You pay into escrow</dt>
+                <dd className="font-bold text-gray-900 dark:text-gray-100">{formatMoney(breakdown.total, cur)}</dd>
               </div>
-
-              {walletAvailableBalance !== null && walletAvailableBalance < booking.amount ? (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs space-y-2">
-                  <p>Your available wallet balance is less than the required {booking.amount} {booking.currency}.</p>
-                  <Button
-                    size="sm"
-                    onClick={() => (window.location.href = '/wallet')}
-                    className="min-h-[44px] w-full rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold"
-                  >
-                    Add funds to wallet
-                  </Button>
+              <div className="flex justify-between gap-3 text-[14px]">
+                <dt className="text-gray-500 dark:text-gray-400">{booking.creator.name} receives on approval</dt>
+                <dd className="text-gray-800 dark:text-gray-200">{formatMoney(breakdown.net, cur)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 text-[14px]">
+                <dt className="text-gray-500 dark:text-gray-400">Platform fee ({breakdown.rate}%, included)</dt>
+                <dd className="text-gray-800 dark:text-gray-200">{formatMoney(breakdown.fee, cur)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 pt-1.5 border-t border-[#DADDE1] dark:border-[#2f3032]">
+                <dt className="text-gray-600 dark:text-gray-400">Your available balance</dt>
+                <dd className="font-semibold text-gray-900 dark:text-gray-100" aria-live="polite">
+                  {isLoadingWallet ? 'Checking…' : walletAvailableBalance !== null ? formatMoney(walletAvailableBalance, cur) : 'Unavailable'}
+                </dd>
+              </div>
+              {walletEscrowBalance !== null && walletEscrowBalance > 0 && (
+                <div className="flex justify-between gap-3 text-[14px]">
+                  <dt className="text-gray-500 dark:text-gray-400">Already held in escrow</dt>
+                  <dd className="text-gray-800 dark:text-gray-200">{formatMoney(walletEscrowBalance, cur)}</dd>
                 </div>
-              ) : (
-                <p className="text-xs text-gray-500 leading-relaxed">
-                  Funds will be moved from your wallet to escrow and only released to the creator when you approve the final deliverables.
-                </p>
               )}
+            </dl>
 
-              <div className="flex items-center gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setIsFundingModalOpen(false)}
-                  disabled={isSubmittingFunding}
-                  className="min-h-[44px] flex-1 rounded-[10px] text-[15px] border-[#DADDE1] dark:border-[#2f3032]"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleConfirmFunding}
-                  disabled={isSubmittingFunding || (walletAvailableBalance !== null && walletAvailableBalance < booking.amount)}
-                  className="min-h-[44px] flex-1 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold"
-                >
-                  {isSubmittingFunding ? <Spinner size="sm" variant="white" className="mr-1" /> : <Lock className="w-3.5 h-3.5 mr-1" />}
-                  Deposit into escrow
-                </Button>
-              </div>
-            </div>
-          </DrawerContent>
-        </Drawer>
-      ) : (
-        <Dialog open={isFundingModalOpen} onOpenChange={setIsFundingModalOpen}>
-          <DialogContent className="max-w-md bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] p-5 rounded-2xl">
-            <DialogHeader className="pb-3 border-b border-[#DADDE1] dark:border-[#2f3032]">
-              <DialogTitle className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                <Lock className="w-4 h-4 text-[#9747FF]" />
-                <span>Fund escrow</span>
-              </DialogTitle>
-              <DrawerDescription className="text-xs text-gray-500">
-                Deposit payment for "{booking.serviceTitle}" into escrow.
-              </DrawerDescription>
-            </DialogHeader>
+            {walletCheckFailed && !isLoadingWallet && (
+              <p className="text-[14px] text-gray-600 dark:text-gray-400">
+                We couldn't check your balance right now. You can still continue: the payment is checked again before anything moves.
+              </p>
+            )}
 
-            <div className="py-4 space-y-4">
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1 border-b border-[#DADDE1]/60 dark:border-[#2f3032]">
-                  <span className="text-gray-500">Creator:</span>
-                  <span className="font-semibold text-gray-900 dark:text-gray-100">{booking.creator.name}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-[#DADDE1]/60 dark:border-[#2f3032]">
-                  <span className="text-gray-500">Escrow deposit:</span>
-                  <span className="font-bold text-gray-900 dark:text-gray-100">{booking.amount} {booking.currency}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-[#DADDE1]/60 dark:border-[#2f3032]">
-                  <span className="text-gray-500">Available wallet balance:</span>
-                  <span className="font-semibold text-[#9747FF]">
-                    {isLoadingWallet ? 'Checking...' : `${walletAvailableBalance ?? 0} ${booking.currency}`}
-                  </span>
-                </div>
-              </div>
-
-              {walletAvailableBalance !== null && walletAvailableBalance < booking.amount ? (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs space-y-2">
-                  <p>Your available wallet balance is less than the required {booking.amount} {booking.currency}.</p>
-                  <Button
-                    size="sm"
-                    onClick={() => (window.location.href = '/wallet')}
-                    className="min-h-[44px] w-full rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold"
-                  >
-                    Add funds to wallet
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-xs text-gray-500 leading-relaxed">
-                  Funds will be moved from your wallet to escrow and only released to the creator when you approve the final deliverables.
+            {short ? (
+              <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 text-[14px] text-amber-900 dark:text-amber-200 space-y-2">
+                <p>
+                  You need {formatMoney(Math.round((booking.amount - (walletAvailableBalance || 0)) * 100) / 100, cur)} more in your available balance.
+                  Add USDC (Solana) to your wallet, then come back to fund escrow.
                 </p>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setIsFundingModalOpen(false)}
-                  disabled={isSubmittingFunding}
-                  className="min-h-[44px] rounded-[10px] text-[15px] px-4 border-[#DADDE1] dark:border-[#2f3032]"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleConfirmFunding}
-                  disabled={isSubmittingFunding || (walletAvailableBalance !== null && walletAvailableBalance < booking.amount)}
-                  className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
-                >
-                  {isSubmittingFunding ? <Spinner size="sm" variant="white" className="mr-1" /> : <Lock className="w-3.5 h-3.5 mr-1" />}
-                  Deposit into escrow
-                </Button>
+                <a href="/wallet" className="inline-flex items-center justify-center w-full h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold">
+                  Add funds to wallet
+                </a>
               </div>
+            ) : (
+              <ul className="text-[14px] text-gray-600 dark:text-gray-400 space-y-1 list-disc pl-5">
+                <li>{formatMoney(breakdown.total, cur)} is reserved from your available balance and shown as "Held in escrow" in your Wallet.</li>
+                <li>It is released to {booking.creator.name} only when you approve the delivered work.</li>
+                <li>Once funded, you can no longer cancel this booking yourself. If the work needs changes, request a revision.</li>
+              </ul>
+            )}
+
+            {fundingError && (
+              <p role="alert" className="rounded-[10px] border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/30 px-3 py-2 text-[14px] text-red-700 dark:text-red-300">
+                {fundingError}
+              </p>
+            )}
+
+            <div className="flex items-center gap-2 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setIsFundingModalOpen(false)}
+                disabled={isSubmittingFunding}
+                className="min-h-[44px] flex-1 sm:flex-none rounded-[10px] text-[15px] px-4 border-[#DADDE1] dark:border-[#2f3032]"
+              >
+                Not now
+              </Button>
+              <Button
+                onClick={handleConfirmFunding}
+                disabled={isSubmittingFunding || isLoadingWallet || short}
+                className="min-h-[44px] flex-[2] sm:flex-1 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
+              >
+                {isSubmittingFunding ? (
+                  <>
+                    <Spinner size="sm" variant="white" className="mr-1" />
+                    Processing payment…
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-3.5 h-3.5 mr-1" />
+                    Pay {formatMoney(breakdown.total, cur)} into escrow
+                  </>
+                )}
+              </Button>
             </div>
-          </DialogContent>
-        </Dialog>
-      )}
+          </div>
+        );
+        const onOpenChange = (open: boolean) => !isSubmittingFunding && setIsFundingModalOpen(open);
+        return isMobile ? (
+          <Drawer open={isFundingModalOpen} onOpenChange={onOpenChange}>
+            <DrawerContent className="p-4 bg-white dark:bg-[#18191a] border-[#DADDE1] dark:border-[#2f3032] max-h-[92dvh] overflow-y-auto">
+              <DrawerHeader className="text-left px-0 pb-3 border-b border-[#DADDE1] dark:border-[#2f3032]">
+                <DrawerTitle className="text-[17px] font-bold text-gray-900 dark:text-gray-100">Fund escrow</DrawerTitle>
+                <DrawerDescription className="text-[14px] text-gray-500">For "{booking.serviceTitle}"</DrawerDescription>
+              </DrawerHeader>
+              <div className="py-4">{body}</div>
+            </DrawerContent>
+          </Drawer>
+        ) : (
+          <Dialog open={isFundingModalOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="max-w-md bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] p-5 rounded-2xl">
+              <DialogHeader className="pb-3 border-b border-[#DADDE1] dark:border-[#2f3032]">
+                <DialogTitle className="text-[17px] font-bold text-gray-900 dark:text-gray-100">Fund escrow</DialogTitle>
+                <DialogDescription className="text-[14px] text-gray-500">For "{booking.serviceTitle}"</DialogDescription>
+              </DialogHeader>
+              <div className="pt-2">{body}</div>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
 
       {/* 2. Creator Submit Deliverables Modal */}
       <Dialog open={isSubmitModalOpen} onOpenChange={setIsSubmitModalOpen}>
@@ -1506,14 +1549,32 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         <DialogContent className="max-w-md rounded-2xl bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] p-5">
           <DialogHeader className="pb-3 border-b border-[#DADDE1] dark:border-[#2f3032]">
             <DialogTitle className="text-base font-bold text-gray-900 dark:text-gray-100">
-              Approve deliverables &amp; release payment
+              {booking.status === 'delivered' ? 'Approve and release payment' : `Review ${booking.creator.name}`}
             </DialogTitle>
-            <DialogDescription className="text-xs text-gray-500">
-              Confirm that the deliverables meet your requirements. Escrow funds will be released to {booking.creator.name}.
+            <DialogDescription className="text-[14px] text-gray-500">
+              {booking.status === 'delivered'
+                ? 'Only approve once the delivered work meets what you agreed. This cannot be undone.'
+                : 'Your rating is shown on their profile.'}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-3">
+            {booking.status === 'delivered' && (
+              <dl className="space-y-1.5 text-[14px] rounded-xl border border-[#DADDE1] dark:border-[#2f3032] p-3" data-testid="release-breakdown">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-gray-600 dark:text-gray-400">Held in escrow</dt>
+                  <dd className="font-semibold text-gray-900 dark:text-gray-100">{formatMoney(breakdown.total, booking.currency)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-gray-600 dark:text-gray-400">Released to {booking.creator.name}</dt>
+                  <dd className="text-gray-900 dark:text-gray-100">{formatMoney(breakdown.net, booking.currency)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-gray-600 dark:text-gray-400">Platform fee ({breakdown.rate}%)</dt>
+                  <dd className="text-gray-900 dark:text-gray-100">{formatMoney(breakdown.fee, booking.currency)}</dd>
+                </div>
+              </dl>
+            )}
             {/* Interactive Stars */}
             <div className="space-y-2 text-center py-2">
               <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
@@ -1525,7 +1586,9 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                     key={star}
                     type="button"
                     onClick={() => setRating(star)}
-                    className="p-1 hover:scale-110 transition-transform cursor-pointer"
+                    aria-label={`${star} star${star === 1 ? '' : 's'}`}
+                    aria-pressed={star === rating}
+                    className="w-[44px] h-[44px] flex items-center justify-center rounded-full hover:scale-110 transition-transform cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
                   >
                     <Star
                       className={cn(
@@ -1560,6 +1623,12 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               />
             </div>
 
+            {approvalError && (
+              <p role="alert" className="rounded-[10px] border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/30 px-3 py-2 text-[14px] text-red-700 dark:text-red-300">
+                {approvalError}
+              </p>
+            )}
+
             <div className="flex justify-end gap-2 pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
               <Button
                 variant="outline"
@@ -1577,7 +1646,9 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 className="min-h-[44px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold px-5"
               >
                 {isSubmittingApproval ? <Spinner size="sm" variant="white" className="mr-1" /> : <CheckCircle2 className="w-3.5 h-3.5 mr-1" />}
-                Approve and release payment
+                {isSubmittingApproval
+                  ? booking.status === 'delivered' ? 'Releasing…' : 'Saving…'
+                  : booking.status === 'delivered' ? `Approve and release ${formatMoney(breakdown.net, booking.currency)}` : 'Submit review'}
               </Button>
             </div>
           </div>
@@ -1622,6 +1693,12 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                   className="h-[56px] pl-6 text-[16px] font-semibold"
                 />
               </div>
+              {Number(counterAmount) > 0 && (
+                <p className="text-[14px] text-gray-600 dark:text-gray-400" aria-live="polite">
+                  You would receive {formatMoney(Math.round(Number(counterAmount) * (100 - breakdown.rate)) / 100, booking.currency)} after the{' '}
+                  {breakdown.rate}% platform fee. The client must accept the new price before paying.
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
