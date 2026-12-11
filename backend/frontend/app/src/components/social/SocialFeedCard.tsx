@@ -761,7 +761,8 @@ export function SocialFeedCard({
         <button
           type="button"
           onClick={() => setShowComments((prev) => !prev)}
-          className="font-medium text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors cursor-pointer"
+          className="inline-flex items-center min-h-[44px] -my-3 px-2 -mr-2 font-medium text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors cursor-pointer"
+          aria-expanded={showComments}
         >
           {commentsCount > 0
             ? `${formatCount(commentsCount)} ${commentsCount === 1 ? 'comment' : 'comments'}`

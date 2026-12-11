@@ -328,7 +328,7 @@ export function Creators() {
 
                       <div className="flex-1 min-w-0 sm:flex sm:items-start sm:gap-4">
                         <div className="flex-1 min-w-0">
-                          <a href={profileUrl} className="inline-flex items-center gap-1.5 max-w-full group">
+                          <a href={profileUrl} className="inline-flex items-center gap-1.5 max-w-full min-h-[32px] -my-1 group">
                             <span className="text-[16px] font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:underline">{name}</span>
                             {creator.isVerified && <VerifiedBadge size="md" showTooltip={false} />}
                           </a>

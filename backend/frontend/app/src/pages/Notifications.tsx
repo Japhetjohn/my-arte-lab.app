@@ -265,7 +265,7 @@ export function Notifications() {
            ========================================================================= */}
         <main className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto flex flex-col pb-16">
           {/* Header */}
-          <div className="px-4 pt-2 pb-3 flex items-center justify-between border-b border-[#DADDE1] dark:border-[#2f3032]">
+          <div className="px-4 pt-2 pb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[#DADDE1] dark:border-[#2f3032]">
             <div className="flex items-center gap-2.5">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
                 Notifications
@@ -276,13 +276,13 @@ export function Notifications() {
                 </Badge>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-1 -mx-2.5">
               {unreadCount > 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={markAllAsRead}
-                  className="h-[56px] px-2.5 text-[16px] font-medium text-gray-600 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF]"
+                  className="h-[44px] px-2.5 text-[15px] font-medium text-gray-600 dark:text-gray-300 hover:text-[#9747FF] dark:hover:text-[#9747FF]"
                   title="Mark all as read"
                 >
                   <CheckCheck className="w-3.5 h-3.5 mr-1 text-[#9747FF]" />
@@ -294,7 +294,7 @@ export function Notifications() {
                   variant="ghost"
                   size="sm"
                   onClick={deleteAllRead}
-                  className="h-[56px] px-2.5 text-[16px] font-medium text-gray-500 dark:text-gray-400 hover:text-rose-600"
+                  className="h-[44px] px-2.5 text-[15px] font-medium text-gray-500 dark:text-gray-400 hover:text-rose-600"
                   title="Clear read notifications"
                 >
                   <Trash2 className="w-3.5 h-3.5 mr-1" />
@@ -306,7 +306,7 @@ export function Notifications() {
                   variant="ghost"
                   size="sm"
                   onClick={clearAllNotifications}
-                  className="h-[56px] px-2.5 text-[16px] font-medium text-gray-500 dark:text-gray-400 hover:text-rose-600"
+                  className="h-[44px] px-2.5 text-[15px] font-medium text-gray-500 dark:text-gray-400 hover:text-rose-600"
                   title="Clear all notifications"
                 >
                   <Trash2 className="w-3.5 h-3.5 mr-1" />
@@ -322,31 +322,31 @@ export function Notifications() {
               <TabsList className="bg-transparent h-11 p-0 flex gap-1 justify-start">
                 <TabsTrigger
                   value="all"
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent h-[44px] px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
                 >
                   All ({notifications.length})
                 </TabsTrigger>
                 <TabsTrigger
                   value="unread"
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent h-[44px] px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
                 >
                   Unread ({unreadCount})
                 </TabsTrigger>
                 <TabsTrigger
                   value="artwork"
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent h-[44px] px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
                 >
                   Artwork ({artworkCount})
                 </TabsTrigger>
                 <TabsTrigger
                   value="bookings"
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent h-[44px] px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
                 >
                   Bookings ({bookingsCount})
                 </TabsTrigger>
                 <TabsTrigger
                   value="messages"
-                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
+                  className="rounded-none border-b-2 border-transparent data-[state=active]:border-[#9747FF] data-[state=active]:text-[#9747FF] data-[state=active]:bg-transparent h-[44px] px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition-colors"
                 >
                   Messages ({messagesCount})
                 </TabsTrigger>
@@ -418,7 +418,7 @@ export function Notifications() {
                                   e.stopPropagation();
                                   markAsRead(notification._id);
                                 }}
-                                className="text-xs text-[#9747FF] hover:underline font-medium inline-flex items-center gap-1"
+                                className="min-h-[44px] -my-2 text-xs text-[#9747FF] hover:underline font-medium inline-flex items-center gap-1"
                               >
                                 <CheckCircle className="w-3.5 h-3.5" />
                                 <span>Mark read</span>
@@ -431,8 +431,9 @@ export function Notifications() {
                                 e.stopPropagation();
                                 deleteNotification(notification._id);
                               }}
-                              className="text-xs text-gray-600 hover:text-rose-600 font-medium ml-auto p-1 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                              className="w-[44px] h-[44px] -my-2 -mr-2.5 flex items-center justify-center text-gray-600 hover:text-rose-600 font-medium ml-auto rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                               title="Delete notification"
+                              aria-label="Delete notification"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

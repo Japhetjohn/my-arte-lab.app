@@ -124,12 +124,12 @@ export function WalletTransactionList({
                       >
                         <TxGlyph icon={v.icon} tone={v.tone} />
                         <span className="flex-1 min-w-0">
-                          <span className="block text-[15px] font-semibold text-gray-900 dark:text-gray-100 truncate">{v.title}</span>
+                          <span className="block text-[15px] font-semibold text-gray-900 dark:text-gray-100 leading-snug break-words">{v.title}</span>
                           <span className="block text-[13px] text-gray-500 dark:text-gray-400 truncate">
                             {[time, v.bookingTitle, ref && `Ref ${ref}`].filter(Boolean).join(' · ')}
                           </span>
                         </span>
-                        <span className="shrink-0 text-right max-w-[48%]">
+                        <span className="shrink-0 text-right max-w-[44%]">
                           <span
                             data-testid="tx-amount"
                             className={cn(

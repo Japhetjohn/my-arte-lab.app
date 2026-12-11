@@ -155,6 +155,8 @@ interface SettingsRowProps {
   tone?: 'default' | 'danger';
   testId?: string;
   trailing?: React.ReactNode;
+  /** Makes the whole row an on/off switch (role="switch"), so the touch target is the full row. */
+  switchChecked?: boolean;
 }
 
 /** One settings row: label, current value in text, and an explicit action. Same on desktop and mobile. */
@@ -170,6 +172,7 @@ function SettingsRow({
   tone = 'default',
   testId,
   trailing,
+  switchChecked,
 }: SettingsRowProps) {
   const interactive = Boolean(onClick || href);
   const inner = (
@@ -191,6 +194,22 @@ function SettingsRow({
         </div>
       </div>
       {trailing}
+      {switchChecked !== undefined && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'relative inline-flex h-[1.15rem] w-8 shrink-0 ml-3 items-center rounded-full border border-transparent transition-colors',
+            switchChecked ? 'bg-[#9747FF]' : 'bg-gray-300 dark:bg-gray-600'
+          )}
+        >
+          <span
+            className={cn(
+              'block size-4 rounded-full bg-white shadow-xs transition-transform',
+              switchChecked ? 'translate-x-[calc(100%-2px)]' : 'translate-x-0'
+            )}
+          />
+        </span>
+      )}
       {action && (
         <span
           className={cn(
@@ -219,7 +238,13 @@ function SettingsRow({
   }
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={rowClass} data-testid={testId}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={rowClass}
+        data-testid={testId}
+        {...(switchChecked !== undefined ? { role: 'switch', 'aria-checked': switchChecked } : {})}
+      >
         {inner}
       </button>
     );
@@ -755,17 +780,13 @@ export function Settings() {
               icon={Moon}
               label="Theme"
               value={isDark ? 'Dark theme is on' : 'Light theme is on'}
-              trailing={
-                <Switch
-                  aria-label="Dark theme"
-                  checked={isDark}
-                  onCheckedChange={(checked) => {
-                    setTheme(checked ? 'dark' : 'light');
-                    toast.info(checked ? 'Dark theme enabled.' : 'Light theme enabled.');
-                  }}
-                  className="shrink-0 ml-3"
-                />
-              }
+              switchChecked={isDark}
+              testId="row-theme"
+              onClick={() => {
+                const next = !isDark;
+                setTheme(next ? 'dark' : 'light');
+                toast.info(next ? 'Dark theme enabled.' : 'Light theme enabled.');
+              }}
             />
             <SettingsRow
               icon={Download}

@@ -774,7 +774,7 @@ export function Messages() {
                       setTimeout(() => searchInputRef.current?.focus(), 50);
                     }}
                     className={cn(
-                      'p-2 rounded-full text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-[#252628] transition-colors cursor-pointer',
+                      'w-[44px] h-[44px] flex items-center justify-center rounded-full text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-[#252628] transition-colors cursor-pointer',
                       (isSearchOpen || searchQuery) && 'text-[#9747FF] bg-purple-50 dark:bg-purple-950/40'
                     )}
                     aria-label="Search messages"
@@ -810,7 +810,7 @@ export function Messages() {
               </div>
 
               {/* Vertically Scrolling Conversation List */}
-              <div className="flex-1 overflow-y-auto divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
                 {filteredConversations.length > 0 ? (
                   filteredConversations.map((conversation) => {
                     const isSelected = selectedConversation?._id === conversation._id;
@@ -1026,7 +1026,7 @@ export function Messages() {
                   {/* Message History Thread */}
                   <div
                     ref={chatScrollRef}
-                    className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-white dark:bg-[#18191a]"
+                    className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-4 bg-white dark:bg-[#18191a]"
                   >
                     {Object.entries(groupedMessages).map(([date, dateMessages]) => (
                       <div key={date} className="space-y-3">
