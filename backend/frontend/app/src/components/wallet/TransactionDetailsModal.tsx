@@ -31,6 +31,15 @@ interface TransactionDetailsModalProps {
   transaction: Transaction | null;
 }
 
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 min-h-[48px] py-2">
+      <span className="text-gray-500 dark:text-gray-400 shrink-0">{label}</span>
+      <span className="min-w-0 text-right text-gray-900 dark:text-gray-100 font-medium">{children}</span>
+    </div>
+  );
+}
+
 export function TransactionDetailsModal({
   isOpen,
   onClose,
@@ -132,12 +141,6 @@ export function TransactionDetailsModal({
 
   const message = getResultMessage();
   const reference = currentTx.reference || currentTx.transactionId || '';
-  const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="flex items-center justify-between gap-3 min-h-[48px] py-2">
-      <span className="text-gray-500 dark:text-gray-400 shrink-0">{label}</span>
-      <span className="min-w-0 text-right text-gray-900 dark:text-gray-100 font-medium">{children}</span>
-    </div>
-  );
 
   // Same sheet layout as Add funds / Withdraw: title row, big amount, a few rows. No borders, no dividers.
   const content = (
