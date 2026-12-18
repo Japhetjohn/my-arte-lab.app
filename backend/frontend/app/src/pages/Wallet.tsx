@@ -41,6 +41,7 @@ export function Wallet() {
   // Get user role from auth context
   const { user } = useAuth();
   const userRole = user?.role || 'client';
+  const firstName = user?.firstName || user?.name?.split(' ')[0] || '';
   const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
@@ -102,6 +103,7 @@ export function Wallet() {
       <div className="block lg:hidden">
         <MobileWallet
           balance={totalBalanceUSD}
+          firstName={firstName}
           availableBalance={availableBalance}
           pendingWithdrawal={pendingWithdrawal}
           escrowBalance={escrowBalance}
@@ -133,6 +135,7 @@ export function Wallet() {
         <DesktopWallet
           user={user}
           balance={totalBalanceUSD}
+          firstName={firstName}
           availableBalance={availableBalance}
           pendingWithdrawal={pendingWithdrawal}
           escrowBalance={escrowBalance}

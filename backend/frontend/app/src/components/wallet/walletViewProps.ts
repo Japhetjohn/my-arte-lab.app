@@ -3,6 +3,8 @@ import type { Transaction } from '@/types';
 /** Props shared by the desktop and mobile wallet layouts. Balances are passed through from GET /api/wallet. */
 export interface WalletViewProps {
   user?: unknown;
+  /** First name for the greeting. */
+  firstName?: string;
   balance: number;
   availableBalance: number;
   pendingWithdrawal?: number;

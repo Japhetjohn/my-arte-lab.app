@@ -5,6 +5,7 @@ import type { WalletViewProps } from './walletViewProps';
 
 export function MobileWallet({
   availableBalance,
+  firstName,
   pendingWithdrawal = 0,
   escrowBalance = 0,
   disputedEscrowBalance = 0,
@@ -35,10 +36,10 @@ export function MobileWallet({
   };
 
   return (
-    <section aria-label="Wallet" className="bg-white dark:bg-[#18191a] max-w-xl mx-auto px-4 pt-4 pb-28 text-gray-900 dark:text-gray-100">
+    <section aria-label="Wallet" className="max-w-xl mx-auto px-1 pt-2 pb-6 flex flex-col gap-8 text-gray-900 dark:text-gray-100">
       <WalletBalanceSummary
-        layout="mobile"
         availableBalance={availableBalance}
+            firstName={firstName}
         escrowBalance={escrowBalance}
         disputedEscrowBalance={disputedEscrowBalance}
         pendingWithdrawal={pendingWithdrawal}

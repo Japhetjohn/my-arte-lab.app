@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { AppSidebar, RailSection, RailList } from '@/components/layout/Rail';
+import { AppSidebar, RailSection, RailLink } from '@/components/layout/Rail';
 import { WalletBalanceSummary } from './WalletBalanceSummary';
 import { WalletTransactionList } from './WalletTransactionList';
 import type { WalletViewProps } from './walletViewProps';
 
 export function DesktopWallet({
   availableBalance,
+  firstName,
   pendingWithdrawal = 0,
   escrowBalance = 0,
   disputedEscrowBalance = 0,
@@ -42,10 +43,10 @@ export function DesktopWallet({
           <AppSidebar />
         </aside>
 
-        <section aria-label="Wallet" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto flex flex-col">
+        <section aria-label="Wallet" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto flex flex-col gap-8">
           <WalletBalanceSummary
-            layout="desktop"
             availableBalance={availableBalance}
+            firstName={firstName}
             escrowBalance={escrowBalance}
             disputedEscrowBalance={disputedEscrowBalance}
             pendingWithdrawal={pendingWithdrawal}
@@ -71,14 +72,11 @@ export function DesktopWallet({
         </section>
 
         <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <RailSection title="About your wallet">
-            <RailList
-              items={[
-                'Balances are held in USDC on the Solana network.',
-                'Add funds by local bank transfer or mobile money where available, or by sending USDC on Solana.',
-                'Withdraw to a bank account where available, or to a Solana wallet.',
-              ]}
-            />
+          <RailSection title="Quick links">
+            <div className="flex flex-col gap-1">
+              <RailLink href="/bookings?view=active">Bookings in escrow</RailLink>
+              <RailLink href="mailto:support@myartelab.com">Contact support</RailLink>
+            </div>
           </RailSection>
         </aside>
       </div>

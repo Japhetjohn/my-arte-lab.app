@@ -1,8 +1,9 @@
-import { ArrowDownLeft, ArrowUpRight, Lock, RotateCcw, ChevronRight, AlertCircle, Receipt } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, Lock, RotateCcw, AlertCircle } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import type { Transaction } from '@/types';
 import { cn } from '@/lib/utils';
-import { describeTransaction, groupTransactionsByDay, shortReference, type TxTone, type TxIcon } from '@/lib/walletDisplay';
+import { describeTransaction, type TxTone, type TxIcon } from '@/lib/walletDisplay';
 
 interface WalletTransactionListProps {
   transactions: Transaction[];
@@ -50,6 +51,8 @@ function TxGlyph({ icon, tone }: { icon: TxIcon; tone: TxTone }) {
   );
 }
 
+const PREVIEW_COUNT = 5;
+
 export function WalletTransactionList({
   transactions,
   isLoading,
@@ -60,115 +63,124 @@ export function WalletTransactionList({
   onLoadMore,
   onSelect,
 }: WalletTransactionListProps) {
-  const groups = groupTransactionsByDay(transactions);
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? transactions : transactions.slice(0, PREVIEW_COUNT);
+  const canExpand = !showAll && (transactions.length > PREVIEW_COUNT || Boolean(hasMore));
 
   return (
-    <section aria-labelledby="wallet-tx-heading" className="pt-5">
-      <div className="flex items-center justify-between gap-2 pb-2">
-        <h2 id="wallet-tx-heading" className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">
-          Recent transactions
+    <section aria-labelledby="wallet-tx-heading">
+      <div className="flex items-center justify-between gap-2 pb-3">
+        <h2 id="wallet-tx-heading" className="text-[22px] font-bold text-gray-950 dark:text-gray-50">
+          Recent activity
         </h2>
-        {isLoading && transactions.length > 0 && <Spinner size="sm" variant="primary" />}
+        {isLoading && transactions.length > 0 ? (
+          <Spinner size="sm" variant="primary" />
+        ) : canExpand ? (
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="min-h-[44px] px-1 text-[17px] font-medium text-[#9747FF] hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded"
+          >
+            View all
+          </button>
+        ) : showAll && transactions.length > PREVIEW_COUNT ? (
+          <button
+            type="button"
+            onClick={() => setShowAll(false)}
+            className="min-h-[44px] px-1 text-[17px] font-medium text-[#9747FF] hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded"
+          >
+            Show less
+          </button>
+        ) : null}
       </div>
 
       {error && (
-        <div role="alert" className="mb-2 p-3 rounded-[12px] bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 flex flex-wrap items-center justify-between gap-2 text-[14px] text-red-700 dark:text-red-300">
+        <div role="alert" className="mb-3 p-3 rounded-[14px] bg-red-50 dark:bg-red-950/40 flex items-center justify-between gap-3 text-[14px] text-red-700 dark:text-red-300">
           <span className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            Transactions couldn't be loaded. {error}
+            Couldn't load activity.
           </span>
           {onRetry && (
-            <button type="button" onClick={onRetry} className="min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-gray-800 border border-red-200 dark:border-red-900/50 font-medium cursor-pointer">
+            <button type="button" onClick={onRetry} className="shrink-0 min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-gray-800 font-semibold cursor-pointer">
               Try again
             </button>
           )}
         </div>
       )}
 
-      {isLoading && transactions.length === 0 ? (
-        <div className="py-10 flex items-center justify-center" aria-label="Loading transactions">
-          <Spinner size="md" variant="primary" />
-        </div>
-      ) : groups.length === 0 ? (
-        !error && (
-          <div className="flex items-center gap-3 py-4 border-t border-[#DADDE1] dark:border-[#2f3032]" data-testid="tx-empty">
-            <span className="w-10 h-10 rounded-full bg-gray-50 dark:bg-gray-800 text-gray-400 flex items-center justify-center shrink-0" aria-hidden="true">
-              <Receipt className="w-5 h-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[15px] font-medium text-gray-900 dark:text-gray-100">No transactions yet</p>
-              <p className="text-[13px] text-gray-500 dark:text-gray-400">Deposits, withdrawals and booking payments will be listed here.</p>
-            </div>
+      <div className="rounded-[20px] bg-white dark:bg-[#18191a] overflow-hidden">
+        {isLoading && transactions.length === 0 ? (
+          <div className="py-12 flex items-center justify-center" aria-label="Loading activity">
+            <Spinner size="md" variant="primary" />
           </div>
-        )
-      ) : (
-        <div className="flex flex-col gap-3">
-          {groups.map((group) => (
-            <div key={group.key}>
-              <h3 className="py-1.5 text-[12px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{group.label}</h3>
-              <ul className="divide-y divide-[#DADDE1] dark:divide-[#2f3032] border-y border-[#DADDE1] dark:border-[#2f3032]">
-                {group.items.map((tx, i) => {
-                  const v = describeTransaction(tx);
-                  const d = tx.createdAt ? new Date(tx.createdAt) : null;
-                  const time = d && !isNaN(d.getTime()) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
-                  const ref = shortReference(v.reference);
-                  const amount = `${v.sign}${v.amountText}`;
-                  return (
-                    <li key={tx.id || tx._id || tx.transactionId || `${group.key}-${i}`}>
-                      <button
-                        type="button"
-                        onClick={() => onSelect?.(tx)}
-                        data-testid="tx-row"
-                        aria-label={`${v.title}, ${v.amountText}, ${v.statusLabel}${d ? `, ${d.toLocaleString()}` : ''}${v.reference ? `, reference ${v.reference}` : ''}. View details`}
-                        className="w-full min-h-[64px] py-3 px-1 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer outline-none focus-visible:bg-gray-50 dark:focus-visible:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#9747FF]/40 group"
+        ) : transactions.length === 0 ? (
+          !error && (
+            <div className="py-10 px-6 text-center" data-testid="tx-empty">
+              <p className="text-[17px] text-gray-700 dark:text-gray-300">No recent activity</p>
+              <p className="mt-3 text-[15px] text-gray-400 dark:text-gray-500">Your transaction history will appear here</p>
+            </div>
+          )
+        ) : (
+          <ul className="divide-y divide-gray-100 dark:divide-[#2f3032]">
+            {visible.map((tx, i) => {
+              const v = describeTransaction(tx);
+              const d = tx.createdAt ? new Date(tx.createdAt) : null;
+              const when =
+                d && !isNaN(d.getTime())
+                  ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+                  : '';
+              const amount = `${v.sign}${v.amountText}`;
+              return (
+                <li key={tx.id || tx._id || tx.transactionId || `tx-${i}`}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect?.(tx)}
+                    data-testid="tx-row"
+                    aria-label={`${v.title}, ${v.amountText}, ${v.statusLabel}${d ? `, ${d.toLocaleString()}` : ''}${v.reference ? `, reference ${v.reference}` : ''}. View details`}
+                    className="w-full min-h-[68px] py-3 px-4 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer outline-none focus-visible:bg-gray-50 dark:focus-visible:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#9747FF]/40"
+                  >
+                    <TxGlyph icon={v.icon} tone={v.tone} />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[15px] font-semibold text-gray-900 dark:text-gray-100 leading-snug break-words">{v.title}</span>
+                      <span className="block text-[13px] text-gray-500 dark:text-gray-400 truncate">{when}</span>
+                    </span>
+                    <span className="shrink-0 text-right max-w-[46%]">
+                      <span
+                        data-testid="tx-amount"
+                        className={cn(
+                          'block text-[15px] font-semibold tabular-nums whitespace-nowrap',
+                          v.amountStyle === 'credit' && 'text-emerald-700 dark:text-emerald-400',
+                          v.amountStyle === 'debit' && 'text-gray-900 dark:text-gray-100',
+                          v.amountStyle === 'muted' && 'text-gray-500 dark:text-gray-400',
+                          v.amountStyle === 'void' && 'text-gray-400 dark:text-gray-500 line-through'
+                        )}
                       >
-                        <TxGlyph icon={v.icon} tone={v.tone} />
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-[15px] font-semibold text-gray-900 dark:text-gray-100 leading-snug break-words">{v.title}</span>
-                          <span className="block text-[13px] text-gray-500 dark:text-gray-400 truncate">
-                            {[time, v.bookingTitle, ref && `Ref ${ref}`].filter(Boolean).join(' · ')}
-                          </span>
-                        </span>
-                        <span className="shrink-0 text-right max-w-[44%]">
-                          <span
-                            data-testid="tx-amount"
-                            className={cn(
-                              'block text-[15px] font-semibold tabular-nums whitespace-nowrap',
-                              v.amountStyle === 'credit' && 'text-emerald-700 dark:text-emerald-400',
-                              v.amountStyle === 'debit' && 'text-gray-900 dark:text-gray-100',
-                              v.amountStyle === 'muted' && 'text-gray-500 dark:text-gray-400',
-                              v.amountStyle === 'void' && 'text-gray-400 dark:text-gray-500 line-through'
-                            )}
-                          >
-                            {amount}
-                          </span>
-                          <span data-testid="tx-status" className={cn('mt-0.5 inline-flex items-center gap-1.5 text-[12px] font-medium', TONE_TEXT[v.tone])}>
-                            <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', TONE_DOT[v.tone])} aria-hidden="true" />
-                            {v.statusLabel}
-                          </span>
-                        </span>
-                        <ChevronRight className="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-[#9747FF] shrink-0" aria-hidden="true" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+                        {amount}
+                      </span>
+                      <span data-testid="tx-status" className={cn('mt-0.5 inline-flex items-center gap-1.5 text-[12px] font-medium', TONE_TEXT[v.tone])}>
+                        <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', TONE_DOT[v.tone])} aria-hidden="true" />
+                        {v.statusLabel}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
-          {hasMore && onLoadMore && (
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={onLoadMore}
-                disabled={isLoadingMore}
-                className="min-h-[44px] px-5 rounded-[10px] border border-[#DADDE1] dark:border-[#2f3032] text-[15px] font-semibold text-gray-700 dark:text-gray-300 hover:border-[#9747FF] hover:text-[#9747FF] inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                {isLoadingMore && <Spinner size="sm" variant="primary" />}
-                {isLoadingMore ? 'Loading older transactions…' : 'Load older transactions'}
-              </button>
-            </div>
-          )}
+      {showAll && hasMore && onLoadMore && (
+        <div className="text-center pt-4">
+          <button
+            type="button"
+            onClick={onLoadMore}
+            disabled={isLoadingMore}
+            className="min-h-[48px] px-5 rounded-[12px] bg-white dark:bg-[#18191a] text-[15px] font-semibold text-[#9747FF] hover:bg-[#9747FF]/[0.06] inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            {isLoadingMore && <Spinner size="sm" variant="primary" />}
+            {isLoadingMore ? 'Loading…' : 'Load more'}
+          </button>
         </div>
       )}
     </section>
