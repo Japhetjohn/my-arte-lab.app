@@ -31,7 +31,7 @@ export function MinimalMobileHeader() {
         >
           <PanelLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
         </button>
-        <Wordmark className="text-[24px]" />
+        <Wordmark className="text-[20px]" />
       </div>
       <a
         href="/profile"

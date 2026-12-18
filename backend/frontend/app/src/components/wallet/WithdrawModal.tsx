@@ -657,13 +657,13 @@ export function WithdrawModal({
       case 'bank-amount':
         return 'Withdraw to bank';
       case 'bank-details':
-        return 'Bank account details';
+        return 'Bank details';
       case 'bank-review':
         return 'Review withdrawal';
       case 'bank-status':
         return 'Withdrawal status';
       case 'wallet-amount':
-        return 'Withdraw to Solana wallet';
+        return 'Withdraw to wallet';
       case 'wallet-review':
         return 'Review transfer';
       case 'wallet-submitted':
@@ -1788,16 +1788,11 @@ export function WithdrawModal({
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                         This is your own MyArteLab address
                       </p>
-                    ) : (
-                      <p className="text-xs font-medium text-emerald-600 flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 shrink-0" />
-                        Looks right
-                      </p>
-                    )
+                    ) : null
                   ) : (
                     <p className="text-xs font-medium text-amber-600 flex items-center gap-1.5">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      Not a Solana address yet
+                      Invalid address
                     </p>
                   )}
                 </div>
@@ -1872,7 +1867,7 @@ export function WithdrawModal({
             <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-[14px] flex items-start gap-2.5 text-[13px] text-amber-800 dark:text-amber-300">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="leading-relaxed">
-                Solana transfers can't be reversed. A network fee may apply; if it can't be covered, nothing is sent.
+                Transfers can't be reversed.
               </div>
             </div>
 

@@ -219,7 +219,7 @@ export function TopNavigation({
           className="flex items-center shrink-0 py-1 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-md"
           aria-label="MyArteLab Home"
         >
-          <Wordmark className="text-[24px] lg:text-[28px]" />
+          <Wordmark className="text-[20px] lg:text-[22px]" />
         </a>
 
         {/* Utilities */}
