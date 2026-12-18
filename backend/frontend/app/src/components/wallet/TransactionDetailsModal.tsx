@@ -13,13 +13,16 @@ import {
   DrawerDescription,
 } from '@/components/ui/drawer';
 import {
+  Check,
   CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
+  Lock,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { describeTransaction, formatUsdcNumber, isDirectSolanaWithdrawal } from '@/lib/walletDisplay';
+import { describeTransaction, formatUsdcNumber, isDirectSolanaWithdrawal, type TxTone } from '@/lib/walletDisplay';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/components/ui/sonner';
 import { walletService } from '@/lib/api';
@@ -29,6 +32,26 @@ interface TransactionDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   transaction: Transaction | null;
+}
+
+/** Two-ring status badge: green tick (done), amber clock (pending), red cross (failed), purple lock (escrow). */
+const BADGE: Record<TxTone, { outer: string; inner: string; Icon: typeof Check }> = {
+  success: { outer: 'bg-emerald-100 dark:bg-emerald-500/15', inner: 'bg-emerald-500', Icon: Check },
+  pending: { outer: 'bg-amber-100 dark:bg-amber-500/15', inner: 'bg-amber-400', Icon: Clock },
+  neutral: { outer: 'bg-amber-100 dark:bg-amber-500/15', inner: 'bg-amber-400', Icon: Clock },
+  failed: { outer: 'bg-red-100 dark:bg-red-500/15', inner: 'bg-red-500', Icon: X },
+  escrow: { outer: 'bg-[#9747FF]/15', inner: 'bg-[#9747FF]', Icon: Lock },
+};
+
+function StatusBadge({ tone }: { tone: TxTone }) {
+  const { outer, inner, Icon } = BADGE[tone] ?? BADGE.neutral;
+  return (
+    <span aria-hidden="true" className={cn('w-[112px] h-[112px] rounded-full flex items-center justify-center', outer)}>
+      <span className={cn('w-[76px] h-[76px] rounded-full flex items-center justify-center text-white', inner)}>
+        <Icon className="w-9 h-9" strokeWidth={3} />
+      </span>
+    </span>
+  );
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -93,7 +116,6 @@ export function TransactionDetailsModal({
   const view = describeTransaction(currentTx);
   void isDeposit;
   void isWithdrawal;
-  const formatAmountString = () => `${view.sign}${formatUsdcNumber(rawAmount)}`;
 
   // Status message
   const statusStr = (currentTx.status || '').toLowerCase();
@@ -158,14 +180,14 @@ export function TransactionDetailsModal({
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pt-3 pb-2 space-y-4">
-        <div className="text-center py-6 bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
-          <p className="flex items-baseline justify-center gap-1.5">
-            <span className="text-[36px] leading-10 font-bold tracking-tight tabular-nums">{formatAmountString()}</span>
-            <span className="text-[16px] font-medium text-gray-500">{currency}</span>
-          </p>
-          <p data-testid="tx-detail-status" className={cn('mt-2 inline-flex items-center gap-1.5 text-[14px] font-medium', view.tone === 'success' ? 'text-emerald-700 dark:text-emerald-400' : view.tone === 'pending' ? 'text-amber-700 dark:text-amber-400' : view.tone === 'failed' ? 'text-red-600 dark:text-red-400' : view.tone === 'escrow' ? 'text-[#7a2fe0] dark:text-[#b17cff]' : 'text-gray-600 dark:text-gray-400')}>
-            <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
+        {/* Status first, like a result screen: big badge, bold status, plain amount (no + / −). */}
+        <div className="flex flex-col items-center text-center pt-2 pb-4">
+          <StatusBadge tone={view.tone} />
+          <p data-testid="tx-detail-status" className="mt-5 text-[24px] leading-8 font-bold text-[#111827] dark:text-gray-50">
             {view.statusLabel}
+          </p>
+          <p className="mt-1 text-[17px] font-medium text-gray-600 dark:text-gray-300 tabular-nums">
+            {formatUsdcNumber(rawAmount)} {currency}
           </p>
           {message && <p className="mt-2 px-6 text-[14px] text-gray-500 dark:text-gray-400">{message}</p>}
         </div>
