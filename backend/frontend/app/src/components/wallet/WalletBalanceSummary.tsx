@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { CirclePlus, CircleArrowOutUpRight, ShieldCheck, Wallet, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import type React from 'react';
+import { CirclePlus, Wallet, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { MinimalMobileHeader } from '@/components/layout/MinimalMobileHeader';
 import { Spinner } from '@/components/ui/spinner';
 import { formatUsdcNumber } from '@/lib/walletDisplay';
 
@@ -10,11 +12,8 @@ interface WalletBalanceSummaryProps {
   escrowBalance: number;
   /** Part of escrowBalance held for disputed bookings. */
   disputedEscrowBalance?: number;
-  /** Amount reserved for in-flight withdrawals (pendingWithdrawal). */
-  pendingWithdrawal: number;
-  /** Creator side: payments held for the creator's active bookings (incomingEarnings). */
-  incomingEarnings: number;
-  userRole: 'client' | 'creator';
+  /** Mobile only: draw the minimal header (menu, wordmark, avatar) above the greeting. */
+  showMobileHeader?: boolean;
   firstName?: string;
   isWalletLoading?: boolean;
   isRefreshing?: boolean;
@@ -36,34 +35,29 @@ function money(n: number) {
   return formatUsdcNumber(Math.floor((Number(n) || 0) * 100) / 100);
 }
 
-function CardStat({ label, value, hidden, testId, note }: { label: string; value: number; hidden: boolean; testId: string; note?: string }) {
+/** Circular arrows around a dollar sign, as in the reference wallet's Withdraw action. */
+function WithdrawIcon({ className }: { className?: string }) {
   return (
-    <div className="min-w-0" data-testid={testId}>
-      <p className="text-[14px] text-white/75">{label}</p>
-      <p className="mt-0.5 text-[20px] font-bold tabular-nums leading-tight">
-        {hidden ? '••••' : money(value)} <span className="text-[13px] font-semibold text-white/75">USDC</span>
-      </p>
-      {note && !hidden && <p className="mt-0.5 text-[12px] text-white/75">{note}</p>}
-    </div>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+      <path d="M8 16H3v5" />
+      <path d="M12 7.5v9" />
+      <path d="M14.2 9.3h-2.9a1.35 1.35 0 0 0 0 2.7h1.4a1.35 1.35 0 0 1 0 2.7H9.8" />
+    </svg>
   );
 }
 
-function ActionButton({ icon: Icon, label, onClick, href }: { icon: typeof CirclePlus; label: string; onClick?: () => void; href?: string }) {
-  const cls =
-    'flex flex-col items-center justify-center gap-2 min-h-[84px] rounded-[14px] text-gray-900 dark:text-gray-100 hover:bg-[#9747FF]/[0.06] active:bg-[#9747FF]/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
-  const inner = (
-    <>
-      <Icon className="w-7 h-7 text-[#9747FF]" strokeWidth={1.75} aria-hidden="true" />
-      <span className="text-[16px] font-medium">{label}</span>
-    </>
-  );
-  return href ? (
-    <a href={href} className={cls}>
-      {inner}
-    </a>
-  ) : (
-    <button type="button" onClick={onClick} className={cls}>
-      {inner}
+function ActionButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center justify-center gap-[10px] min-h-[96px] rounded-[16px] text-gray-900 dark:text-gray-100 hover:bg-[#9747FF]/[0.06] active:bg-[#9747FF]/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+    >
+      <span className="text-[#9747FF]">{icon}</span>
+      <span className="text-[16px]">{label}</span>
     </button>
   );
 }
@@ -72,10 +66,8 @@ export function WalletBalanceSummary({
   availableBalance,
   escrowBalance,
   disputedEscrowBalance = 0,
-  pendingWithdrawal,
-  incomingEarnings,
-  userRole,
   firstName,
+  showMobileHeader,
   isWalletLoading,
   isRefreshing,
   walletError,
@@ -100,17 +92,17 @@ export function WalletBalanceSummary({
 
   const available = money(availableBalance);
   const [whole, cents] = available.split('.');
-  const isCreator = userRole === 'creator';
-  const showDue = isCreator || incomingEarnings > 0;
 
   return (
     <div className="flex flex-col gap-6">
+      {showMobileHeader && <MinimalMobileHeader />}
+
       <header>
         <h1 className="text-[24px] font-bold text-gray-950 dark:text-gray-50 leading-tight">
           {greeting()}
           {firstName ? `, ${firstName}` : ''}! <span aria-hidden="true">👋</span>
         </h1>
-        <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">Pay, get paid, withdraw.</p>
+        <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">Pay. Get paid. Withdraw.</p>
       </header>
 
       {walletError && (
@@ -152,7 +144,7 @@ export function WalletBalanceSummary({
                   <>
                     <span className="text-[44px] font-bold">{whole}</span>
                     <span className="text-[28px] font-bold">.{cents}</span>
-                    <span className="sr-only"> USDC</span>
+                    <span className="ml-2 text-[20px] font-semibold text-white/85">USDC</span>
                   </>
                 )}
               </p>
@@ -167,7 +159,6 @@ export function WalletBalanceSummary({
                 {hidden ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
               </button>
             </div>
-            <p className="mt-2 text-[17px] text-white/75">USDC balance</p>
           </div>
           <span aria-hidden="true" className="w-16 h-16 shrink-0 rounded-[16px] bg-white/20 flex items-center justify-center">
             <Wallet className="w-7 h-7" strokeWidth={1.75} />
@@ -176,32 +167,20 @@ export function WalletBalanceSummary({
 
         <div className="my-5 border-t border-white/25" />
 
-        <div className="grid grid-cols-2 gap-4">
-          <CardStat
-            testId="protected-funds"
-            label="In escrow"
-            value={escrowBalance}
-            hidden={hidden}
-            note={disputedEscrowBalance > 0 ? `${money(disputedEscrowBalance)} on hold for a dispute` : undefined}
-          />
-          {pendingWithdrawal > 0 ? (
-            <CardStat testId="reserved-funds" label="Withdrawing" value={pendingWithdrawal} hidden={hidden} />
-          ) : showDue ? (
-            <CardStat testId="incoming-funds" label="Due to you" value={incomingEarnings} hidden={hidden} />
-          ) : null}
+        <div data-testid="protected-funds">
+          <p className="text-[15px] text-white/80">In escrow</p>
+          <p className="mt-1 text-[22px] font-bold tabular-nums leading-tight">
+            {hidden ? '••••' : money(escrowBalance)} <span className="text-[14px] font-semibold text-white/80">USDC</span>
+          </p>
+          {disputedEscrowBalance > 0 && !hidden && (
+            <p className="mt-1 text-[13px] text-white/80">{money(disputedEscrowBalance)} on hold for a dispute</p>
+          )}
         </div>
-        {pendingWithdrawal > 0 && showDue && (
-          <div className="mt-4">
-            <CardStat testId="incoming-funds" label="Due to you" value={incomingEarnings} hidden={hidden} />
-          </div>
-        )}
       </section>
 
-      {/* Actions */}
-      <nav aria-label="Wallet actions" className="rounded-[20px] bg-white dark:bg-[#18191a] p-2 grid grid-cols-3 gap-1">
-        <ActionButton icon={CirclePlus} label="Add" onClick={onAddFunds} />
-        <ActionButton icon={CircleArrowOutUpRight} label="Withdraw" onClick={onWithdraw} />
-        <ActionButton icon={ShieldCheck} label="Escrow" href="/bookings?view=active" />
+      <nav aria-label="Wallet actions" className="rounded-[20px] bg-white dark:bg-[#18191a] p-2 grid grid-cols-2 gap-1">
+        <ActionButton icon={<CirclePlus className="w-[30px] h-[30px]" strokeWidth={1.9} aria-hidden="true" />} label="Add" onClick={onAddFunds} />
+        <ActionButton icon={<WithdrawIcon className="w-[30px] h-[30px]" />} label="Withdraw" onClick={onWithdraw} />
       </nav>
     </div>
   );

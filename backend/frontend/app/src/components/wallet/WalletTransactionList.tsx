@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Lock, RotateCcw, AlertCircle } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Lock, RotateCcw, AlertCircle, ChevronDown, Copy, Check, ExternalLink } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import type { Transaction } from '@/types';
 import { cn } from '@/lib/utils';
-import { describeTransaction, type TxTone, type TxIcon } from '@/lib/walletDisplay';
+import { describeTransaction, formatUsdcNumber, type TxTone, type TxIcon } from '@/lib/walletDisplay';
 
 interface WalletTransactionListProps {
   transactions: Transaction[];
@@ -61,9 +61,16 @@ export function WalletTransactionList({
   error,
   onRetry,
   onLoadMore,
-  onSelect,
 }: WalletTransactionListProps) {
   const [showAll, setShowAll] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = (key: string, value: string) => {
+    navigator.clipboard?.writeText(value).then(() => {
+      setCopied(key);
+      setTimeout(() => setCopied(null), 1500);
+    }).catch(() => {});
+  };
   const visible = showAll ? transactions : transactions.slice(0, PREVIEW_COUNT);
   const canExpand = !showAll && (transactions.length > PREVIEW_COUNT || Boolean(hasMore));
 
@@ -124,19 +131,26 @@ export function WalletTransactionList({
           <ul className="divide-y divide-gray-100 dark:divide-[#2f3032]">
             {visible.map((tx, i) => {
               const v = describeTransaction(tx);
+              const key = String(tx.id || tx._id || tx.transactionId || `tx-${i}`);
+              const open = openKey === key;
               const d = tx.createdAt ? new Date(tx.createdAt) : null;
-              const when =
-                d && !isNaN(d.getTime())
-                  ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-                  : '';
+              const valid = d && !isNaN(d.getTime());
+              const when = valid ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+              const fullWhen = valid ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
               const amount = `${v.sign}${v.amountText}`;
+              const fee = Number(tx.fee) || 0;
+              const rawSig = tx.transactionHash || tx.metadata?.signature;
+              const signature = rawSig && /^[1-9A-HJ-NP-Za-km-z]{64,128}$/.test(rawSig) ? rawSig : null;
+              const panelId = `tx-details-${i}`;
               return (
-                <li key={tx.id || tx._id || tx.transactionId || `tx-${i}`}>
+                <li key={key}>
                   <button
                     type="button"
-                    onClick={() => onSelect?.(tx)}
+                    onClick={() => setOpenKey(open ? null : key)}
                     data-testid="tx-row"
-                    aria-label={`${v.title}, ${v.amountText}, ${v.statusLabel}${d ? `, ${d.toLocaleString()}` : ''}${v.reference ? `, reference ${v.reference}` : ''}. View details`}
+                    aria-expanded={open}
+                    aria-controls={panelId}
+                    aria-label={`${v.title}, ${v.amountText}, ${v.statusLabel}${valid ? `, ${d.toLocaleString()}` : ''}`}
                     className="w-full min-h-[68px] py-3 px-4 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer outline-none focus-visible:bg-gray-50 dark:focus-visible:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#9747FF]/40"
                   >
                     <TxGlyph icon={v.icon} tone={v.tone} />
@@ -162,7 +176,55 @@ export function WalletTransactionList({
                         {v.statusLabel}
                       </span>
                     </span>
+                    <ChevronDown aria-hidden="true" className={cn('w-4 h-4 shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
                   </button>
+                  {open && (
+                    <dl id={panelId} data-testid="tx-details" className="mx-4 mb-3 px-4 py-1 rounded-[14px] bg-gray-50 dark:bg-white/[0.04] text-[14px] divide-y divide-gray-200/70 dark:divide-[#2f3032]">
+                      <div className="flex justify-between gap-3 py-2.5">
+                        <dt className="text-gray-500 dark:text-gray-400">Status</dt>
+                        <dd className={cn('font-medium text-right', TONE_TEXT[v.tone])}>{v.statusLabel}</dd>
+                      </div>
+                      <div className="flex justify-between gap-3 py-2.5">
+                        <dt className="text-gray-500 dark:text-gray-400">Amount</dt>
+                        <dd className="font-medium text-right tabular-nums text-gray-900 dark:text-gray-100">{v.amountText}</dd>
+                      </div>
+                      {fee > 0 && (
+                        <div className="flex justify-between gap-3 py-2.5">
+                          <dt className="text-gray-500 dark:text-gray-400">Fee</dt>
+                          <dd className="font-medium text-right tabular-nums text-gray-900 dark:text-gray-100">{formatUsdcNumber(fee)} USDC</dd>
+                        </div>
+                      )}
+                      {fullWhen && (
+                        <div className="flex justify-between gap-3 py-2.5">
+                          <dt className="text-gray-500 dark:text-gray-400">Date</dt>
+                          <dd className="text-right text-gray-900 dark:text-gray-100">{fullWhen}</dd>
+                        </div>
+                      )}
+                      {v.reference && (
+                        <div className="flex items-center justify-between gap-3 py-1.5">
+                          <dt className="text-gray-500 dark:text-gray-400 shrink-0">Reference</dt>
+                          <dd className="min-w-0 flex items-center gap-1">
+                            <span className="truncate font-mono text-[13px] text-gray-900 dark:text-gray-100">{v.reference}</span>
+                            <button
+                              type="button"
+                              onClick={() => copy(key, v.reference!)}
+                              aria-label={copied === key ? 'Reference copied' : 'Copy reference'}
+                              className="w-[36px] h-[36px] shrink-0 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-200/70 dark:hover:bg-white/10 cursor-pointer"
+                            >
+                              {copied === key ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                            </button>
+                          </dd>
+                        </div>
+                      )}
+                      {signature && (
+                        <div className="py-2.5">
+                          <a href={`https://solscan.io/tx/${signature}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium text-[#9747FF] hover:underline">
+                            View on Solscan <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                          </a>
+                        </div>
+                      )}
+                    </dl>
+                  )}
                 </li>
               );
             })}

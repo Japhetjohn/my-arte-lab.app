@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { TopNavigation } from '@/components/layout/TopNavigation';
@@ -312,23 +313,35 @@ function AppContent() {
     }
   };
 
+  const bareMobile = BARE_MOBILE_PATHS.includes(currentPath);
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#121212] text-gray-900 dark:text-gray-100 transition-colors duration-150">
-      <TopNavigation
-        user={user}
-        unreadNotifications={unreadNotifications}
-        unreadMessages={unreadMessages}
-        onLogout={logout}
-        onNavigate={navigate}
-      />
-      
-      <main className="min-h-[calc(100vh-4rem)] px-3 pt-3 sm:px-4 sm:pt-4 lg:p-6 xl:p-8 pb-[calc(88px+env(safe-area-inset-bottom))] lg:pb-8">
+      {/* Simplified pages draw their own minimal header below lg: no top bar, no bottom bar. */}
+      <div className={bareMobile ? 'hidden lg:contents' : 'contents'}>
+        <TopNavigation
+          user={user}
+          unreadNotifications={unreadNotifications}
+          unreadMessages={unreadMessages}
+          onLogout={logout}
+          onNavigate={navigate}
+        />
+      </div>
+
+      <main
+        className={cn(
+          'min-h-[calc(100vh-4rem)] px-3 pt-3 sm:px-4 sm:pt-4 lg:p-6 xl:p-8 lg:pb-8',
+          bareMobile
+            ? 'pt-[calc(8px+env(safe-area-inset-top))] pb-[calc(24px+env(safe-area-inset-bottom))]'
+            : 'pb-[calc(88px+env(safe-area-inset-bottom))]'
+        )}
+      >
         <div className="max-w-7xl mx-auto">
           {renderPage()}
         </div>
       </main>
       
-      <BottomNavigation currentPath={currentPath} />
+      {!bareMobile && <BottomNavigation currentPath={currentPath} />}
       <PwaInstallModal
         isOpen={isPromptOpen}
         onClose={dismissPrompt}
@@ -340,6 +353,9 @@ function AppContent() {
     </div>
   );
 }
+
+/** Pages already simplified: on mobile they show MinimalMobileHeader instead of the app bars. */
+const BARE_MOBILE_PATHS = ['/wallet'];
 
 function NavigateToHome() {
   window.location.href = '/home';

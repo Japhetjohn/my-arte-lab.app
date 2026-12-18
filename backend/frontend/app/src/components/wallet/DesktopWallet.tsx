@@ -7,11 +7,8 @@ import type { WalletViewProps } from './walletViewProps';
 export function DesktopWallet({
   availableBalance,
   firstName,
-  pendingWithdrawal = 0,
   escrowBalance = 0,
   disputedEscrowBalance = 0,
-  incomingEarnings = 0,
-  userRole = 'client',
   transactions = [],
   isWalletLoading = false,
   isTransactionsLoading = false,
@@ -49,9 +46,6 @@ export function DesktopWallet({
             firstName={firstName}
             escrowBalance={escrowBalance}
             disputedEscrowBalance={disputedEscrowBalance}
-            pendingWithdrawal={pendingWithdrawal}
-            incomingEarnings={incomingEarnings}
-            userRole={userRole}
             isWalletLoading={isWalletLoading}
             isRefreshing={isRefreshing}
             walletError={walletError}
