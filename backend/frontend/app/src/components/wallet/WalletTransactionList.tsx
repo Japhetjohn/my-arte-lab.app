@@ -14,6 +14,9 @@ interface WalletTransactionListProps {
   onRetry?: () => void;
   onLoadMore?: () => void;
   onSelect?: (tx: Transaction) => void;
+  /** Controlled "show all" (set by the History action). */
+  showAll?: boolean;
+  onShowAllChange?: (v: boolean) => void;
 }
 
 const TONE_TEXT: Record<TxTone, string> = {
@@ -61,8 +64,12 @@ export function WalletTransactionList({
   error,
   onRetry,
   onLoadMore,
+  showAll: showAllProp,
+  onShowAllChange,
 }: WalletTransactionListProps) {
-  const [showAll, setShowAll] = useState(false);
+  const [showAllState, setShowAllState] = useState(false);
+  const showAll = showAllProp ?? showAllState;
+  const setShowAll = (v: boolean) => (onShowAllChange ? onShowAllChange(v) : setShowAllState(v));
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
@@ -75,9 +82,9 @@ export function WalletTransactionList({
   const canExpand = !showAll && (transactions.length > PREVIEW_COUNT || Boolean(hasMore));
 
   return (
-    <section aria-labelledby="wallet-tx-heading">
-      <div className="flex items-center justify-between gap-2 pb-3">
-        <h2 id="wallet-tx-heading" className="text-[22px] font-bold text-gray-950 dark:text-gray-50">
+    <section aria-labelledby="wallet-tx-heading" id="wallet-activity" className="scroll-mt-4">
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <h2 id="wallet-tx-heading" className="text-[20px] leading-[130%] font-semibold text-[#111827] dark:text-gray-50">
           Recent activity
         </h2>
         {isLoading && transactions.length > 0 ? (
@@ -86,7 +93,7 @@ export function WalletTransactionList({
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="min-h-[44px] px-1 text-[17px] font-medium text-[#9747FF] hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded"
+            className="min-h-[44px] px-1 text-[16px] leading-[145%] font-medium text-[#9747FF] hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded"
           >
             View all
           </button>
@@ -94,7 +101,7 @@ export function WalletTransactionList({
           <button
             type="button"
             onClick={() => setShowAll(false)}
-            className="min-h-[44px] px-1 text-[17px] font-medium text-[#9747FF] hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded"
+            className="min-h-[44px] px-1 text-[16px] leading-[145%] font-medium text-[#9747FF] hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded"
           >
             Show less
           </button>
@@ -115,16 +122,16 @@ export function WalletTransactionList({
         </div>
       )}
 
-      <div className="rounded-[20px] bg-white dark:bg-[#18191a] overflow-hidden">
+      <div className="rounded-[16px] bg-white dark:bg-[#18191a] overflow-hidden">
         {isLoading && transactions.length === 0 ? (
           <div className="py-12 flex items-center justify-center" aria-label="Loading activity">
             <Spinner size="md" variant="primary" />
           </div>
         ) : transactions.length === 0 ? (
           !error && (
-            <div className="py-10 px-6 text-center" data-testid="tx-empty">
-              <p className="text-[17px] text-gray-700 dark:text-gray-300">No recent activity</p>
-              <p className="mt-3 text-[15px] text-gray-400 dark:text-gray-500">Your transaction history will appear here</p>
+            <div className="py-8 px-6 text-center" data-testid="tx-empty">
+              <p className="text-[14px] text-[#4b5563] dark:text-gray-300">No recent activity</p>
+              <p className="mt-1 text-[12px] text-gray-400 dark:text-gray-500">Your transaction history will appear here</p>
             </div>
           )
         ) : (
@@ -155,7 +162,7 @@ export function WalletTransactionList({
                   >
                     <TxGlyph icon={v.icon} tone={v.tone} />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[15px] font-semibold text-gray-900 dark:text-gray-100 leading-snug break-words">{v.title}</span>
+                      <span className="block text-[15px] font-medium text-[#111827] dark:text-gray-100 leading-snug break-words">{v.title}</span>
                       <span className="block text-[13px] text-gray-500 dark:text-gray-400 truncate">{when}</span>
                     </span>
                     <span className="shrink-0 text-right max-w-[46%]">

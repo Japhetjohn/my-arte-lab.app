@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AppSidebar, RailSection, RailLink } from '@/components/layout/Rail';
+import { AppSidebar } from '@/components/layout/Rail';
 import { WalletBalanceSummary } from './WalletBalanceSummary';
 import { WalletTransactionList } from './WalletTransactionList';
 import type { WalletViewProps } from './walletViewProps';
@@ -23,6 +23,11 @@ export function DesktopWallet({
   onSelectTransaction,
 }: WalletViewProps) {
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const showHistory = () => {
+    setShowAll(true);
+    requestAnimationFrame(() => document.getElementById('wallet-activity')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
   const handleRefresh = async () => {
     if (!onRefresh || isRefreshing) return;
     setIsRefreshing(true);
@@ -51,6 +56,7 @@ export function DesktopWallet({
             walletError={walletError}
             onAddFunds={onAddFunds}
             onWithdraw={onWithdraw}
+            onHistory={showHistory}
             onRefresh={onRefresh ? handleRefresh : undefined}
           />
           <WalletTransactionList
@@ -62,17 +68,13 @@ export function DesktopWallet({
             onRetry={onRefresh ? handleRefresh : undefined}
             onLoadMore={onLoadMore}
             onSelect={onSelectTransaction}
+            showAll={showAll}
+            onShowAllChange={setShowAll}
           />
         </section>
 
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <RailSection title="Quick links">
-            <div className="flex flex-col gap-1">
-              <RailLink href="/bookings?view=active">Bookings in escrow</RailLink>
-              <RailLink href="mailto:support@myartelab.com">Contact support</RailLink>
-            </div>
-          </RailSection>
-        </aside>
+        {/* Right column left empty on purpose: keeps the 3-column grid, nothing to read. */}
+        <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
       </div>
     </div>
   );

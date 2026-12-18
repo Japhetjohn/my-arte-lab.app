@@ -22,6 +22,11 @@ export function MobileWallet({
   onSelectTransaction,
 }: WalletViewProps) {
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const showHistory = () => {
+    setShowAll(true);
+    requestAnimationFrame(() => document.getElementById('wallet-activity')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
   const handleRefresh = async () => {
     if (!onRefresh || isRefreshing) return;
     setIsRefreshing(true);
@@ -45,6 +50,7 @@ export function MobileWallet({
         walletError={walletError}
         onAddFunds={onAddFunds}
         onWithdraw={onWithdraw}
+            onHistory={showHistory}
         onRefresh={onRefresh ? handleRefresh : undefined}
       />
       <WalletTransactionList
@@ -56,6 +62,8 @@ export function MobileWallet({
         onRetry={onRefresh ? handleRefresh : undefined}
         onLoadMore={onLoadMore}
         onSelect={onSelectTransaction}
+            showAll={showAll}
+            onShowAllChange={setShowAll}
       />
     </section>
   );

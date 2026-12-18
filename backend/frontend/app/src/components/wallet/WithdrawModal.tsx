@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { formatUsdcNumber } from '@/lib/walletDisplay';
 import { Spinner } from '@/components/ui/spinner';
+import { MethodRow } from './SheetParts';
 import { toast } from '@/components/ui/sonner';
 
 interface WithdrawCorridor {
@@ -173,7 +174,6 @@ export function WithdrawModal({
 
   // Navigation state machine matching AddFundsModal
   const [step, setStep] = useState<WithdrawStep>('select-method');
-  const [selectedMethod, setSelectedMethod] = useState<'bank' | 'crypto'>('bank');
 
   // Corridors & Bank funding state
   const [corridors, setCorridors] = useState<WithdrawCorridor[]>([]);
@@ -370,7 +370,6 @@ export function WithdrawModal({
       withdrawKeyRef.current = null;
       solanaKeyRef.current = null;
       setStep('select-method');
-      setSelectedMethod('bank');
       setAmountUsdc('');
       setWalletAmount('');
       setDestinationAddress('');
@@ -448,13 +447,6 @@ export function WithdrawModal({
       (c) => c.country === selectedCountry && c.channels?.includes('BANK')
     );
   }, [paymentCapabilities, corridors, selectedCountry]);
-
-  // Auto-switch method if bank is unsupported
-  useEffect(() => {
-    if (isOpen && !isLoadingCorridors && !isBankSupported) {
-      setSelectedMethod('crypto');
-    }
-  }, [isOpen, isLoadingCorridors, isBankSupported]);
 
   // Fetch institutions list when opening bank-details
   useEffect(() => {
@@ -997,19 +989,7 @@ export function WithdrawModal({
   const renderFooterActions = () => {
     switch (step) {
       case 'select-method':
-        return (
-          <button
-            type="button"
-            onClick={() => {
-              if (selectedMethod === 'bank') setStep('bank-amount');
-              else if (selectedMethod === 'crypto') setStep('wallet-amount');
-            }}
-            disabled={!selectedMethod || (selectedMethod === 'bank' && !isBankSupported)}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
-          >
-            <span>Continue</span>
-          </button>
-        );
+        return null;
 
       case 'bank-amount':
         return (
@@ -1017,7 +997,7 @@ export function WithdrawModal({
             type="button"
             onClick={handleProceedFromBankAmount}
             disabled={!amountUsdc || parseFloat(amountUsdc) < 1 || parseFloat(amountUsdc) > availableBalance}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             <span>Continue</span>
           </button>
@@ -1037,7 +1017,7 @@ export function WithdrawModal({
               !isAccValid ||
               !verifiedName
             }
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             {isLoadingQuote ? (
               <>
@@ -1062,7 +1042,7 @@ export function WithdrawModal({
             type="button"
             onClick={handleConfirmBankWithdrawal}
             disabled={isSubmitting || (quoteSecondsLeft !== null && quoteSecondsLeft <= 0)}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             {isSubmitting ? (
               <>
@@ -1080,7 +1060,7 @@ export function WithdrawModal({
           <button
             type="button"
             onClick={handleModalClose}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             Done
           </button>
@@ -1099,7 +1079,7 @@ export function WithdrawModal({
             type="button"
             onClick={handleProceedToWalletReview}
             disabled={!isValidAmount || !isValidAddr}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             <span>Continue</span>
           </button>
@@ -1112,7 +1092,7 @@ export function WithdrawModal({
             type="button"
             onClick={handleConfirmSolanaWithdrawal}
             disabled={isSubmittingSolana}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             {isSubmittingSolana ? (
               <>
@@ -1130,7 +1110,7 @@ export function WithdrawModal({
           <button
             type="button"
             onClick={handleModalClose}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             Done
           </button>
@@ -1145,7 +1125,7 @@ export function WithdrawModal({
   const content = (
     <div className="flex flex-col h-full max-h-[90dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-gray-100">
       {/* 1. Header Bar: Back button, Title, Close button */}
-      <div className="shrink-0 flex items-center justify-between pb-3.5 pt-1 border-b border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#1a1b1c]">
+      <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-[#1a1b1c]">
         <div className="flex items-center gap-2">
           {step !== 'select-method' && step !== 'bank-status' && (
             <button
@@ -1157,7 +1137,7 @@ export function WithdrawModal({
               <ChevronLeft className="w-5 h-5" />
             </button>
           )}
-          <h2 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">{getHeaderTitle()}</h2>
+          <h2 className="text-[20px] font-semibold text-gray-900 dark:text-gray-100">{getHeaderTitle()}</h2>
         </div>
         <button
           type="button"
@@ -1173,105 +1153,36 @@ export function WithdrawModal({
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 px-0.5 space-y-4">
         {/* Step 1: Choose How to Withdraw */}
         {step === 'select-method' && (
-          <div className="space-y-3">
-            {/* Available balance callout */}
-            <div className="flex items-center justify-between px-3.5 py-2.5 bg-gray-50/80 rounded-xl border border-gray-100 text-xs text-gray-600 mb-1">
-              <span>Available to withdraw</span>
-              <span className="font-semibold text-gray-900">
-                {availableDisplay} USDC
-              </span>
-            </div>
-
-            {/* Option 1: Withdraw to Bank */}
-            <button
-              type="button"
+          <div className="space-y-3 pt-1">
+            <p className="text-[15px] text-gray-500 pb-1">
+              Available: <span className="font-semibold text-gray-900 dark:text-gray-100">{availableDisplay} USDC</span>
+            </p>
+            <MethodRow
+              testId="method-bank"
+              icon={<Landmark className="w-5 h-5" />}
+              label="Bank account"
+              badge={!isBankSupported ? (isLoadingCorridors ? 'Loading…' : 'Unavailable') : undefined}
               disabled={!isBankSupported}
               onClick={() => {
-                if (isBankSupported) {
-                  setSelectedMethod('bank');
-                }
+                setStep('bank-amount');
               }}
-              className={cn(
-                'w-full p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-all cursor-pointer',
-                selectedMethod === 'bank'
-                  ? 'border-[#9747FF] bg-purple-50/25 ring-1 ring-[#9747FF]'
-                  : 'border-gray-200/80 bg-white hover:border-gray-300 hover:bg-gray-50/50',
-                !isBankSupported && 'opacity-50 cursor-not-allowed hover:bg-white hover:border-gray-200'
-              )}
-            >
-              <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 shrink-0">
-                <Landmark className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-semibold text-gray-900">Bank transfer</span>
-                  {!isBankSupported && (
-                    <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded-full">
-                      {isLoadingCorridors ? 'Loading...' : 'Unavailable'}
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm text-gray-500 mt-0.5 leading-relaxed">
-                  Withdraw directly to your local bank account.
-                </p>
-              </div>
-              <div className="shrink-0 pl-1">
-                <div
-                  className={cn(
-                    'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
-                    selectedMethod === 'bank'
-                      ? 'border-[#9747FF] bg-[#9747FF]'
-                      : 'border-gray-300 bg-white'
-                  )}
-                >
-                  {selectedMethod === 'bank' && <div className="w-2 h-2 rounded-full bg-white" />}
-                </div>
-              </div>
-            </button>
-
-            {/* Option 2: Withdraw to External Wallet */}
-            <button
-              type="button"
-              onClick={() => setSelectedMethod('crypto')}
-              className={cn(
-                'w-full p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-all cursor-pointer',
-                selectedMethod === 'crypto'
-                  ? 'border-[#9747FF] bg-purple-50/25 ring-1 ring-[#9747FF]'
-                  : 'border-gray-200/80 bg-white hover:border-gray-300 hover:bg-gray-50/50'
-              )}
-            >
-              <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 shrink-0">
-                <Wallet className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-semibold text-gray-900">Solana wallet (USDC)</span>
-                </div>
-                <p className="text-sm text-gray-500 mt-0.5 leading-relaxed">
-                  Transfer USDC to any external Solana wallet address.
-                </p>
-              </div>
-              <div className="shrink-0 pl-1">
-                <div
-                  className={cn(
-                    'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
-                    selectedMethod === 'crypto'
-                      ? 'border-[#9747FF] bg-[#9747FF]'
-                      : 'border-gray-300 bg-white'
-                  )}
-                >
-                  {selectedMethod === 'crypto' && <div className="w-2 h-2 rounded-full bg-white" />}
-                </div>
-              </div>
-            </button>
+            />
+            <MethodRow
+              testId="method-crypto"
+              icon={<Wallet className="w-5 h-5" />}
+              label="Solana wallet"
+              onClick={() => {
+                setStep('wallet-amount');
+              }}
+            />
           </div>
         )}
 
         {/* Step: Bank Amount Input */}
         {step === 'bank-amount' && (
           <form onSubmit={handleProceedFromBankAmount} className="space-y-4">
-            <div className="flex items-center justify-between text-xs px-1">
-              <span className="text-gray-500 font-medium">Available balance</span>
+            <div className="flex items-center justify-between text-[14px] px-1">
+              <span className="text-gray-500">Available</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-gray-900">
                   {availableDisplay} USDC
@@ -1290,12 +1201,12 @@ export function WithdrawModal({
               </div>
             </div>
 
-            <div className="py-6 text-center bg-gray-50/60 rounded-2xl border border-gray-100">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">
-                Withdrawal amount
+            <div className="py-6 text-center bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
+              <p className="text-[14px] text-gray-500 mb-2">
+                Amount
               </p>
               <div className="inline-flex items-baseline justify-center">
-                <span className="text-base font-semibold text-[#9747FF] mr-2">USDC</span>
+                <span className="text-[18px] font-semibold text-gray-400 mr-1.5">USDC</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -1306,18 +1217,12 @@ export function WithdrawModal({
                     setErrorMessage(null);
                   }}
                   placeholder="0.00"
-                  className="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 bg-transparent text-center focus:outline-none w-auto max-w-[280px]"
+                  className="text-[40px] sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-gray-100 bg-transparent text-center focus:outline-none max-w-[240px] tabular-nums"
+                  style={{ width: `${Math.max((amountUsdc || '').length, 4) + 0.5}ch` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-2">
-                Asset: <span className="font-semibold text-gray-700">USDC</span>
-              </p>
             </div>
 
-            <div className="p-3 bg-gray-50/70 border border-gray-100 rounded-xl text-xs text-gray-500 flex items-center justify-between">
-              <span>Payout destination</span>
-              <span className="font-semibold text-gray-700">{selectedCountry === 'NG' ? 'Nigerian Bank (NGN)' : `${selectedCountry} Bank`}</span>
-            </div>
 
             {errorMessage && (
               <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700">
@@ -1332,8 +1237,8 @@ export function WithdrawModal({
         {step === 'bank-details' && (
           <form onSubmit={handleProceedToBankReview} className="space-y-4">
             {/* Amount confirmation chip */}
-            <div className="flex items-center justify-between p-3 bg-gray-50/70 border border-gray-100 rounded-xl text-xs">
-              <span className="text-gray-500">Withdrawing:</span>
+            <div className="flex items-center justify-between px-1 text-[14px]">
+              <span className="text-gray-500">Amount</span>
               <span className="font-bold text-gray-900">{formatUsdcNumber(parseFloat(amountUsdc || '0'))} USDC</span>
             </div>
 
@@ -1437,9 +1342,8 @@ export function WithdrawModal({
                         ))
                       ) : (
                         <div className="py-8 px-4 text-center">
-                          <p className="text-xs font-semibold text-gray-700">No banks found matching "{bankSearch}"</p>
-                          <p className="text-[11px] text-gray-400 mt-1">Please check the spelling or search with a different bank name.</p>
-                        </div>
+                          <p className="text-[14px] text-gray-600">No bank called "{bankSearch}"</p>
+                                                  </div>
                       )
                     ) : (
                       /* Default state: Popular Banks first, then All Supported Banks */
@@ -1577,7 +1481,7 @@ export function WithdrawModal({
                   readOnly
                   tabIndex={-1}
                   value={isVerifyingAccount ? '' : verifiedName || ''}
-                  placeholder={isVerifyingAccount ? 'Verifying account...' : 'Account name will appear after verification'}
+                  placeholder={isVerifyingAccount ? 'Checking…' : 'Shows after we check the account'}
                   className={cn(
                     'w-full h-[56px] px-3.5 rounded-[10px] text-[16px] font-medium transition-colors select-none cursor-default pr-10',
                     verifiedName
@@ -1614,9 +1518,9 @@ export function WithdrawModal({
         {step === 'bank-review' && quote && (
           <div className="space-y-4">
             {/* Prominent Net Payout Card */}
-            <div className="text-center py-5 bg-gray-50/60 rounded-2xl border border-gray-100">
-              <p className="text-xs text-gray-400 uppercase tracking-wider font-medium">
-                Recipient receives (quoted)
+            <div className="text-center py-5 bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
+              <p className="text-[14px] text-gray-500">
+                They get
               </p>
               <div className="flex items-baseline justify-center mt-1">
                 <span className="text-2xl font-light text-gray-400 mr-1">
@@ -1629,25 +1533,24 @@ export function WithdrawModal({
                   {quote.destination.currency}
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-1">Direct deposit to local bank account</p>
             </div>
 
             {/* Breakdown Card */}
-            <div className="p-4 bg-white border border-gray-200/80 rounded-2xl space-y-2.5 text-xs sm:text-sm">
+            <div className="px-4 py-2 bg-white dark:bg-transparent rounded-[16px] space-y-2.5 text-xs sm:text-sm">
               <div className="flex justify-between items-center py-1">
                 <span className="text-gray-500 font-medium">You send</span>
                 <span className="font-semibold text-gray-900">{formatUsdcNumber(quote.source.amount)} USDC</span>
               </div>
 
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Exchange rate (quoted)</span>
+              <div className="flex justify-between items-center py-1 pt-2">
+                <span className="text-gray-500 font-medium">Rate</span>
                 <span className="font-semibold text-gray-900">
                   1 USDC ≈ {quote.rate.toLocaleString('en-US', { maximumFractionDigits: 2 })} {quote.destination.currency}
                 </span>
               </div>
               {quote.feeProvided && quote.fee && (
-                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2" data-testid="quote-fee">
-                  <span className="text-gray-500 font-medium">Fees (from provider)</span>
+                <div className="flex justify-between items-center py-1 pt-2" data-testid="quote-fee">
+                  <span className="text-gray-500 font-medium">Fee</span>
                   <span className="text-sm sm:text-base font-semibold text-gray-900">
                     {quote.fee.total.toLocaleString('en-US', { maximumFractionDigits: 6 })} {quote.fee.currency}
                   </span>
@@ -1655,27 +1558,27 @@ export function WithdrawModal({
               )}
 
               {quote.settlement && (
-                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                  <span className="text-gray-500 font-medium">Settlement (from provider)</span>
+                <div className="flex justify-between items-center py-1 pt-2">
+                  <span className="text-gray-500 font-medium">Arrives</span>
                   <span className="font-semibold text-gray-900">{quote.settlement}</span>
                 </div>
               )}
 
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
+              <div className="flex justify-between items-center py-1 pt-2">
                 <span className="text-gray-500 font-medium">Bank</span>
                 <span className="font-semibold text-gray-900 truncate max-w-[200px] text-right">
                   {selectedBank?.name || 'Not provided'}
                 </span>
               </div>
 
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
+              <div className="flex justify-between items-center py-1 pt-2">
                 <span className="text-gray-500 font-medium">Account number</span>
                 <span className="font-mono font-semibold text-gray-900">
                   {accountNumber.length > 4 ? `••••${accountNumber.slice(-4)}` : accountNumber}
                 </span>
               </div>
 
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
+              <div className="flex justify-between items-center py-1 pt-2">
                 <span className="text-gray-500 font-medium">Account name</span>
                 <span className="font-semibold text-gray-900 uppercase truncate max-w-[200px] text-right">
                   {verifiedName || accountName}
@@ -1685,7 +1588,7 @@ export function WithdrawModal({
 
             {quoteSecondsLeft !== null && (
               <div className="flex items-center justify-between px-2 text-[11px] text-gray-400">
-                <span>Quote expires in</span>
+                <span>Price held for</span>
                 <span className={cn('font-mono font-semibold', quoteSecondsLeft < 15 ? 'text-amber-600' : 'text-gray-600')}>
                   {quoteSecondsLeft}s
                 </span>
@@ -1693,7 +1596,7 @@ export function WithdrawModal({
             )}
             {quoteSecondsLeft !== null && quoteSecondsLeft <= 0 && (
               <p className="px-2 text-[13px] text-amber-700" role="status">
-                This quote has expired. Go back and continue again to get a fresh quote.
+                Price expired. Go back to get a new one.
               </p>
             )}
 
@@ -1731,19 +1634,19 @@ export function WithdrawModal({
                   ? 'Withdrawal completed'
                   : activeWithdrawal.status === 'failed' || activeWithdrawal.status === 'reversed'
                   ? 'Withdrawal failed'
-                  : 'Processing withdrawal'}
+                  : 'Processing'}
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 max-w-sm mx-auto leading-relaxed">
                 {activeWithdrawal.status === 'completed'
-                  ? 'Funds have been delivered to your bank account.'
+                  ? 'Sent to your bank.'
                   : activeWithdrawal.status === 'failed' || activeWithdrawal.status === 'reversed'
-                  ? activeWithdrawal.failureReason || 'The payout could not be completed. The reserved amount was released back to your available balance.'
-                  : 'The payment provider is processing your payout. The amount stays reserved until the provider confirms the payout or reports a failure.'}
+                  ? `${activeWithdrawal.failureReason || 'Not sent.'} The money is back in your balance.`
+                  : 'On its way. Held until the bank confirms.'}
               </p>
             </div>
 
             {/* Details Summary */}
-            <div className="bg-white border border-gray-150 rounded-2xl divide-y divide-gray-100 text-left text-xs sm:text-sm shadow-2xs overflow-hidden">
+            <div className="bg-gray-50 dark:bg-white/[0.04] rounded-[16px] divide-y divide-gray-200/70 text-left text-[14px] overflow-hidden">
               <div className="flex justify-between items-center px-4 py-3">
                 <span className="text-gray-500 font-medium">Reference</span>
                 <div className="flex items-center gap-1.5">
@@ -1791,8 +1694,8 @@ export function WithdrawModal({
         {/* Step: External Wallet Amount & Address Input (Screen 1) */}
         {step === 'wallet-amount' && (
           <form onSubmit={handleProceedToWalletReview} className="space-y-4">
-            <div className="flex items-center justify-between text-xs px-1">
-              <span className="text-gray-500 font-medium">Available balance</span>
+            <div className="flex items-center justify-between text-[14px] px-1">
+              <span className="text-gray-500">Available</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-gray-900">
                   {availableDisplay} USDC
@@ -1812,12 +1715,12 @@ export function WithdrawModal({
             </div>
 
             {/* Prominent Amount Card */}
-            <div className="py-6 text-center bg-gray-50/60 rounded-2xl border border-gray-100">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">
-                Withdrawal amount
+            <div className="py-6 text-center bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
+              <p className="text-[14px] text-gray-500 mb-2">
+                Amount
               </p>
               <div className="inline-flex items-baseline justify-center">
-                <span className="text-base font-semibold text-[#9747FF] mr-2">USDC</span>
+                <span className="text-[18px] font-semibold text-gray-400 mr-1.5">USDC</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -1828,22 +1731,17 @@ export function WithdrawModal({
                     setErrorMessage(null);
                   }}
                   placeholder="0.00"
-                  className="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 bg-transparent text-center focus:outline-none w-auto max-w-[280px]"
+                  className="text-[40px] sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-gray-100 bg-transparent text-center focus:outline-none max-w-[240px] tabular-nums"
+                  style={{ width: `${Math.max((walletAmount || '').length, 4) + 0.5}ch` }}
                   autoFocus
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-2">
-                Asset: <span className="font-semibold text-gray-700">USDC (SPL Token)</span>
-              </p>
             </div>
 
             {/* Destination Solana Wallet Address Input */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[15px] font-semibold text-gray-700">Destination Solana address</label>
-                <span className="text-[11px] font-medium text-purple-700 bg-purple-50 border border-purple-200/60 px-2 py-0.5 rounded-full">
-                  Solana
-                </span>
+                <label className="text-[15px] font-semibold text-gray-700">Solana address</label>
               </div>
               <div className="relative">
                 <input
@@ -1888,31 +1786,25 @@ export function WithdrawModal({
                     solanaAddress && destinationAddress.toLowerCase() === solanaAddress.toLowerCase() ? (
                       <p className="text-xs font-medium text-red-600 flex items-center gap-1.5">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        Cannot withdraw to your own deposit address
+                        This is your own MyArteLab address
                       </p>
                     ) : (
                       <p className="text-xs font-medium text-emerald-600 flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5 shrink-0" />
-                        Valid Solana address format (Base58)
+                        Looks right
                       </p>
                     )
                   ) : (
                     <p className="text-xs font-medium text-amber-600 flex items-center gap-1.5">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      Address must be 32–44 Base58 characters
+                      Not a Solana address yet
                     </p>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Network Note / Warning */}
-            <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl flex items-start gap-2.5 text-xs text-amber-800">
-              <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div className="leading-relaxed">
-                Only send to a <strong className="font-semibold">Solana</strong> address that supports SPL USDC. Transfers sent through other networks cannot be recovered.
-              </div>
-            </div>
+            <p className="px-1 text-[13px] text-gray-500">Solana addresses only. Wrong network = lost funds.</p>
 
             {/* Error Message */}
             {errorMessage && (
@@ -1927,9 +1819,9 @@ export function WithdrawModal({
         {/* Step: External Wallet Review & Confirmation (Screen 2) */}
         {step === 'wallet-review' && (
           <div className="space-y-4">
-            <div className="text-center py-5 bg-gray-50/60 rounded-2xl border border-gray-100">
-              <p className="text-xs text-gray-400 uppercase tracking-wider font-medium">
-                Transfer amount
+            <div className="text-center py-5 bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
+              <p className="text-[14px] text-gray-500">
+                Amount
               </p>
               <div className="flex items-baseline justify-center mt-1">
                 <span className="text-4xl font-extrabold text-gray-900 tracking-tight tabular-nums">
@@ -1939,22 +1831,16 @@ export function WithdrawModal({
                   USDC
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-1">Settles on Solana</p>
             </div>
 
-            <div className="p-4 bg-white border border-gray-200/80 rounded-2xl space-y-2.5 text-xs sm:text-sm">
+            <div className="px-4 py-2 bg-white dark:bg-transparent rounded-[16px] space-y-2.5 text-xs sm:text-sm">
               <div className="flex justify-between items-center py-1">
-                <span className="text-gray-500 font-medium">Asset</span>
-                <span className="font-semibold text-gray-900">USDC (SPL Token)</span>
-              </div>
-
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
                 <span className="text-gray-500 font-medium">Network</span>
                 <span className="font-semibold text-gray-900">Solana</span>
               </div>
 
 
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
+              <div className="flex justify-between items-center py-1 pt-2">
                 <span className="text-gray-500 font-medium">Destination</span>
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono text-xs font-semibold text-gray-900" title={destinationAddress}>
@@ -1977,18 +1863,16 @@ export function WithdrawModal({
                 </div>
               </div>
 
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Recipient receives</span>
+              <div className="flex justify-between items-center py-1 pt-2">
+                <span className="text-gray-500 font-medium">They get</span>
                 <span className="font-bold text-gray-900">{formatUsdcNumber(parseFloat(walletAmount || '0'))} USDC</span>
               </div>
             </div>
 
-            <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl flex items-start gap-2.5 text-xs text-amber-800">
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-[14px] flex items-start gap-2.5 text-[13px] text-amber-800 dark:text-amber-300">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="leading-relaxed">
-                Transfers on Solana are permanent and irreversible. Ensure the destination wallet supports SPL USDC.
-                A Solana network fee is estimated by Switch when you confirm; if your wallet cannot cover it, the
-                transfer is stopped before anything is sent.
+                Solana transfers can't be reversed. A network fee may apply; if it can't be covered, nothing is sent.
               </div>
             </div>
 
@@ -2026,22 +1910,22 @@ export function WithdrawModal({
             <div className="space-y-1" role="status" aria-live="polite">
               <h3 className="text-xl font-bold text-gray-900 tracking-tight" data-testid="solana-state">
                 {solanaResult.status === 'completed'
-                  ? 'Confirmed on the Solana network'
+                  ? 'Sent'
                   : solanaResult.status === 'failed'
-                    ? 'Withdrawal not sent'
-                    : 'Submitted, awaiting network confirmation'}
+                    ? 'Not sent'
+                    : 'Sending…'}
               </h3>
               <p className="text-[14px] text-gray-600 max-w-sm mx-auto leading-relaxed">
                 {solanaResult.status === 'completed'
-                  ? 'The transfer is final on the Solana network and has been deducted from your balance.'
+                  ? 'Confirmed on Solana.'
                   : solanaResult.status === 'failed'
-                    ? `${solanaResult.failureReason || 'The transfer did not go through.'} The reserved amount was released back to your available balance.`
+                    ? `${solanaResult.failureReason || 'It did not go through.'} The money is back in your balance.`
                     : solanaResult.needsReview
-                      ? 'The amount stays reserved while we confirm what happened with this transfer. It is not deducted until the network confirms it, and it is released if the transfer failed.'
-                      : 'The amount is reserved and is deducted only once the network confirms the transfer. This usually takes under a minute; you can close this window and check Recent transactions.'}
+                      ? "We're checking this transfer. The amount is held, not taken, until it's confirmed."
+                      : 'Held until Solana confirms. You can close this.'}
               </p>
             </div>
-            <div className="bg-white border border-gray-150 rounded-2xl divide-y divide-gray-100 text-left text-[14px] overflow-hidden">
+            <div className="bg-gray-50 dark:bg-white/[0.04] rounded-[16px] divide-y divide-gray-200/70 text-left text-[14px] overflow-hidden">
               <div className="flex justify-between items-center gap-3 px-4 py-3">
                 <span className="text-gray-500 font-medium">Amount</span>
                 <span className="font-semibold text-gray-900">{formatUsdcNumber(solanaResult.amount)} USDC</span>
@@ -2069,7 +1953,7 @@ export function WithdrawModal({
                     </button>
                   </span>
                 ) : (
-                  <span className="text-gray-500 text-right">Not returned by the provider</span>
+                  <span className="text-gray-500 text-right">Not yet</span>
                 )}
               </div>
               {solanaResult.reference && (
@@ -2088,7 +1972,7 @@ export function WithdrawModal({
                 rel="noreferrer"
                 className="inline-flex items-center min-h-[44px] px-3 text-[15px] font-semibold text-[#9747FF] hover:underline"
               >
-                Check on the Solana explorer
+                View on Solscan
               </a>
             )}
           </div>
@@ -2096,10 +1980,12 @@ export function WithdrawModal({
       </div>
 
       {/* 3. Fixed Opaque Action Footer: Always visible above bottom navigation and safe areas */}
-      {renderFooterActions() && (
-        <div className="shrink-0 bg-white dark:bg-[#1a1b1c] border-t border-[#DADDE1] dark:border-[#2f3032] pt-3 pb-[max(env(safe-area-inset-bottom,0px),16px)]">
+      {renderFooterActions() ? (
+        <div className="shrink-0 bg-white dark:bg-[#1a1b1c] pt-2 pb-[max(env(safe-area-inset-bottom,0px),16px)]">
           {renderFooterActions()}
         </div>
+      ) : (
+        <div className="shrink-0 pb-[max(env(safe-area-inset-bottom,0px),16px)]" />
       )}
     </div>
   );
@@ -2112,7 +1998,7 @@ export function WithdrawModal({
         onOpenChange={(open) => !open && handleModalClose()}
         repositionInputs={false}
       >
-        <DrawerContent className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-t-2xl max-h-[90dvh] flex flex-col p-5 pb-0 border-t border-[#DADDE1] dark:border-[#2f3032] shadow-2xl focus:outline-none z-[150]">
+        <DrawerContent className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-t-[24px] max-h-[90dvh] flex flex-col px-5 pt-3 pb-0 border-0 shadow-2xl focus:outline-none z-[150]">
           <DrawerTitle className="sr-only">Withdraw funds</DrawerTitle>
           <DrawerDescription className="sr-only">
             Withdraw from your MyArteLab wallet
@@ -2127,7 +2013,7 @@ export function WithdrawModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleModalClose()}>
       <DialogContent
         showCloseButton={false}
-        className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-2xl max-h-[85vh] sm:max-w-[460px] flex flex-col p-6 pb-0 border border-[#DADDE1] dark:border-[#2f3032] shadow-xl focus:outline-none z-[150]"
+        className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-[24px] max-h-[85vh] sm:max-w-[440px] flex flex-col p-6 pb-0 border-0 shadow-xl focus:outline-none z-[150]"
       >
         <DialogTitle className="sr-only">Withdraw funds</DialogTitle>
         <DialogDescription className="sr-only">

@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/drawer';
 import { walletService } from '@/lib/api';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { cn } from '@/lib/utils';
 import {
   AlertCircle,
   Copy,
@@ -26,6 +25,7 @@ import {
 } from 'lucide-react';
 import { formatUsdcNumber } from '@/lib/walletDisplay';
 import { Spinner } from '@/components/ui/spinner';
+import { MethodRow } from './SheetParts';
 import { toast } from '@/components/ui/sonner';
 
 interface FundingCorridor {
@@ -136,7 +136,6 @@ export function AddFundsModal({
 
   // Navigation state machine
   const [step, setStep] = useState<FundingStep>('select-method');
-  const [selectedMethod, setSelectedMethod] = useState<'bank' | 'crypto'>('bank');
 
   // Corridors & Bank funding state
   const [corridors, setCorridors] = useState<FundingCorridor[]>([]);
@@ -312,19 +311,14 @@ export function AddFundsModal({
     setIsLoadingQuote(false);
     setIsInitiating(false);
     setIsSubmittingPaid(false);
-    if (paymentCapabilities?.onramp?.supported === false) {
-      setSelectedMethod('crypto');
-    } else {
-      setSelectedMethod('bank');
-    }
   };
 
-  // Reset or initialize view whenever modal opens
+  // Reset only when the sheet opens: a wallet refresh while it is open must not send the user back to step 1.
   useEffect(() => {
     if (isOpen) {
       resetFundingSession();
     }
-  }, [isOpen, paymentCapabilities]);
+  }, [isOpen]);
 
   // Check if bank transfer is supported for the user's country
   const currentCorridor = corridors.find((c) => c.country === selectedCountry);
@@ -503,9 +497,9 @@ export function AddFundsModal({
       case 'bank-quote':
         return 'Confirm deposit';
       case 'bank-instructions':
-        return 'Payment instructions';
+        return 'Make the transfer';
       case 'crypto-transfer':
-        return 'Deposit USDC';
+        return 'Add USDC';
       default:
         return 'Add funds';
     }
@@ -515,19 +509,7 @@ export function AddFundsModal({
   const renderFooterActions = () => {
     switch (step) {
       case 'select-method':
-        return (
-          <button
-            type="button"
-            onClick={() => {
-              if (selectedMethod === 'bank') setStep('bank-amount');
-              else if (selectedMethod === 'crypto') setStep('crypto-transfer');
-            }}
-            disabled={!selectedMethod || (selectedMethod === 'bank' && !isBankSupported)}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
-          >
-            <span>Continue</span>
-          </button>
-        );
+        return null;
 
       case 'bank-amount':
         return (
@@ -535,7 +517,7 @@ export function AddFundsModal({
             type="button"
             onClick={handleFetchQuote}
             disabled={isLoadingQuote || !amount || parseFloat(amount) <= 0}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             {isLoadingQuote ? (
               <>
@@ -554,7 +536,7 @@ export function AddFundsModal({
             type="button"
             onClick={handleInitiateFunding}
             disabled={isInitiating}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             {isInitiating ? (
               <>
@@ -573,7 +555,7 @@ export function AddFundsModal({
             type="button"
             onClick={handleIHavePaid}
             disabled={isSubmittingPaid}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             {isSubmittingPaid ? (
               <>
@@ -591,9 +573,9 @@ export function AddFundsModal({
           <button
             type="button"
             onClick={handleModalClose}
-            className="w-full h-[56px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[10px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-2xs"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center cursor-pointer shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
-            Close
+            Done
           </button>
         );
 
@@ -606,7 +588,7 @@ export function AddFundsModal({
   const content = (
     <div className="flex flex-col h-full max-h-[90dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-gray-100">
       {/* 1. Header Bar: Understated Back button, Title, Close button */}
-      <div className="shrink-0 flex items-center justify-between pb-3.5 pt-1 border-b border-[#DADDE1] dark:border-[#2f3032] bg-white dark:bg-[#1a1b1c]">
+      <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-[#1a1b1c]">
         <div className="flex items-center gap-2">
           {step !== 'select-method' && (
             <button
@@ -618,7 +600,7 @@ export function AddFundsModal({
               <ChevronLeft className="w-5 h-5" />
             </button>
           )}
-          <h2 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">{getHeaderTitle()}</h2>
+          <h2 className="text-[20px] font-semibold text-gray-900 dark:text-gray-100">{getHeaderTitle()}</h2>
         </div>
         <button
           type="button"
@@ -634,103 +616,37 @@ export function AddFundsModal({
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 px-0.5">
         {/* Step 1: Choose Funding Method */}
         {step === 'select-method' && (
-          <div className="space-y-3">
-            {/* Option 1: Bank Transfer */}
-            <button
-              type="button"
+          <div className="space-y-3 pt-1">
+            <MethodRow
+              testId="method-bank"
+              icon={<Landmark className="w-5 h-5" />}
+              label="Bank transfer"
+              badge={!isBankSupported ? (isLoadingCorridors ? 'Loading…' : 'Unavailable') : undefined}
               disabled={!isBankSupported}
               onClick={() => {
-                if (isBankSupported) {
-                  setSelectedMethod('bank');
-                }
+                setStep('bank-amount');
               }}
-              className={cn(
-                'w-full p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-all cursor-pointer',
-                selectedMethod === 'bank'
-                  ? 'border-[#9747FF] bg-purple-50/25 ring-1 ring-[#9747FF]'
-                  : 'border-gray-200/80 bg-white hover:border-gray-300 hover:bg-gray-50/50',
-                !isBankSupported && 'opacity-50 cursor-not-allowed hover:bg-white hover:border-gray-200'
-              )}
-            >
-              <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 shrink-0">
-                <Landmark className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-semibold text-gray-900">Bank transfer</span>
-                  {!isBankSupported && (
-                    <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2.5 py-0.5 rounded-full">
-                      {isLoadingCorridors ? 'Loading...' : 'Unavailable'}
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm text-gray-500 mt-0.5 leading-relaxed">
-                  Deposit funds using local bank transfer or mobile money.
-                </p>
-              </div>
-              <div className="shrink-0 pl-1">
-                <div
-                  className={cn(
-                    'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
-                    selectedMethod === 'bank'
-                      ? 'border-[#9747FF] bg-[#9747FF]'
-                      : 'border-gray-300 bg-white'
-                  )}
-                >
-                  {selectedMethod === 'bank' && <div className="w-2 h-2 rounded-full bg-white" />}
-                </div>
-              </div>
-            </button>
-
-            {/* Option 2: Transfer from Another Wallet */}
-            <button
-              type="button"
-              onClick={() => setSelectedMethod('crypto')}
-              className={cn(
-                'w-full p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-all cursor-pointer',
-                selectedMethod === 'crypto'
-                  ? 'border-[#9747FF] bg-purple-50/25 ring-1 ring-[#9747FF]'
-                  : 'border-gray-200/80 bg-white hover:border-gray-300 hover:bg-gray-50/50'
-              )}
-            >
-              <div className="w-11 h-11 rounded-full bg-gray-100 flex items-center justify-center text-gray-700 shrink-0">
-                <Wallet className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-semibold text-gray-900">
-                    Deposit crypto (USDC)
-                  </span>
-                </div>
-                <p className="text-sm text-gray-500 mt-0.5 leading-relaxed">
-                  Send USDC on Solana directly to your wallet address.
-                </p>
-              </div>
-              <div className="shrink-0 pl-1">
-                <div
-                  className={cn(
-                    'w-5 h-5 rounded-full border flex items-center justify-center transition-colors',
-                    selectedMethod === 'crypto'
-                      ? 'border-[#9747FF] bg-[#9747FF]'
-                      : 'border-gray-300 bg-white'
-                  )}
-                >
-                  {selectedMethod === 'crypto' && <div className="w-2 h-2 rounded-full bg-white" />}
-                </div>
-              </div>
-            </button>
+            />
+            <MethodRow
+              testId="method-crypto"
+              icon={<Wallet className="w-5 h-5" />}
+              label="USDC on Solana"
+              onClick={() => {
+                setStep('crypto-transfer');
+              }}
+            />
           </div>
         )}
 
         {/* Step 2: Bank Transfer Amount Input */}
         {step === 'bank-amount' && (
           <form onSubmit={handleFetchQuote} className="space-y-6">
-            <div className="py-6 text-center bg-gray-50/60 rounded-2xl border border-gray-100">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">
-                Deposit amount
+            <div className="py-6 text-center bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
+              <p className="text-[14px] text-gray-500 mb-2">
+                Amount
               </p>
               <div className="inline-flex items-baseline justify-center">
-                <span className="text-3xl font-light text-gray-400 mr-1.5">
+                <span className="text-[28px] font-semibold text-gray-400 mr-1">
                   {getCurrencySymbol(selectedCurrency)}
                 </span>
                 <input
@@ -748,12 +664,11 @@ export function AddFundsModal({
                     }
                   }}
                   placeholder="0.00"
-                  className="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 bg-transparent text-center focus:outline-none w-auto max-w-[280px]"
+                  className="text-[40px] sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-gray-100 bg-transparent text-center focus:outline-none max-w-[240px] tabular-nums"
+                  style={{ width: `${Math.max((amount || '').length, 4) + 0.5}ch` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-2">
-                Currency: <span className="font-semibold text-gray-700">{selectedCurrency}</span>
-              </p>
+              <p className="text-[14px] text-gray-500 mt-2">{selectedCurrency}</p>
             </div>
 
             {errorMessage && (
@@ -768,9 +683,9 @@ export function AddFundsModal({
         {/* Step 3: Review Quote */}
         {step === 'bank-quote' && quote && (
           <div className="space-y-5">
-            <div className="text-center py-4 bg-gray-50/60 rounded-2xl border border-gray-100">
-              <p className="text-xs text-gray-500 uppercase tracking-wider font-medium">
-                You receive (quoted)
+            <div className="text-center py-4 bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
+              <p className="text-[14px] text-gray-500">
+                You get
               </p>
               <p className="flex items-baseline justify-center gap-2 mt-1" data-testid="quote-receive">
                 <span className="text-4xl font-bold text-gray-900 tracking-tight tabular-nums">
@@ -778,20 +693,18 @@ export function AddFundsModal({
                 </span>
                 <span className="text-lg font-semibold text-[#9747FF]">USDC</span>
               </p>
-              <p className="text-[13px] text-gray-500 mt-1.5 px-4">
-                USDC on Solana, credited to your wallet after the payment provider confirms your payment.
-              </p>
+              <p className="text-[13px] text-gray-500 mt-1.5 px-4">Credited once your payment is confirmed.</p>
             </div>
 
-            <div className="p-4 bg-white border border-gray-200/80 rounded-2xl space-y-3 text-sm">
+            <div className="px-4 py-2 bg-white dark:bg-transparent rounded-[16px] space-y-3 text-sm">
               <div className="flex justify-between items-center py-1" data-testid="quote-send">
                 <span className="text-gray-500 font-medium">You send</span>
                 <span className="text-sm sm:text-base font-semibold text-gray-900">
                   {quote.source.amount.toLocaleString()} {quote.source.currency}
                 </span>
               </div>
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Exchange rate (quoted)</span>
+              <div className="flex justify-between items-center py-1 pt-2">
+                <span className="text-gray-500 font-medium">Rate</span>
                 <span className="text-sm sm:text-base font-semibold text-gray-900">
                   1 USDC ≈{' '}
                   {quote.rate.toLocaleString('en-US', { maximumFractionDigits: 2 })}{' '}
@@ -799,29 +712,29 @@ export function AddFundsModal({
                 </span>
               </div>
               {quote.feeProvided && quote.fee && (
-                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2" data-testid="quote-fee">
-                  <span className="text-gray-500 font-medium">Fees (from provider)</span>
+                <div className="flex justify-between items-center py-1 pt-2" data-testid="quote-fee">
+                  <span className="text-gray-500 font-medium">Fee</span>
                   <span className="text-sm sm:text-base font-semibold text-gray-900">
                     {quote.fee.total.toLocaleString('en-US', { maximumFractionDigits: 6 })} {quote.fee.currency}
                   </span>
                 </div>
               )}
               {quote.settlement && (
-                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                  <span className="text-gray-500 font-medium">Settlement (from provider)</span>
+                <div className="flex justify-between items-center py-1 pt-2">
+                  <span className="text-gray-500 font-medium">Arrives</span>
                   <span className="text-sm sm:text-base font-semibold text-gray-900">{quote.settlement}</span>
                 </div>
               )}
               {quote.expiry && !isNaN(new Date(quote.expiry).getTime()) && (
-                <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2" data-testid="quote-expiry">
-                  <span className="text-gray-500 font-medium">Quote valid until</span>
+                <div className="flex justify-between items-center py-1 pt-2" data-testid="quote-expiry">
+                  <span className="text-gray-500 font-medium">Valid until</span>
                   <span className="text-sm sm:text-base font-semibold text-gray-900">
                     {new Date(quote.expiry).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   </span>
                 </div>
               )}
-              <div className="flex justify-between items-center py-1 border-t border-gray-100 pt-2">
-                <span className="text-gray-500 font-medium">Payment method</span>
+              <div className="flex justify-between items-center py-1 pt-2">
+                <span className="text-gray-500 font-medium">Method</span>
                 <span className="text-sm sm:text-base font-semibold text-gray-900">
                   {quote.channel === 'MOBILEMONEY' ? 'Mobile money' : 'Bank transfer'}
                 </span>
@@ -840,13 +753,6 @@ export function AddFundsModal({
         {/* Step 4: Payment Instructions */}
         {step === 'bank-instructions' && activeFunding && (
           <div className="space-y-4">
-            {/* Top Caution/Payment Instructions Icon */}
-            <div className="flex justify-center pt-1 pb-0.5">
-              <div className="w-12 h-12 rounded-full bg-purple-50/80 border border-purple-100 flex items-center justify-center text-[#9747FF]">
-                <AlertCircle className="w-6 h-6" />
-              </div>
-            </div>
-
             {/* Prominent Exact Amount & Instructions */}
             <div className="text-center space-y-1 mb-4">
               <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-gray-900">
@@ -856,20 +762,17 @@ export function AddFundsModal({
                   {activeFunding.fiatCurrency}
                 </span>
               </h3>
-              <p className="text-sm text-gray-600 font-medium">
-                Send the exact amount to the account below.
-              </p>
-              <p className="text-xs sm:text-sm text-gray-500">
-                Quoted credit: <span className="font-semibold text-gray-700">{formatUsdcNumber(activeFunding.quotedUsdcAmount)} USDC</span>
+              <p className="text-[15px] text-gray-600">
+                Send this exact amount. You get {formatUsdcNumber(activeFunding.quotedUsdcAmount)} USDC.
               </p>
               <p className="text-[13px] text-amber-700 font-medium" data-testid="funding-status">
-                Status: awaiting your payment. Your wallet is credited only after the payment provider confirms it.
+                Waiting for your payment
               </p>
             </div>
 
             {/* Recipient Details Card */}
             {activeFunding.deposit.accountNumber && (
-              <div className="bg-white border border-gray-150 rounded-2xl shadow-2xs divide-y divide-gray-100 overflow-hidden text-sm">
+              <div className="bg-gray-50 dark:bg-white/[0.04] rounded-[16px] divide-y divide-gray-200/70 overflow-hidden text-sm">
                 {/* Bank Name */}
                 <div className="flex items-center justify-between px-4 py-3.5">
                   <span className="text-gray-500 font-medium">Bank name</span>
@@ -913,7 +816,7 @@ export function AddFundsModal({
               </div>
             )}
 
-            <div className="bg-white border border-gray-150 rounded-2xl divide-y divide-gray-100 overflow-hidden text-sm">
+            <div className="bg-gray-50 dark:bg-white/[0.04] rounded-[16px] divide-y divide-gray-200/70 overflow-hidden text-sm">
               {activeFunding.deposit.expiresAt && !isNaN(new Date(activeFunding.deposit.expiresAt).getTime()) && (
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
                   <span className="text-gray-500 font-medium">Pay before</span>
@@ -942,7 +845,7 @@ export function AddFundsModal({
 
             {activeFunding.deposit.instructions && activeFunding.deposit.instructions.length > 0 && (
               <div className="rounded-2xl bg-gray-50 px-4 py-3 text-[13px] text-gray-700">
-                <p className="font-semibold text-gray-900 mb-1">Notes from the payment provider</p>
+                <p className="font-semibold text-gray-900 mb-1">Notes</p>
                 <ul className="list-disc pl-4 space-y-0.5">
                   {activeFunding.deposit.instructions.map((note, i) => (
                     <li key={i}>{note}</li>
@@ -957,13 +860,13 @@ export function AddFundsModal({
         {step === 'crypto-transfer' && (
           <div className="flex flex-col items-center text-center space-y-4 py-1">
             {/* 3. Short network warning or deposit instruction */}
-            <div className="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl text-xs sm:text-sm text-gray-600 leading-relaxed text-center">
-              Send USDC using the <strong className="font-semibold text-gray-900">Solana</strong> network. Deposits sent through other networks cannot be recovered.
-            </div>
+            <p className="text-[15px] text-gray-600 dark:text-gray-300">
+              Send only <strong className="font-semibold text-gray-900 dark:text-gray-100">USDC on Solana</strong>. Minimum 1 USDC.
+            </p>
 
             {/* 4. Large, centered QR code */}
-            <div className="bg-white p-3.5 rounded-2xl border border-gray-200/90 shadow-2xs flex items-center justify-center">
-              {isLoadingSolana || (!depositAddress && !qrCodeUrl) ? (
+            <div className="bg-white p-3.5 rounded-[20px] border border-gray-100 flex items-center justify-center">
+              {isLoadingSolana ? (
                 <div className="w-[180px] h-[180px] sm:w-[200px] sm:h-[200px] flex items-center justify-center">
                   <Spinner size="md" variant="primary" />
                 </div>
@@ -974,23 +877,23 @@ export function AddFundsModal({
                   className="w-[180px] h-[180px] sm:w-[200px] sm:h-[200px] object-contain rounded-lg"
                 />
               ) : (
-                <div className="w-[180px] h-[180px] sm:w-[200px] sm:h-[200px] flex items-center justify-center text-xs text-gray-400">
-                  Address unavailable
+                <div className="w-[180px] h-[180px] sm:w-[200px] sm:h-[200px] flex items-center justify-center px-4 text-[14px] text-gray-500" role="status">
+                  Couldn't load your address. Close and try again.
                 </div>
               )}
             </div>
 
             {/* 5. Actual deposit wallet address in a readable, copyable format */}
             <div className="w-full">
-              <div className="p-2.5 sm:p-3 bg-gray-50 rounded-xl border border-gray-200/80 flex items-center justify-between gap-2">
+              <div className="p-2.5 pl-4 bg-gray-50 dark:bg-white/[0.04] rounded-[16px] flex items-center justify-between gap-2">
                 <span className="font-mono text-xs sm:text-sm font-semibold text-gray-900 truncate select-all text-left">
-                  {depositAddress || 'Generating wallet address...'}
+                  {depositAddress || (isLoadingSolana ? 'Loading address…' : '—')}
                 </span>
                 <button
                   type="button"
                   onClick={() => copyToClipboard(depositAddress, 'Deposit Address')}
                   disabled={!depositAddress}
-                  className="h-[56px] px-3 shrink-0 text-[16px] bg-white border border-gray-200 text-gray-800 hover:bg-gray-100 rounded-[10px] flex items-center gap-1.5 font-medium transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+                  className="h-[44px] px-4 shrink-0 text-[15px] bg-white border border-gray-200 text-gray-900 hover:bg-gray-100 rounded-[12px] flex items-center gap-1.5 font-medium transition-colors cursor-pointer disabled:opacity-50"
                   aria-label="Copy deposit address"
                 >
                   {copiedField === 'Deposit Address' ? (
@@ -1003,18 +906,18 @@ export function AddFundsModal({
               </div>
             </div>
 
-            {/* 6. Concise supporting description */}
-            <p className="text-xs text-gray-400 max-w-xs leading-normal">
-              Only send SPL USDC on Solana to this address. Minimum deposit is 1 USDC.
-            </p>
           </div>
         )}
       </div>
 
       {/* 3. Fixed Opaque Action Footer: Always visible above bottom navigation and safe areas */}
-      <div className="shrink-0 bg-white dark:bg-[#1a1b1c] border-t border-[#DADDE1] dark:border-[#2f3032] pt-3 pb-[max(env(safe-area-inset-bottom,0px),16px)]">
-        {renderFooterActions()}
-      </div>
+      {renderFooterActions() ? (
+        <div className="shrink-0 bg-white dark:bg-[#1a1b1c] pt-2 pb-[max(env(safe-area-inset-bottom,0px),16px)]">
+          {renderFooterActions()}
+        </div>
+      ) : (
+        <div className="shrink-0 pb-[max(env(safe-area-inset-bottom,0px),16px)]" />
+      )}
     </div>
   );
 
@@ -1026,7 +929,7 @@ export function AddFundsModal({
         onOpenChange={(open) => !open && handleModalClose()}
         repositionInputs={false}
       >
-        <DrawerContent className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-t-2xl max-h-[90dvh] flex flex-col p-5 pb-0 border-t border-[#DADDE1] dark:border-[#2f3032] shadow-2xl focus:outline-none z-[150]">
+        <DrawerContent className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-t-[24px] max-h-[90dvh] flex flex-col px-5 pt-3 pb-0 border-0 shadow-2xl focus:outline-none z-[150]">
           <DrawerTitle className="sr-only">Add funds</DrawerTitle>
           <DrawerDescription className="sr-only">
             Fund your MyArteLab wallet balance
@@ -1041,7 +944,7 @@ export function AddFundsModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleModalClose()}>
       <DialogContent
         showCloseButton={false}
-        className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-2xl max-h-[85vh] sm:max-w-[460px] flex flex-col p-6 pb-0 border border-[#DADDE1] dark:border-[#2f3032] shadow-xl focus:outline-none z-[150]"
+        className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-[24px] max-h-[85vh] sm:max-w-[440px] flex flex-col p-6 pb-0 border-0 shadow-xl focus:outline-none z-[150]"
       >
         <DialogTitle className="sr-only">Add funds</DialogTitle>
         <DialogDescription className="sr-only">

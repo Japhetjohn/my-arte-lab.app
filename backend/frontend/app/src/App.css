@@ -145,11 +145,7 @@ html {
   .mobile-compact {
     padding: 0.75rem;
   }
-  
-  /* Better text scaling */
-  html {
-    font-size: 14px;
-  }
+
 }
 
 /* Prevent horizontal scroll */
