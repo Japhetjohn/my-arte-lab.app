@@ -60,6 +60,14 @@ const POST_STATUS: Record<string, [string, StatusTone]> = {
   delivered: ['Ready for review', 'action'],
   completed: ['Completed', 'done'],
   cancelled: ['Cancelled', 'stopped'],
+  booked: ['In Bookings', 'done'],
+};
+
+/** Accepted opportunities continue as a booking: its page. */
+const bookingHref = (p?: { booking?: Project['booking'] } | null) => {
+  const b = p?.booking;
+  const id = b && typeof b === 'object' ? b._id : b;
+  return id ? `/bookings/${id}` : '';
 };
 
 /** A creator's proposal, following the project once it is accepted. */
@@ -68,6 +76,7 @@ function proposalStatus(app: ProjectApplication, projectStatus?: string): [strin
   if (state === 'submitted') return ['Sent', 'waiting'];
   if (state === 'declined') return ['Not selected', 'stopped'];
   if (state === 'withdrawn') return ['Withdrawn', 'stopped'];
+  if (projectStatus === 'booked') return app.status === 'accepted' ? ['In Bookings', 'done'] : ['Not selected', 'stopped'];
   if (state === 'closed') return ['Closed', 'stopped'];
   if (projectStatus === 'awaiting_payment') return ['Awaiting payment', 'waiting'];
   if (projectStatus === 'in_progress') return ['In progress', 'action'];
@@ -125,7 +134,7 @@ export function Projects() {
   const [fundProject, setFundProject] = useState<Project | null>(null);
   const [approveProject, setApproveProject] = useState<Project | null>(null);
   const [submitProject, setSubmitProject] = useState<Project | null>(null);
-  const [result, setResult] = useState<{ tone: ResultTone; title: string; line?: string } | null>(null);
+  const [result, setResult] = useState<{ tone: ResultTone; title: string; line?: string; href?: string; action?: string } | null>(null);
 
   // Proposals for the client's posts
   const [projectApplications, setProjectApplications] = useState<Record<string, ProjectApplication[]>>({});
@@ -232,7 +241,7 @@ export function Projects() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const done = (r: { tone: ResultTone; title: string; line?: string }) => {
+  const done = (r: { tone: ResultTone; title: string; line?: string; href?: string; action?: string }) => {
     setResult(r);
     fetchUserData();
     fetchExploreProjects();
@@ -262,9 +271,16 @@ export function Projects() {
     try {
       setAcceptingApplicationId(app._id);
       setActionError('');
-      await projectService.updateApplicationStatus(app._id, { status: 'accepted', reviewNotes: 'Accepted by client' });
+      const res = await projectService.updateApplicationStatus(app._id, { status: 'accepted', reviewNotes: 'Accepted by client' });
+      const booking = res.data?.data?.booking;
       setProposalsProject(null);
-      done({ tone: 'success', title: 'Proposal accepted', line: `Fund escrow so ${personName(app.creatorId).split(' ')[0] || 'the creator'} can start.` });
+      done({
+        tone: 'success',
+        title: 'Moved to Bookings',
+        line: `Fund escrow there so ${personName(app.creatorId).split(' ')[0] || 'the creator'} can start.`,
+        href: booking?._id ? `/bookings/${booking._id}` : '/bookings',
+        action: 'Open booking',
+      });
     } catch (err) {
       setActionError(serverError(err, 'The proposal was not accepted.', 'No connection. Nothing changed.'));
     } finally {
@@ -439,7 +455,15 @@ export function Projects() {
       </button>
     );
     let footer: React.ReactNode;
-    if (project.status === 'awaiting_payment') {
+    if (bookingHref(project)) {
+      footer = (
+        <div className="grid grid-cols-1">
+          <a href={bookingHref(project)} className={CARD_PRIMARY} data-testid="open-booking">
+            Open booking
+          </a>
+        </div>
+      );
+    } else if (project.status === 'awaiting_payment') {
       footer = (
         <div className="grid grid-cols-2 gap-3">
           {proposalsBtn(CARD_SECONDARY)}
@@ -503,6 +527,7 @@ export function Projects() {
     const clientId = proj ? clientIdOf(proj) : '';
     const client = proj ? clientName(proj) : '';
     const canSubmit = app.status === 'accepted' && proj?.status === 'in_progress';
+    const booked = app.status === 'accepted' ? bookingHref(proj) : '';
     const message = clientId ? (
       <a href={`/messages?user=${clientId}`} className={canSubmit ? CARD_SECONDARY : CARD_PRIMARY}>
         {canSubmit ? 'Message' : `Message ${client.split(' ')[0] || 'client'}`}
@@ -525,7 +550,13 @@ export function Projects() {
           ]}
           onOpen={proj ? () => setDetailsProject(proj as Project) : undefined}
           footer={
-            canSubmit ? (
+            booked ? (
+              <div className="grid grid-cols-1">
+                <a href={booked} className={CARD_PRIMARY} data-testid="open-booking">
+                  Open booking
+                </a>
+              </div>
+            ) : canSubmit ? (
               <div className="grid grid-cols-2 gap-3">
                 {message}
                 <button
@@ -571,7 +602,16 @@ export function Projects() {
   );
   // Only offer an action that still applies (send a proposal / log in); otherwise just Done.
   const canAct = !!d && d.status === 'open' && !dApp && !(user && clientIdOf(d) === userId);
-  const detailsFooter = d ? (canAct && exploreAction(d, true)) || doneButton(() => setDetailsProject(null)) : undefined;
+  const dBooking = d && (!dApp || dApp.status === 'accepted') && (clientIdOf(d) === userId || dApp) ? bookingHref(d) : '';
+  const detailsFooter = d
+    ? dBooking
+      ? (
+          <a href={dBooking} className={PRIMARY_BUTTON}>
+            Open booking
+          </a>
+        )
+      : (canAct && exploreAction(d, true)) || doneButton(() => setDetailsProject(null))
+    : undefined;
   const fundAmount = fundProject ? fundProject.acceptedAmount ?? fundProject.budget?.min : 0;
   const short = walletBalance !== null && fundAmount !== undefined && walletBalance < fundAmount;
   const deliveredLink = approveProject?.attachments?.length ? approveProject.attachments[approveProject.attachments.length - 1].url : '';
@@ -958,9 +998,15 @@ export function Projects() {
         title=""
         center
         footer={
-          <button type="button" onClick={() => setResult(null)} className={PRIMARY_BUTTON} data-testid="result-done">
-            Done
-          </button>
+          result?.href ? (
+            <a href={result.href} className={PRIMARY_BUTTON} data-testid="result-done">
+              {result.action || 'Open'}
+            </a>
+          ) : (
+            <button type="button" onClick={() => setResult(null)} className={PRIMARY_BUTTON} data-testid="result-done">
+              Done
+            </button>
+          )
         }
       >
         {result && <ResultView tone={result.tone} title={result.title} line={result.line} />}

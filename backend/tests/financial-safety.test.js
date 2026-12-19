@@ -317,6 +317,38 @@ describe('Escrow release, refund and disputes', () => {
     assert.equal(await Transaction.countDocuments({ user: creator._id, type: 'earning' }), 1);
   });
 
+  it('accepting a proposal moves the work to one booking awaiting payment, without moving money', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 500 });
+    const project = await Project.create({
+      title: 'Coffee logo', description: 'A clean logo and palette for a coffee shop.', category: 'graphic_design',
+      budget: { min: 100, max: 300, currency: 'USDC' }, timeline: '2-weeks', clientId: client._id,
+    });
+    const app = await Application.create({
+      projectId: project._id, creatorId: creator._id, coverLetter: 'I have designed logos for three cafes.',
+      proposedBudget: { amount: 200, currency: 'USDC' }, proposedTimeline: '7 days', status: 'pending',
+    });
+    const { booking } = await projectService.acceptApplicationWithTransaction(app._id, client._id);
+    const saved = await Booking.findById(booking._id).lean();
+    assert.equal(saved.status, 'awaiting_payment');
+    assert.equal(saved.paymentStatus, 'pending');
+    assert.equal(saved.amount, 200);
+    assert.equal(saved.creatorAmount, 180);
+    assert.equal(String(saved.client), String(client._id));
+    assert.equal(String(saved.creator), String(creator._id));
+    const after = await Project.findById(project._id).lean();
+    assert.equal(after.status, 'booked');
+    assert.equal(String(after.booking), String(booking._id));
+    assert.equal((await Application.findById(app._id)).status, 'accepted');
+    // No money moved; the client pays through the booking.
+    assert.equal((await wallet(client._id)).balance, 500);
+    // A repeat is refused and never creates a second booking; the old project payment path is closed.
+    await assert.rejects(projectService.acceptApplicationWithTransaction(app._id, client._id));
+    assert.equal(await Booking.countDocuments({ client: client._id }), 1);
+    await assert.rejects(projectService.processProjectPayment(project._id, client._id));
+    assert.equal((await wallet(client._id)).balance, 500);
+  });
+
   it('project release is exactly-once and completes the project', async () => {
     const creator = await makeUser({ role: 'creator' });
     const client = await makeUser({ balance: 0, escrow: 150 });

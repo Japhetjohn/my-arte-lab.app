@@ -4,17 +4,24 @@ const Application = require('../models/Application');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 const Notification = require('../models/Notification');
+const Booking = require('../models/Booking');
+const { BOOKING_LIMITS, PLATFORM_CONFIG } = require('../utils/constants');
+
+/** Days to deliver, from an opportunity's timing (used when it has no deadline). */
+const TIMELINE_DAYS = { urgent: 3, '1-week': 7, '2-weeks': 14, '1-month': 30, '2-months': 60, '3-months': 90, flexible: 30 };
 const { ErrorHandler } = require('../utils/errorHandler');
 const notificationService = require('./notificationService');
 
 class ProjectService {
   /**
-   * Accept project application with payment/escrow transaction
-   * Deducts the proposed budget from client's wallet and holds it in escrow
+   * Accept a proposal: the opportunity becomes a Booking (awaiting the client's escrow payment), so
+   * payment, delivery and approval all run through the tested booking flow. One transaction:
+   * application accepted + booking created + project marked 'booked'. No money moves here.
    */
   async acceptApplicationWithTransaction(applicationId, clientId) {
     const session = await mongoose.startSession();
     session.startTransaction();
+    let result;
 
     try {
       const application = await Application.findById(applicationId)
@@ -27,6 +34,9 @@ class ProjectService {
       }
 
       const project = application.projectId;
+      if (!project) {
+        throw new ErrorHandler('This opportunity no longer exists', 404);
+      }
 
       // Handle both populated and unpopulated clientId
       const projectClientId = project.clientId._id ? project.clientId._id.toString() : project.clientId.toString();
@@ -37,38 +47,101 @@ class ProjectService {
       if (application.status !== 'pending') {
         throw new ErrorHandler('Application has already been processed', 400);
       }
+      if (project.status !== 'open') {
+        throw new ErrorHandler('This opportunity is no longer taking proposals', 400);
+      }
+
+      const amount = Number(application.proposedBudget.amount);
+      if (!(amount >= BOOKING_LIMITS.MIN_AMOUNT) || amount > BOOKING_LIMITS.MAX_AMOUNT) {
+        throw new ErrorHandler(
+          `Bookings must be between ${BOOKING_LIMITS.MIN_AMOUNT} and ${BOOKING_LIMITS.MAX_AMOUNT} USDC`,
+          400
+        );
+      }
+
+      const platformCommission = PLATFORM_CONFIG.COMMISSION_RATE;
+      const platformFee = (amount * platformCommission) / 100;
+      const creatorAmount = amount - platformFee;
+      const startDate = new Date();
+      const endDate = project.deadline && new Date(project.deadline) > startDate
+        ? new Date(project.deadline)
+        : new Date(startDate.getTime() + (TIMELINE_DAYS[project.timeline] || 30) * 86400000);
+      const { v4: uuidv4 } = require('uuid');
+      const bookingId = `BKG-${uuidv4().substring(0, 8).toUpperCase()}`;
+
+      const [booking] = await Booking.create(
+        [
+          {
+            bookingId,
+            // One booking per accepted proposal, even if the request is repeated.
+            idempotencyKey: `project-application-${application._id}`,
+            client: clientId,
+            creator: application.creatorId._id,
+            serviceTitle: project.title,
+            serviceDescription: project.description,
+            category: project.category,
+            amount,
+            currency: application.proposedBudget.currency || 'USDC',
+            platformCommission,
+            platformFee,
+            creatorAmount,
+            startDate,
+            endDate,
+            status: 'awaiting_payment',
+            paymentStatus: 'pending',
+            metadata: { notes: `From opportunity ${project._id}` },
+            escrowWallet: { address: `escrow-${bookingId}`, balance: 0 }
+          }
+        ],
+        { session }
+      );
 
       application.status = 'accepted';
       application.acceptedAt = new Date();
       await application.save({ session });
 
       project.selectedCreatorId = application.creatorId._id;
-      project.status = 'awaiting_payment';
-      project.acceptedAmount = application.proposedBudget.amount;
+      project.acceptedAmount = amount;
+      project.status = 'booked';
+      project.booking = booking._id;
       await project.save({ session });
 
-      // Notify creator that application was accepted
-      await notificationService.createNotification({
-        recipient: application.creatorId._id,
-        type: 'project_application_accepted',
-        title: 'Application Accepted',
-        message: `Your application for "${project.title}" has been accepted! Please wait for the client to make the escrow payment.`,
-        project: project._id,
-        link: `/#/bookings`
-      });
-
       await session.commitTransaction();
-
-      return {
-        application,
-        project
-      };
+      result = { application, project, booking };
     } catch (error) {
       await session.abortTransaction();
       throw error;
     } finally {
       session.endSession();
     }
+
+    // Tell both sides where the work continues (after the commit, so nothing is announced that didn't happen).
+    const { application, project, booking } = result;
+    const creatorName = application.creatorId.name || `${application.creatorId.firstName || ''} ${application.creatorId.lastName || ''}`.trim() || 'the creator';
+    await Promise.all([
+      notificationService.createNotification({
+        recipient: application.creatorId._id,
+        sender: clientId,
+        type: 'project_application_accepted',
+        title: 'Proposal accepted',
+        message: `"${project.title}" moved to Bookings. Work starts once the client funds escrow.`,
+        project: project._id,
+        booking: booking._id,
+        link: `/bookings/${booking._id}`
+      }),
+      notificationService.createNotification({
+        recipient: clientId,
+        sender: application.creatorId._id,
+        type: 'project_application_accepted',
+        title: 'Moved to Bookings',
+        message: `"${project.title}" is now a booking with ${creatorName}. Fund escrow to start.`,
+        project: project._id,
+        booking: booking._id,
+        link: `/bookings/${booking._id}`
+      })
+    ]);
+
+    return result;
   }
 
   async processProjectPayment(projectId, clientId) {
@@ -175,7 +248,7 @@ class ProjectService {
         title: 'Project Payment Received',
         message: `Client has paid for project "${project.title}". Funds are held in escrow. You can now start working!`,
         project: project._id,
-        link: `/#/bookings`
+        link: `/projects`
       });
 
       await session.commitTransaction();
@@ -219,7 +292,7 @@ class ProjectService {
       title: 'Project Deliverables Submitted',
       message: `Creator has submitted deliverables for "${project.title}". Please review and approve to release funds.`,
       project: project._id,
-      link: `/#/bookings`
+      link: `/projects`
     });
 
     return project;
@@ -356,7 +429,7 @@ class ProjectService {
           title: 'Project Funds Released',
           message: `Funds have been released for project "${project.title}". The project is now complete!`,
           project: project._id,
-          link: `/#/wallet`
+          link: `/wallet`
         }),
         notificationService.createNotification({
           recipient: clientId,
@@ -364,7 +437,7 @@ class ProjectService {
           title: 'Project Completed',
           message: `You have approved the work for project "${project.title}". The project is now completed.`,
           project: project._id,
-          link: `/#/bookings`
+          link: `/projects`
         })
       ]);
 

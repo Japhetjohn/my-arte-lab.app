@@ -81,7 +81,8 @@ const projectSchema = new mongoose.Schema({
 
   status: {
     type: String,
-    enum: ['open', 'in_review', 'awaiting_payment', 'in_progress', 'delivered', 'completed', 'cancelled'],
+    // 'booked': a proposal was accepted and the work moved to a Booking (see `booking`).
+    enum: ['open', 'in_review', 'awaiting_payment', 'in_progress', 'delivered', 'completed', 'cancelled', 'booked'],
     default: 'open',
     index: true
   },
@@ -94,6 +95,13 @@ const projectSchema = new mongoose.Schema({
 
   paidAt: Date,
   completedAt: Date,
+
+  // The booking this opportunity became when the client accepted a proposal.
+  booking: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Booking',
+    default: null
+  },
   lastSubmissionDate: Date,
 
   platformCommission: {

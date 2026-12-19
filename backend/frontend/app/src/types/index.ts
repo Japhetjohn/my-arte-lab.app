@@ -244,7 +244,9 @@ export interface Project {
     avatar?: string;
     category?: string | string[];
   };
-  status: 'open' | 'in_review' | 'awaiting_payment' | 'in_progress' | 'delivered' | 'completed' | 'cancelled';
+  status: 'open' | 'in_review' | 'awaiting_payment' | 'in_progress' | 'delivered' | 'completed' | 'cancelled' | 'booked';
+  /** The booking this opportunity became when a proposal was accepted. */
+  booking?: string | { _id: string } | null;
   paymentStatus: 'unpaid' | 'paid' | 'escrow' | 'released' | 'refunded';
   acceptedAmount?: number;
   platformCommission?: number;

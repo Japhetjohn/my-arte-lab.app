@@ -115,24 +115,8 @@ router.patch('/applications/:id', protect, async (req, res) => {
           req.user._id
         );
 
-        const { application, project } = result;
-
-        // Populate creator details for notifications
-        await application.populate('creatorId', 'firstName lastName email name');
-
-        // Notify creator of acceptance
-        await Notification.createNotification({
-          recipient: application.creatorId._id,
-          sender: req.user._id,
-          type: 'proposal_accepted',
-          title: 'Proposal Accepted!',
-          message: `Your proposal for "${project.title}" has been accepted! Escrow payment has been funded.`,
-          data: {
-            projectId: project._id,
-            applicationId: application._id,
-            actionUrl: `/projects?tab=my`
-          }
-        });
+        // The service created the booking and notified both sides.
+        const { application, project, booking } = result;
 
         // Notify other applicants that project is closed
         const otherApplications = await Application.find({
@@ -147,10 +131,11 @@ router.patch('/applications/:id', protect, async (req, res) => {
           await Notification.createNotification({
             recipient: app.creatorId,
             sender: req.user._id,
-            type: 'proposal_rejected',
+            type: 'project_application_rejected',
             title: 'Project Update',
             message: `Another creator was selected for "${project.title}".`,
-            data: {
+            link: `/projects`,
+            metadata: {
               projectId: project._id,
               applicationId: app._id,
               actionUrl: `/projects`
@@ -160,8 +145,8 @@ router.patch('/applications/:id', protect, async (req, res) => {
 
         res.json({
           success: true,
-          message: 'Application accepted and escrow funded successfully',
-          data: { application, project }
+          message: 'Proposal accepted. It moved to Bookings.',
+          data: { application, project, booking }
         });
       } catch (serviceError) {
         console.error('Error in acceptApplicationWithTransaction:', serviceError);
@@ -200,10 +185,11 @@ router.patch('/applications/:id', protect, async (req, res) => {
       await Notification.createNotification({
         recipient: application.creatorId,
         sender: req.user._id,
-        type: 'proposal_rejected',
+        type: 'project_application_rejected',
         title: 'Proposal Update',
         message: `Your proposal for "${project.title}" was not selected.`,
-        data: {
+        link: `/projects`,
+        metadata: {
           projectId: project._id,
           applicationId: application._id,
           actionUrl: `/projects`
@@ -704,7 +690,7 @@ router.post('/:id/messages', protect, async (req, res) => {
         type: 'project_message',
         title: 'New Project Message',
         message: `${req.user.name} sent you a message regarding project "${project.title}"`,
-        link: `/bookings`,
+        link: `/projects`,
         project: project._id
       });
     }

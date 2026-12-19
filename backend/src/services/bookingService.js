@@ -52,7 +52,7 @@ class BookingService {
         title: 'Booking Accepted',
         message: `Creator has accepted your booking request for "${booking.serviceTitle}". Please proceed to payment to start the project.`,
         booking: booking._id,
-        link: `/#/bookings`
+        link: `/bookings`
       });
 
       await session.commitTransaction();
@@ -173,7 +173,7 @@ class BookingService {
         title: 'Payment Received',
         message: `Client has paid for "${booking.serviceTitle}". Funds are held in escrow. You can now start working!`,
         booking: booking._id,
-        link: `/#/bookings`
+        link: `/bookings`
       });
 
       await session.commitTransaction();
@@ -225,7 +225,7 @@ class BookingService {
       title: 'Work Delivered',
       message: `Creator has submitted deliverables for "${booking.serviceTitle}". Please review and approve to release funds.`,
       booking: booking._id,
-      link: `/#/bookings`
+      link: `/bookings`
     });
 
     return booking;
@@ -352,7 +352,7 @@ class BookingService {
           title: 'Funds Released',
           message: `Funds have been released for "${booking.serviceTitle}". The project is now complete!`,
           booking: booking._id,
-          link: `/#/wallet`
+          link: `/wallet`
         }),
         notificationService.createNotification({
           recipient: clientId,
@@ -360,7 +360,7 @@ class BookingService {
           title: 'Project Completed',
           message: `You have approved the work for "${booking.serviceTitle}". The project is now completed.`,
           booking: booking._id,
-          link: `/#/bookings`
+          link: `/bookings`
         })
       ]);
 
@@ -502,7 +502,7 @@ class BookingService {
           title: 'Booking Refunded',
           message: `You have been refunded ${booking.amount} ${booking.currency} for "${booking.serviceTitle}". Reason: ${reason}`,
           booking: booking._id,
-          link: `/#/wallet`
+          link: `/wallet`
         }),
         notificationService.createNotification({
           recipient: booking.creator._id,
@@ -510,7 +510,7 @@ class BookingService {
           title: 'Booking Refunded to Client',
           message: `The booking "${booking.serviceTitle}" has been refunded to the client. Reason: ${reason}`,
           booking: booking._id,
-          link: `/#/bookings`
+          link: `/bookings`
         })
       ]);
 
