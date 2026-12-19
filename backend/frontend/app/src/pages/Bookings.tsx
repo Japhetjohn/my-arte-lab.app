@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
 import { NewBookingModal } from '@/components/booking/NewBookingModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/contexts/AuthContext';
 import { isSameAccount } from '@/lib/ownership';
 import { getAvatarUrl } from '@/lib/imageUrl';
-import { bookingWorkflowService, mergeBookingWithWorkflow, type BookingWorkflowItem } from '@/lib/bookingWorkflow';
-import { BookingDetailsSheet } from '@/components/booking/BookingDetailsSheet';
-import { bookingRole, priceForRole, sortBookings, statusView, type StatusTone } from '@/lib/bookingStatus';
+import { mergeBookingWithWorkflow, type BookingWorkflowItem } from '@/lib/bookingWorkflow';
+import { Avatar, Fact, StatusDot } from '@/components/booking/BookingScreen';
+import { actionHref, bookingRole, formatDate, sortBookings, statusView } from '@/lib/bookingStatus';
+import { formatCategory } from '@/lib/formatCategory';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
@@ -21,15 +21,6 @@ interface CreatorInfo {
   category?: string | string[];
   isVerified?: boolean;
 }
-
-/** Status word colours, the same family as the wallet's activity list. */
-const TONE_TEXT: Record<StatusTone, string> = {
-  action: 'text-[#7a2fe0] dark:text-[#b17cff]',
-  waiting: 'text-amber-700 dark:text-amber-400',
-  done: 'text-emerald-700 dark:text-emerald-400',
-  stopped: 'text-gray-500 dark:text-gray-400',
-  alert: 'text-red-600 dark:text-red-400',
-};
 
 /** The wallet's page-ending button. */
 const END_BUTTON =
@@ -50,11 +41,6 @@ export function Bookings() {
   // New Booking Modal (triggered by URL ?creator=...)
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [selectedCreator, setSelectedCreator] = useState<CreatorInfo | null>(null);
-
-  // Cancel Booking Modal
-  const [cancellingBooking, setCancellingBooking] = useState<BookingWorkflowItem | null>(null);
-  const [cancelReason, setCancelReason] = useState('');
-  const [isCancelling, setIsCancelling] = useState(false);
 
   const fetchBookings = useCallback(async () => {
     try {
@@ -122,22 +108,6 @@ export function Bookings() {
     fetchBookings();
   }, [fetchBookings]);
 
-  const handleConfirmCancel = async () => {
-    if (!cancellingBooking) return;
-    try {
-      setIsCancelling(true);
-      await bookingWorkflowService.cancelBooking(cancellingBooking._id, cancelReason.trim() || 'Cancelled by user');
-      toast.success('Booking cancelled.');
-      setCancellingBooking(null);
-      fetchBookings();
-    } catch (error) {
-      const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      toast.error(message || "Couldn't cancel this booking. Please try again.");
-    } finally {
-      setIsCancelling(false);
-    }
-  };
-
   const roleOf = useCallback((b: BookingWorkflowItem) => bookingRole(b, userId), [userId]);
   const sorted = useMemo(() => sortBookings(bookings, roleOf), [bookings, roleOf]);
 
@@ -156,37 +126,53 @@ export function Bookings() {
   // Same page ending as the wallet: a short list, then one full-width button.
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? filtered : filtered.slice(0, PREVIEW_COUNT);
-  const [selected, setSelected] = useState<BookingWorkflowItem | null>(null);
+  const shortDate = (v?: string) => (v ? formatDate(v).replace(` ${new Date().getFullYear()}`, '') : '—');
 
+  /** One booking: ID and status, who and what, Start / Due, and the next step if there is one. No box around it. */
   const renderBooking = (b: BookingWorkflowItem) => {
     const role = roleOf(b);
     const other = role === 'client' ? b.creator : b.client;
     const otherName = other?.name || (role === 'client' ? 'Creator' : 'Client');
     const view = statusView(b, role);
-    const price = priceForRole(b, role);
+    const ref = b.bookingId || b._id.slice(-8).toUpperCase();
+    const href = `/bookings/${b._id}`;
+    const completed = b.status === 'completed' && b.completedAt;
 
     return (
-      <li key={b._id}>
-        <button
-          type="button"
-          onClick={() => setSelected(b)}
-          data-testid="booking-card"
-          aria-haspopup="dialog"
-          aria-label={`${b.serviceTitle}, ${otherName}, ${price.value}, ${view.label}. View details`}
-          className="w-full min-h-[64px] py-2.5 px-2 flex items-center gap-3 text-left rounded-[14px] hover:bg-white dark:hover:bg-white/[0.04] active:bg-white transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
-        >
-          <span className="w-11 h-11 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0 flex items-center justify-center text-[15px] font-semibold text-gray-600 dark:text-gray-300">
-            {other?.avatar ? <img src={getAvatarUrl(other.avatar)} alt="" className="w-full h-full object-cover" /> : otherName.charAt(0).toUpperCase()}
-          </span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-[15px] font-medium text-[#111827] dark:text-gray-100 leading-snug truncate">{b.serviceTitle || 'Booking'}</span>
-            <span className="block mt-0.5 text-[13px] text-gray-500 dark:text-gray-400 truncate">{otherName}</span>
-          </span>
-          <span className="shrink-0 text-right max-w-[50%]">
-            <span className="block text-[15px] font-semibold tabular-nums whitespace-nowrap text-[#111827] dark:text-gray-100">{price.value}</span>
-            <span data-testid="booking-status" className={cn('block mt-0.5 text-[12px] font-medium', TONE_TEXT[view.tone])}>{view.label}</span>
-          </span>
-        </button>
+      <li key={b._id} className="relative" data-testid="booking-card">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[13px] text-gray-500 dark:text-gray-400 truncate">#{ref}</span>
+          <StatusDot tone={view.tone} label={view.label} />
+        </div>
+        <div className="mt-3 flex items-start gap-4">
+          <Avatar src={other?.avatar ? getAvatarUrl(other.avatar) : undefined} name={otherName} size={64} />
+          <div className="flex-1 min-w-0">
+            <h2 className="text-[17px] leading-snug font-semibold text-[#111827] dark:text-gray-50 truncate">
+              {/* The whole block opens the booking page */}
+              <a href={href} className="outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[12px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40">
+                {b.serviceTitle || 'Booking'}
+              </a>
+            </h2>
+            <p className="mt-0.5 text-[14px] text-gray-500 dark:text-gray-400 truncate">
+              {b.category ? `${formatCategory(b.category)} · ` : ''}
+              {otherName}
+            </p>
+            <dl className="mt-3 grid grid-cols-2 gap-x-4">
+              <Fact label="Start" value={shortDate(b.startDate)} />
+              <Fact label={completed ? 'Completed' : 'Due'} value={shortDate(completed ? b.completedAt : b.endDate)} />
+            </dl>
+          </div>
+        </div>
+        {view.action && (
+          <div className="mt-4 flex justify-end">
+            <a
+              href={actionHref(b, view.action)}
+              className="relative z-10 h-[44px] px-5 rounded-[12px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold inline-flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+            >
+              {view.actionLabel}
+            </a>
+          </div>
+        )}
       </li>
     );
   };
@@ -235,7 +221,7 @@ export function Bookings() {
             </div>
           ) : (
             <div>
-              <ul className="flex flex-col gap-1 -mx-2">{visible.map(renderBooking)}</ul>
+              <ul className="flex flex-col gap-10">{visible.map(renderBooking)}</ul>
               {filtered.length > PREVIEW_COUNT && (
                 <div className="pt-5">
                   <button type="button" data-testid="bookings-more" onClick={() => setShowAll((v) => !v)} className={END_BUTTON}>
@@ -255,17 +241,6 @@ export function Bookings() {
         <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
       </div>
 
-      <BookingDetailsSheet
-        booking={selected}
-        role={selected ? roleOf(selected) : 'viewer'}
-        onClose={() => setSelected(null)}
-        onCancel={(b) => {
-          setSelected(null);
-          setCancelReason('');
-          setCancellingBooking(b);
-        }}
-      />
-
       {/* New Booking Modal (when navigating with ?creator=...) */}
       {selectedCreator && (
         <NewBookingModal
@@ -283,33 +258,6 @@ export function Bookings() {
         />
       )}
 
-      {/* Cancel confirmation */}
-      <ConfirmationModal
-        isOpen={!!cancellingBooking}
-        onClose={() => !isCancelling && setCancellingBooking(null)}
-        onConfirm={handleConfirmCancel}
-        title="Cancel this booking?"
-        description={
-          <div className="space-y-3 pt-1 text-left">
-            <p className="text-[14px] text-gray-600 dark:text-gray-400">Nothing was charged. This can't be undone.</p>
-            <label className="block">
-              <span className="sr-only">Reason for cancelling (optional)</span>
-              <input
-                type="text"
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Reason (optional)"
-                maxLength={300}
-                className="w-full text-[16px] px-0 py-2 border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none bg-transparent text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-colors"
-              />
-            </label>
-          </div>
-        }
-        confirmLabel="Cancel booking"
-        cancelLabel="Keep booking"
-        variant="destructive"
-        isLoading={isCancelling}
-      />
     </div>
   );
 }

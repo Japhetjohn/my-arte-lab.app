@@ -1,0 +1,29 @@
+import type { StatusTone } from '@/lib/bookingStatus';
+
+/* Shared classes for the bookings pages (wallet style). */
+
+export const PRIMARY_BUTTON =
+  'w-full h-[52px] rounded-[12px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+export const SECONDARY_BUTTON =
+  'w-full h-[52px] rounded-[12px] bg-white dark:bg-[#18191a] border border-[#e5e7eb] dark:border-[#2f3032] shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] text-[16px] font-medium text-[#111827] dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/[0.04] inline-flex items-center justify-center gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+export const DANGER_BUTTON =
+  'w-full h-[52px] rounded-[12px] bg-red-600 hover:bg-red-700 text-white text-[16px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors';
+export const TEXT_BUTTON =
+  'w-full h-[44px] rounded-[12px] text-[15px] font-medium inline-flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-50 transition-colors';
+
+/** Status colours, the same family as the wallet's activity list. */
+export const TONE_TEXT: Record<StatusTone, string> = {
+  action: 'text-[#7a2fe0] dark:text-[#b17cff]',
+  waiting: 'text-amber-700 dark:text-amber-400',
+  done: 'text-emerald-700 dark:text-emerald-400',
+  stopped: 'text-gray-500 dark:text-gray-400',
+  alert: 'text-red-600 dark:text-red-400',
+};
+export const TONE_DOT: Record<StatusTone, string> = {
+  action: 'bg-[#9747FF]',
+  waiting: 'bg-amber-500',
+  done: 'bg-emerald-500',
+  stopped: 'bg-gray-400',
+  alert: 'bg-red-500',
+};
+
