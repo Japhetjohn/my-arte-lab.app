@@ -1,86 +1,69 @@
 import { useState } from 'react';
-import { PanelLeft, LogOut } from 'lucide-react';
+import { PanelLeft } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerTitle, DrawerDescription } from '@/components/ui/drawer';
 import { useAuth } from '@/contexts/AuthContext';
 import { getAvatarUrl } from '@/lib/imageUrl';
-import { cn } from '@/lib/utils';
-import { NAV, PRIMARY_NAV, visibleNav } from './navConfig';
+import { MenuList } from './AppMenu';
+import { useUnread } from './unread';
 import { Wordmark } from './Wordmark';
 
-const MENU = [...PRIMARY_NAV, NAV.messages, NAV.notifications, NAV.profile];
-
 /**
- * Bare mobile header for simplified pages: one menu icon (opens a slide-up menu
- * with every destination), the wordmark, and the avatar. Replaces the full top bar
- * and the bottom navigation on those pages, below the lg breakpoint only.
+ * The app header on every page and screen size (reference: Sendana).
+ * Left: menu icon (opens the side menu) and the MyArteLab name. Right: the avatar.
+ * No search, message or bell icons and no bottom bar: everything lives in the menu.
  */
-export function MinimalMobileHeader() {
-  const { user, logout } = useAuth();
+export function AppHeader() {
+  const { user } = useAuth();
+  const unread = useUnread();
   const [open, setOpen] = useState(false);
-  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const hasUnread = unread.messages + unread.notifications > 0;
 
   return (
-    <div className="flex items-center justify-between h-[48px]">
+    <div className="px-3 sm:px-4 lg:px-6 xl:px-8">
+    <header className="max-w-7xl mx-auto h-[56px] flex items-center justify-between">
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Open menu"
+          aria-label={hasUnread ? 'Open menu (new activity)' : 'Open menu'}
           data-testid="mobile-menu-trigger"
-          className="w-[44px] h-[44px] -ml-[10px] flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+          className="relative w-[44px] h-[44px] -ml-[11px] flex items-center justify-center rounded-full text-[#111827] dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
         >
-          <PanelLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
+          <PanelLeft className="w-[22px] h-[22px]" strokeWidth={1.75} />
+          {hasUnread && <span className="absolute top-[10px] right-[9px] w-2 h-2 rounded-full bg-[#9747FF] ring-2 ring-gray-50 dark:ring-[#121212]" aria-hidden="true" />}
         </button>
-        <Wordmark className="text-[20px]" />
+        <a href="/home" aria-label="MyArteLab home" className="outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded">
+          <Wordmark className="text-[20px] lg:text-[22px]" />
+        </a>
       </div>
-      <a
-        href="/profile"
-        aria-label="Profile & Settings"
-        className="w-[44px] h-[44px] -mr-[4px] flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
-      >
-        <img src={getAvatarUrl(user?.avatar)} alt="" className="w-[36px] h-[36px] rounded-full object-cover border border-gray-200 dark:border-gray-700" />
-      </a>
 
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent className="pb-[calc(12px+env(safe-area-inset-bottom))]">
+      {user && (
+        <a
+          href="/profile"
+          aria-label="Profile & Settings"
+          className="w-[44px] h-[44px] -mr-[4px] flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+        >
+          <img src={getAvatarUrl(user.avatar)} alt="" className="w-[36px] h-[36px] rounded-full object-cover border border-gray-200 dark:border-gray-700" />
+        </a>
+      )}
+
+      <Drawer open={open} onOpenChange={setOpen} direction="left">
+        <DrawerContent className="data-[vaul-drawer-direction=left]:w-[300px] data-[vaul-drawer-direction=left]:max-w-[85vw] data-[vaul-drawer-direction=left]:sm:max-w-[300px] data-[vaul-drawer-direction=left]:border-r-0 h-full rounded-none shadow-xl pb-[env(safe-area-inset-bottom)]">
           <DrawerTitle className="sr-only">Menu</DrawerTitle>
           <DrawerDescription className="sr-only">Go to another page</DrawerDescription>
-          <nav aria-label="Menu" className="px-3 pt-3 flex flex-col">
-            {visibleNav(MENU, !!user).map((item) => {
-              const Icon = item.icon;
-              const active = item.isActive(pathname);
-              return (
-                <a
-                  key={item.path}
-                  href={item.path}
-                  onClick={() => setOpen(false)}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center gap-4 min-h-[52px] px-3 rounded-[12px] text-[16px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
-                    active ? 'bg-[#9747FF]/10 text-[#9747FF]' : 'text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.04]'
-                  )}
-                >
-                  <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.25 : 1.9} />
-                  {item.label}
-                </a>
-              );
-            })}
-            {user && (
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  logout();
-                }}
-                className="mt-1 flex items-center gap-4 min-h-[52px] px-3 rounded-[12px] text-[16px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-red-400/40"
-              >
-                <LogOut className="w-[22px] h-[22px]" strokeWidth={1.9} />
-                Log out
-              </button>
-            )}
-          </nav>
+          <div className="flex items-center gap-3 px-6 pt-6 pb-8">
+            <img src="/brand/logo-mark.png" alt="" className="h-8 w-auto" />
+            <span className="text-[22px] font-semibold tracking-tight text-[#111827] dark:text-gray-100">MyArteLab</span>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-4">
+            <MenuList onNavigate={() => setOpen(false)} />
+          </div>
         </DrawerContent>
       </Drawer>
+    </header>
     </div>
   );
 }
+
+/** @deprecated kept for older imports; the header is now rendered once by App. */
+export const MinimalMobileHeader = AppHeader;

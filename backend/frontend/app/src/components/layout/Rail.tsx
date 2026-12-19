@@ -142,19 +142,8 @@ export function AppSidebar({ showIdentity = true }: { showIdentity?: boolean } =
             </span>
           </span>
         </a>
-      ) : (
-        <div className="px-3">
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Join MyArteLab</p>
-          <RailText className="mt-1 mb-3">Book African creatives, or showcase your work and get booked.</RailText>
-          <a
-            href="/login"
-            className="inline-flex items-center justify-center w-full h-[56px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold transition-colors"
-          >
-            Sign in
-          </a>
-        </div>
-      )}
-      <div className={user && !showIdentity ? '' : 'border-t border-gray-200 dark:border-[#2f3032] pt-4'}>
+      ) : null}
+      <div className={user && showIdentity ? 'border-t border-gray-100 dark:border-[#2f3032] pt-4' : ''}>
         <SidebarNav />
       </div>
     </>

@@ -750,7 +750,7 @@ export function Messages() {
            ========================================================================= */}
         <main className="col-span-1 lg:col-span-9 flex flex-col min-w-0">
           {/* Main Messaging Container — Borderless Clean Workspace */}
-          <div className="w-full bg-white dark:bg-[#18191a] flex h-[calc(100dvh-10rem)] lg:h-[calc(100vh-8rem)] min-h-[520px] overflow-hidden">
+          <div className="w-full bg-white dark:bg-[#18191a] flex h-[calc(100dvh-6rem)] lg:h-[calc(100vh-7rem)] min-h-[520px] overflow-hidden">
             {/* ---------------------------------------------------------------------
                 PANE 1: CONVERSATION LIST
                 Hidden on mobile when an individual conversation is active

@@ -1,8 +1,7 @@
-import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
-import { TopNavigation } from '@/components/layout/TopNavigation';
-import { BottomNavigation } from '@/components/layout/BottomNavigation';
+import { AppHeader } from '@/components/layout/MinimalMobileHeader';
+import { UnreadContext } from '@/components/layout/unread';
 import { AuthProvider, useAuth, api } from '@/contexts/AuthContext';
 import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
 
@@ -39,7 +38,7 @@ function AppContent() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
-  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   // Must run on every render (before the early returns below) to keep React's hook order stable.
   const { isDark } = useTheme();
 
@@ -313,35 +312,20 @@ function AppContent() {
     }
   };
 
-  const bareMobile = BARE_MOBILE_PATHS.includes(currentPath);
-
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#121212] text-gray-900 dark:text-gray-100 transition-colors duration-150">
-      {/* Simplified pages draw their own minimal header below lg: no top bar, no bottom bar. */}
-      <div className={bareMobile ? 'hidden lg:contents' : 'contents'}>
-        <TopNavigation
-          user={user}
-          unreadNotifications={unreadNotifications}
-          unreadMessages={unreadMessages}
-          onLogout={logout}
-          onNavigate={navigate}
-        />
-      </div>
-
-      <main
-        className={cn(
-          'min-h-[calc(100vh-4rem)] px-3 pt-3 sm:px-4 sm:pt-4 lg:p-6 xl:p-8 lg:pb-8',
-          bareMobile
-            ? 'pt-[calc(8px+env(safe-area-inset-top))] pb-[calc(24px+env(safe-area-inset-bottom))]'
-            : 'pb-[calc(88px+env(safe-area-inset-bottom))]'
-        )}
-      >
-        <div className="max-w-7xl mx-auto">
-          {renderPage()}
+      {/* One minimal header on every page (menu, name, avatar). No bottom bar: navigation lives in the side menu. */}
+      <UnreadContext.Provider value={{ messages: unreadMessages, notifications: unreadNotifications }}>
+        <div className="pt-[env(safe-area-inset-top)]">
+          <AppHeader />
         </div>
-      </main>
-      
-      {!bareMobile && <BottomNavigation currentPath={currentPath} />}
+
+        <main className="min-h-[calc(100vh-56px)] px-3 pt-1 sm:px-4 lg:px-6 lg:pt-4 xl:px-8 pb-[calc(32px+env(safe-area-inset-bottom))]">
+          <div className="max-w-7xl mx-auto">
+            {renderPage()}
+          </div>
+        </main>
+      </UnreadContext.Provider>
       <PwaInstallModal
         isOpen={isPromptOpen}
         onClose={dismissPrompt}
@@ -353,9 +337,6 @@ function AppContent() {
     </div>
   );
 }
-
-/** Pages already simplified: on mobile they show MinimalMobileHeader instead of the app bars. */
-const BARE_MOBILE_PATHS = ['/wallet'];
 
 function NavigateToHome() {
   window.location.href = '/home';

@@ -674,10 +674,10 @@ export function Home() {
 
       {/* =========================================================================
           MOBILE FLOATING PLUS BUTTON (Part 4)
-          Positioned near the bottom above the bottom navigation bar.
+          Positioned near the bottom corner (there is no bottom bar).
           Taps open the appropriate creation flow based on role.
          ========================================================================= */}
-      <div className="sm:hidden fixed bottom-24 right-5 z-40">
+      <div className="sm:hidden fixed bottom-[calc(24px+env(safe-area-inset-bottom))] right-5 z-40">
         <button
           type="button"
           onClick={() => {

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type React from 'react';
 import { CirclePlus, History, Wallet, Eye, EyeOff, AlertCircle } from 'lucide-react';
-import { MinimalMobileHeader } from '@/components/layout/MinimalMobileHeader';
 import { Spinner } from '@/components/ui/spinner';
 import { formatUsdcNumber } from '@/lib/walletDisplay';
 
@@ -12,8 +11,6 @@ interface WalletBalanceSummaryProps {
   escrowBalance: number;
   /** Part of escrowBalance held for disputed bookings. */
   disputedEscrowBalance?: number;
-  /** Mobile only: draw the minimal header (menu, wordmark, avatar) above the greeting. */
-  showMobileHeader?: boolean;
   firstName?: string;
   isWalletLoading?: boolean;
   isRefreshing?: boolean;
@@ -64,7 +61,6 @@ export function WalletBalanceSummary({
   escrowBalance,
   disputedEscrowBalance = 0,
   firstName,
-  showMobileHeader,
   isWalletLoading,
   isRefreshing,
   walletError,
@@ -93,8 +89,6 @@ export function WalletBalanceSummary({
 
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
-      {showMobileHeader && <MinimalMobileHeader />}
-
       <header>
         <h1 className="text-[18px] leading-[135%] font-semibold text-[#181d27] dark:text-gray-50 lg:text-[30px] lg:leading-[38px] lg:font-normal">
           Hello{firstName ? `, ${firstName}` : ''} <span aria-hidden="true">👋</span>
