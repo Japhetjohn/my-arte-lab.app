@@ -23,10 +23,10 @@ interface RailSectionProps {
   className?: string;
 }
 
-/** A titled group in a side column. Consecutive sections are divided by a hairline. */
+/** A titled group in a side column. Sections are separated by space. */
 export function RailSection({ title, action, children, className }: RailSectionProps) {
   return (
-    <section className={cn('pt-5 first:pt-0 border-t first:border-t-0 border-gray-200 dark:border-[#2f3032]', className)}>
+    <section className={cn('pt-7 first:pt-0', className)}>
       {(title || action) && (
         <div className="flex items-center justify-between mb-3">
           {title && <h3 className={RAIL_HEADING_CLASS}>{title}</h3>}

@@ -6,23 +6,17 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerDescription,
-} from '@/components/ui/drawer';
 import { walletService } from '@/lib/api';
 import { useIsMobile } from '@/hooks/use-mobile';
-import {
+import { ArrowLeft,
   AlertCircle,
   Copy,
   CheckCircle2,
-  ChevronLeft,
   X,
   Landmark,
   Wallet,
 } from 'lucide-react';
+import { FULL_PAGE_SHEET } from '@/components/booking/BookingScreen';
 import { formatUsdcNumber } from '@/lib/walletDisplay';
 import { Spinner } from '@/components/ui/spinner';
 import { MethodRow } from './SheetParts';
@@ -586,22 +580,23 @@ export function AddFundsModal({
 
   // Structured content with separated Header, Scrollable Body, and Fixed Footer
   const content = (
-    <div className="flex flex-col h-full max-h-[90dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-gray-100">
+    <div className="flex flex-col h-full max-h-[100dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-gray-100">
       {/* 1. Header Bar: Understated Back button, Title, Close button */}
       <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-[#1a1b1c]">
         <div className="flex items-center gap-2">
-          {step !== 'select-method' && (
+          {(isMobile || step !== 'select-method') && (
             <button
               type="button"
-              onClick={handleBack}
+              onClick={step === 'select-method' ? handleModalClose : handleBack}
               className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
               aria-label="Back"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
             </button>
           )}
           <h2 className="text-[20px] font-semibold text-gray-900 dark:text-gray-100">{getHeaderTitle()}</h2>
         </div>
+        {!isMobile && (
         <button
           type="button"
           onClick={handleModalClose}
@@ -610,6 +605,7 @@ export function AddFundsModal({
         >
           <X className="w-4 h-4" />
         </button>
+        )}
       </div>
 
       {/* 2. Scrollable Body: Content scrolls freely while Header & Footer stay fixed */}
@@ -772,7 +768,7 @@ export function AddFundsModal({
 
             {/* Recipient Details Card */}
             {activeFunding.deposit.accountNumber && (
-              <div className="bg-gray-50 dark:bg-white/[0.04] rounded-[16px] divide-y divide-gray-200/70 overflow-hidden text-sm">
+              <div className="flex flex-col text-sm">
                 {/* Bank Name */}
                 <div className="flex items-center justify-between px-4 py-3.5">
                   <span className="text-gray-500 font-medium">Bank name</span>
@@ -816,7 +812,7 @@ export function AddFundsModal({
               </div>
             )}
 
-            <div className="bg-gray-50 dark:bg-white/[0.04] rounded-[16px] divide-y divide-gray-200/70 overflow-hidden text-sm">
+            <div className="flex flex-col text-sm">
               {activeFunding.deposit.expiresAt && !isNaN(new Date(activeFunding.deposit.expiresAt).getTime()) && (
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
                   <span className="text-gray-500 font-medium">Pay before</span>
@@ -924,19 +920,15 @@ export function AddFundsModal({
   // Responsive presentation: Mobile Bottom Sheet (Drawer) vs Desktop Modal (Dialog)
   if (isMobile) {
     return (
-      <Drawer
-        open={isOpen}
-        onOpenChange={(open) => !open && handleModalClose()}
-        repositionInputs={false}
-      >
-        <DrawerContent className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-t-[24px] max-h-[90dvh] flex flex-col px-5 pt-3 pb-0 border-0 shadow-2xl focus:outline-none z-[150]">
-          <DrawerTitle className="sr-only">Add funds</DrawerTitle>
-          <DrawerDescription className="sr-only">
+      <Dialog open={isOpen} onOpenChange={(open) => !open && handleModalClose()}>
+        <DialogContent showCloseButton={false} onFocusOutside={(e) => e.preventDefault()} className={FULL_PAGE_SHEET}>
+          <DialogTitle className="sr-only">Add funds</DialogTitle>
+          <DialogDescription className="sr-only">
             Fund your MyArteLab wallet balance
-          </DrawerDescription>
+          </DialogDescription>
           {content}
-        </DrawerContent>
-      </Drawer>
+        </DialogContent>
+      </Dialog>
     );
   }
 

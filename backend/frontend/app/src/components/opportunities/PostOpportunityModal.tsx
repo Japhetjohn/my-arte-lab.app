@@ -40,7 +40,7 @@ const TIMINGS: Array<[string, string]> = [
 
 const FIELD = 'h-[52px] text-[16px]';
 const SELECT =
-  'w-full h-[52px] bg-transparent border-0 border-b border-gray-200 dark:border-[#2f3032] text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:border-[#9747FF] cursor-pointer';
+  'w-full h-[52px] px-4 bg-black/[0.04] dark:bg-white/[0.06] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:outline-none cursor-pointer';
 const LABEL = 'block text-[13px] text-gray-500 dark:text-gray-400';
 
 /** Post an opportunity: a full page on phones, a popup on desktop, the button at the bottom. */

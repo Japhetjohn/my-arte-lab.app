@@ -103,14 +103,14 @@
   -ms-overflow-style: none;
 }
 
-/* Splash: the brand mark breathing gently while the app starts. */
-@keyframes mal-breathe {
-  0%, 100% { opacity: 0.55; transform: scale(0.94); }
-  50% { opacity: 1; transform: scale(1); }
+/* Loading dots: three dots bouncing one after another. */
+@keyframes mal-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-70%); opacity: 1; }
 }
-.mal-breathe {
-  animation: mal-breathe 1.4s ease-in-out infinite;
+.mal-dot {
+  animation: mal-dot 0.9s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .mal-breathe { animation: none; }
+  .mal-dot { animation: none; opacity: 0.7; }
 }

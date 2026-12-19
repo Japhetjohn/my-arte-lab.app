@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { Bone, PostSkeleton } from '@/components/ui/skeletons';
 
 export interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -7,12 +8,13 @@ export interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
   srLabel?: string;
 }
 
-const sizePx: Record<NonNullable<SpinnerProps['size']>, number> = {
-  xs: 12,
-  sm: 16,
-  md: 22,
-  lg: 28,
-  xl: 40,
+/** Dot diameter and the gap between dots, per size. */
+const dotPx: Record<NonNullable<SpinnerProps['size']>, [number, number]> = {
+  xs: [4, 3],
+  sm: [5, 4],
+  md: [7, 5],
+  lg: [9, 6],
+  xl: [11, 8],
 };
 
 const variantClasses: Record<NonNullable<SpinnerProps['variant']>, string> = {
@@ -23,7 +25,7 @@ const variantClasses: Record<NonNullable<SpinnerProps['variant']>, string> = {
 };
 
 /**
- * The MyArteLab spinner: a soft ring with a rounded arc turning on it.
+ * The MyArteLab loader: three dots bouncing one after another.
  */
 export function Spinner({
   size = 'sm',
@@ -33,29 +35,40 @@ export function Spinner({
   style,
   ...props
 }: SpinnerProps) {
-  const px = sizePx[size];
+  const [dot, gap] = dotPx[size];
   return (
     <div
       role="status"
       aria-label={srLabel}
-      className={cn('inline-flex shrink-0 pointer-events-none', variantClasses[variant], className)}
-      style={{ width: px, height: px, ...style }}
+      data-testid="loading-dots"
+      className={cn('inline-flex shrink-0 items-center pointer-events-none', variantClasses[variant], className)}
+      style={{ gap, height: dot * 3, ...style }}
       {...props}
     >
-      <svg viewBox="0 0 24 24" fill="none" className="w-full h-full animate-spin motion-reduce:animate-none" style={{ animationDuration: '0.7s' }} aria-hidden="true">
-        <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeOpacity="0.18" strokeWidth="2.5" />
-        <path d="M21.5 12a9.5 9.5 0 0 0-9.5-9.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="mal-dot block rounded-full bg-current"
+          style={{ width: dot, height: dot, animationDelay: `${i * 0.15}s` }}
+        />
+      ))}
       {srLabel && <span className="sr-only">{srLabel}</span>}
     </div>
   );
 }
 
-/** While the app starts: the brand mark, gently breathing, on the page background. */
+/** While the app starts: the shape of the app (a top bar and posts) in soft pulsing grey. */
 export function SplashScreen() {
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#fafafa] dark:bg-[#121212]" role="status" aria-label="Loading">
-      <img src="/brand/logo-mark.png" alt="" className="w-14 h-14 select-none mal-breathe" draggable={false} />
+    <div className="fixed inset-0 z-[90] bg-[#fafafa] dark:bg-[#121212] overflow-hidden" data-testid="app-skeleton">
+      <div className="h-[64px] px-4 lg:px-8 flex items-center justify-between pt-[env(safe-area-inset-top)]">
+        <Bone className="h-6 w-32" />
+        <Bone className="w-9 h-9" />
+      </div>
+      <div className="mx-auto w-full max-w-[600px] px-4 pt-6">
+        <PostSkeleton count={3} />
+      </div>
     </div>
   );
 }

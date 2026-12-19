@@ -658,20 +658,20 @@ export function Projects() {
               <div className="flex items-center gap-3">
                 <label className="relative flex-1 min-w-0">
                   <span className="sr-only">Search opportunities</span>
-                  <Search className="absolute left-0 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" aria-hidden="true" />
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" aria-hidden="true" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search"
-                    className="w-full h-[48px] pl-7 pr-9 bg-transparent border-0 border-b border-gray-200 dark:border-[#2f3032] text-[16px] text-[#111827] dark:text-gray-100 placeholder:text-gray-400 outline-none focus:border-[#9747FF] [&::-webkit-search-cancel-button]:hidden"
+                    className="w-full h-[48px] pl-11 pr-10 rounded-full bg-white dark:bg-[#18191a] border-0 text-[16px] text-[#111827] dark:text-gray-100 placeholder:text-gray-500 outline-none focus:outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
                       aria-label="Clear search"
-                      className="absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 cursor-pointer"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -683,7 +683,7 @@ export function Projects() {
                     <select
                       value={effectiveSort}
                       onChange={(e) => setSort(e.target.value as OpportunitySort)}
-                      className="h-[48px] bg-transparent border-0 border-b border-gray-200 dark:border-[#2f3032] text-[15px] text-[#111827] dark:text-gray-100 outline-none cursor-pointer"
+                      className="h-[48px] bg-transparent border-0 text-[15px] font-medium text-[#111827] dark:text-gray-100 outline-none focus:outline-none cursor-pointer"
                     >
                       {sortOptions.map((o) => (
                         <option key={o.key} value={o.key}>

@@ -113,9 +113,15 @@ function useVisibleViewport(active: boolean) {
     if (!active || !vv || !window.matchMedia('(max-width: 1023px)').matches) return;
     const update = () =>
       setVp({ height: Math.round(vv.height), top: Math.round(vv.offsetTop), keyboard: window.innerHeight - vv.height > 120 });
+    // The keyboard slides in over a few hundred ms: measure again once it has settled.
+    const timers: number[] = [];
+    const settle = () => { update(); timers.push(window.setTimeout(update, 150), window.setTimeout(update, 400)); };
     update();
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
+    window.addEventListener('resize', settle);
+    document.addEventListener('focusin', settle);
+    document.addEventListener('focusout', settle);
     // The page behind must not scroll while the chat is open.
     const html = document.documentElement;
     const prev = [html.style.overflow, document.body.style.overflow];
@@ -124,6 +130,10 @@ function useVisibleViewport(active: boolean) {
     return () => {
       vv.removeEventListener('resize', update);
       vv.removeEventListener('scroll', update);
+      window.removeEventListener('resize', settle);
+      document.removeEventListener('focusin', settle);
+      document.removeEventListener('focusout', settle);
+      timers.forEach(clearTimeout);
       [html.style.overflow, document.body.style.overflow] = prev;
       setVp(null);
     };

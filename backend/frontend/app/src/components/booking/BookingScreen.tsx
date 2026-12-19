@@ -326,6 +326,10 @@ export function ResultView({ tone, title, line }: { tone: ResultTone; title: str
   );
 }
 
+/** A step flow's own full page on phones (wallet flows): white page, safe areas, no sheet. */
+export const FULL_PAGE_SHEET =
+  'top-0 left-0 translate-x-0 translate-y-0 w-full max-w-none sm:max-w-none h-[100dvh] rounded-none px-5 pt-[max(8px,env(safe-area-inset-top))] pb-0 shadow-none border-0 bg-white dark:bg-[#1a1b1c] flex flex-col gap-0 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 focus:outline-none';
+
 /** Small error line for action screens. */
 export function ErrorLine({ children }: { children: React.ReactNode }) {
   return (

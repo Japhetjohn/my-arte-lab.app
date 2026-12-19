@@ -117,7 +117,7 @@ export function WalletBalanceSummary({
 
       {/* Balance card */}
       <section aria-labelledby="wallet-balance-heading" className="rounded-[16px] bg-[#9747FF] text-white p-6">
-        <div className="flex items-start justify-between gap-2 pb-6 border-b border-white/20 lg:gap-4 lg:pb-8">
+        <div className="flex items-start justify-between gap-2 pb-6 lg:gap-4 lg:pb-8">
           <div className="min-w-0">
             <h2 id="wallet-balance-heading" className="flex items-center gap-2 mb-1 text-[16px] leading-6 font-medium text-white/90 lg:mb-2.5 lg:text-[18px]">
               Wallet balance

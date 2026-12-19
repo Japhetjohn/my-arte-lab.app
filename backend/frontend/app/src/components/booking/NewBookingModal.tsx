@@ -1,42 +1,15 @@
 import React, { useState, useRef } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerDescription,
-} from '@/components/ui/drawer';
-import { Button } from '@/components/ui/button';
+import { Add, DocumentUpload, Trash } from 'iconsax-reactjs';
+import { X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { bookingWorkflowService } from '@/lib/bookingWorkflow';
 import { uploadService } from '@/lib/api';
-import { toast } from '@/components/ui/sonner';
-import { cn } from '@/lib/utils';
-import {
-  Calendar,
-  DollarSign,
-  Plus,
-  Trash2,
-  UploadCloud,
-  X,
-  CheckCircle2,
-  Clock,
-  ChevronRight,
-  ChevronLeft,
-  ShieldCheck,
-  PackageCheck,
-} from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { ActionScreen, ErrorLine, ResultView } from '@/components/booking/BookingScreen';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 
 interface Creator {
   id: string;
@@ -78,13 +51,14 @@ const DELIVERABLE_FORMATS = [
 ];
 
 export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBookingModalProps) {
-  const isMobile = useIsMobile();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Stepper state (1: Scope & Deliverables, 2: Timeline & Budget, 3: Review & Confirm)
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
 
   // Form state
   const [form, setForm] = useState({
@@ -118,6 +92,8 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
     });
     setDeliverables([{ title: '', format: 'Design Source (Figma / Sketch)', description: '' }]);
     setReferenceFiles([]);
+    setError('');
+    setSent(false);
   };
 
   const handleClose = () => {
@@ -194,54 +170,37 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
   // Financial calculations
   const parsedAmount = parseFloat(form.amount) || 0;
 
-  // Validations per step
+  // Checks before moving on; the message shows on the screen, under the fields.
   const handleNextStep = () => {
+    setError('');
     if (currentStep === 1) {
-      if (!form.serviceTitle.trim()) {
-        toast.error('Please enter a project title.');
-        return;
-      }
-      if (!form.serviceDescription.trim()) {
-        toast.error('Please add a project description.');
-        return;
-      }
-      const validDeliverables = deliverables.filter((d) => d.title.trim().length > 0);
-      if (validDeliverables.length === 0) {
-        toast.error('Add at least one deliverable');
-        return;
-      }
+      if (!form.serviceTitle.trim()) return setError('Add a project title.');
+      if (!form.serviceDescription.trim()) return setError('Add a short brief.');
+      if (!deliverables.some((d) => d.title.trim())) return setError('Add at least one deliverable.');
       setCurrentStep(2);
     } else if (currentStep === 2) {
-      if (!form.amount || parsedAmount < 1) {
-        toast.error('Budget must be at least 1 USDC');
-        return;
-      }
-      if (!form.endDate) {
-        toast.error('Please choose a completion date.');
-        return;
-      }
-      if (new Date(form.endDate) < new Date(form.startDate)) {
-        toast.error("End date can't be before the start date");
-        return;
-      }
+      if (!form.amount || parsedAmount < 1) return setError('Budget must be at least 1 USDC.');
+      if (!form.endDate) return setError('Choose a completion date.');
+      if (new Date(form.endDate) < new Date(form.startDate)) return setError("End date can't be before the start date.");
       setCurrentStep(3);
     }
   };
 
-  // Submit booking request
+  const handleBack = () => {
+    setError('');
+    if (currentStep === 1) handleClose();
+    else setCurrentStep((s) => (s - 1) as 1 | 2 | 3);
+  };
+
   const handleSubmitBooking = async () => {
     const validDeliverables = deliverables
       .filter((d) => d.title.trim().length > 0)
-      .map((d) => ({
-        title: d.title.trim(),
-        format: d.format,
-        description: d.description.trim(),
-      }));
-
+      .map((d) => ({ title: d.title.trim(), format: d.format, description: d.description.trim() }));
     const attachmentUrls = referenceFiles.map((f) => f.url || f.previewUrl);
 
     try {
       setIsLoading(true);
+      setError('');
       await bookingWorkflowService.createBooking({
         creatorId: creator.id,
         serviceTitle: form.serviceTitle.trim(),
@@ -253,576 +212,213 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
         endDate: new Date(form.endDate).toISOString(),
         expectedDeliverables: validDeliverables,
         attachments: attachmentUrls,
-        metadata: {
-          notes: form.notes.trim(),
-        },
+        metadata: { notes: form.notes.trim() },
       });
-
-      toast.success('Booking request sent.');
-      handleClose();
-      onSuccess?.();
-      window.location.href = '/bookings';
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || "We couldn't send your booking request. Please try again.");
+      setSent(true);
+    } catch (err) {
+      const e = err as { response?: { data?: { error?: string; message?: string } } };
+      setError(e.response?.data?.error || e.response?.data?.message || "Couldn't send the request. Try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Stepper Header
-  const renderStepper = () => (
-    <div className="flex items-center justify-between px-1 py-3 border-b border-[#DADDE1] dark:border-[#2f3032] mb-4">
-      {[
-        { step: 1, label: 'Scope & deliverables' },
-        { step: 2, label: 'Timeline & budget' },
-        { step: 3, label: 'Review & send' },
-      ].map((item, idx) => {
-        const isDone = currentStep > item.step;
-        const isCurrent = currentStep === item.step;
-        return (
-          <div key={item.step} className="flex items-center gap-2">
-            <div
-              className={cn(
-                'w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold transition-all',
-                isDone && 'bg-[#9747FF] text-white',
-                isCurrent && 'bg-[#9747FF] text-white ring-2 ring-[#9747FF]/30',
-                !isDone && !isCurrent && 'bg-gray-100 dark:bg-gray-800 text-gray-400'
-              )}
-            >
-              {isDone ? <CheckCircle2 className="w-3.5 h-3.5" /> : item.step}
-            </div>
-            <span
-              className={cn(
-                'text-xs hidden sm:inline-block font-medium',
-                isCurrent ? 'text-gray-900 dark:text-gray-100 font-semibold' : 'text-gray-500 dark:text-gray-400'
-              )}
-            >
-              {item.label}
-            </span>
-            {idx < 2 && <div className="w-6 sm:w-12 h-px bg-[#DADDE1] dark:bg-[#2f3032] mx-1" />}
-          </div>
-        );
-      })}
-    </div>
-  );
-
-  // Content body per step
-  const renderStepContent = () => {
-    switch (currentStep) {
-      case 1:
-        return (
-          <div className="space-y-4">
-            {/* Project Title */}
-            <div className="space-y-1.5">
-              <Label htmlFor="serviceTitle" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
-                Project title <span className="text-[#9747FF]">*</span>
-              </Label>
-              <Input
-                id="serviceTitle"
-                variant="line"
-                placeholder="e.g. Brand identity and design system"
-                value={form.serviceTitle}
-                onChange={(e) => setForm({ ...form, serviceTitle: e.target.value })}
-                className="h-[56px] text-[16px]"
-              />
-            </div>
-
-            {/* Category */}
-            <div className="space-y-1.5">
-              <Label htmlFor="category" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
-                Service category
-              </Label>
-              <Input
-                id="category"
-                variant="line"
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                placeholder="e.g. Graphic design, 3D art, video"
-                className="h-[56px] text-[16px]"
-              />
-            </div>
-
-            {/* Description */}
-            <div className="space-y-1.5">
-              <Label htmlFor="serviceDescription" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
-                Project brief <span className="text-[#9747FF]">*</span>
-              </Label>
-              <Textarea
-                id="serviceDescription"
-                variant="line"
-                rows={3}
-                placeholder="Describe your goals, visual style, key requirements, references, and what you expect from the creator..."
-                value={form.serviceDescription}
-                onChange={(e) => setForm({ ...form, serviceDescription: e.target.value })}
-                className="text-[16px] resize-none"
-              />
-            </div>
-
-            {/* Deliverables Builder */}
-            <div className="space-y-2 pt-2">
-              <div className="flex items-center justify-between pb-1.5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-                <div>
-                  <h4 className="text-xs font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">
-                    Expected deliverables <span className="text-[#9747FF]">*</span>
-                  </h4>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    List the specific deliverables the creator will submit for review.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAddDeliverable}
-                  className="h-[56px] text-[16px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[#9747FF] hover:bg-purple-50 dark:hover:bg-purple-950/40"
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  Add item
-                </Button>
-              </div>
-
-              <div className="space-y-3 max-h-60 overflow-y-auto pr-1 divide-y divide-[#DADDE1]/60 dark:divide-[#2f3032]/60">
-                {deliverables.map((item, index) => (
-                  <div
-                    key={index}
-                    className={cn("space-y-2 relative group", index > 0 && "pt-3")}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[#9747FF] uppercase tracking-wider">
-                        Item {index + 1}
-                      </span>
-                      {deliverables.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDeliverable(index)}
-                          className="text-gray-400 hover:text-red-500 transition-colors p-1"
-                          title="Remove item"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <Input
-                          variant="line"
-                          placeholder="Deliverable title (e.g. Primary logo vector)"
-                          value={item.title}
-                          onChange={(e) => handleDeliverableChange(index, 'title', e.target.value)}
-                          className="h-[56px] text-[16px]"
-                        />
-                      </div>
-                      <div>
-                        <select
-                          value={item.format}
-                          onChange={(e) => handleDeliverableChange(index, 'format', e.target.value)}
-                          className="w-full h-8 text-[16px] bg-transparent border-0 border-b border-[#DADDE1] dark:border-[#2f3032] rounded-none px-0 py-1 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-0 focus:border-[#9747FF] transition-colors"
-                        >
-                          {DELIVERABLE_FORMATS.map((fmt) => (
-                            <option key={fmt} value={fmt} className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100">
-                              {fmt}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <Input
-                      variant="line"
-                      placeholder="Requirements or acceptance criteria (optional)"
-                      value={item.description}
-                      onChange={(e) => handleDeliverableChange(index, 'description', e.target.value)}
-                      className="h-[56px] text-[16px]"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        );
-
-      case 2:
-        return (
-          <div className="space-y-4">
-            {/* Timeline */}
-            <div className="space-y-2">
-              <Label className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
-                Project timeline <span className="text-[#9747FF]">*</span>
-              </Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400">Target start date</span>
-                  <div className="relative">
-                    <Calendar className="w-4 h-4 text-gray-400 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <Input
-                      type="date"
-                      variant="line"
-                      value={form.startDate}
-                      onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                      className="pl-6 h-[56px] text-[16px]"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400">Target completion date</span>
-                  <div className="relative">
-                    <Clock className="w-4 h-4 text-gray-400 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <Input
-                      type="date"
-                      variant="line"
-                      value={form.endDate}
-                      onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                      className="pl-6 h-[56px] text-[16px]"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Budget / Price */}
-            <div className="space-y-2 pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <Label htmlFor="amount" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
-                Proposed budget (USDC) <span className="text-[#9747FF]">*</span>
-              </Label>
-              <div className="relative">
-                <DollarSign className="w-4 h-4 text-gray-400 absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <Input
-                  id="amount"
-                  type="number"
-                  min="1"
-                  step="1"
-                  variant="line"
-                  placeholder="e.g. 250"
-                  value={form.amount}
-                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                  className="pl-6 h-[56px] text-[16px] font-semibold"
-                />
-              </div>
-
-            </div>
-
-            {/* Reference Images & Moodboard Upload */}
-            <div className="space-y-2 pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-semibold text-gray-800 dark:text-gray-200">
-                    Reference files &amp; moodboards
-                  </h4>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    Attach briefs, style references, or mockups (optional).
-                  </p>
-                </div>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  multiple
-                  accept="image/*,.pdf,.zip"
-                  onChange={handleFilesSelected}
-                  className="hidden"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isUploading}
-                  className="h-[56px] text-[16px] rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[#9747FF]"
-                >
-                  {isUploading ? (
-                    <Spinner size="sm" variant="primary" className="mr-1" />
-                  ) : (
-                    <UploadCloud className="w-3.5 h-3.5 mr-1" />
-                  )}
-                  Upload files
-                </Button>
-              </div>
-
-              {referenceFiles.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
-                  {referenceFiles.map((file, idx) => (
-                    <div
-                      key={idx}
-                      className="relative rounded-xl border border-[#DADDE1] dark:border-[#2f3032] overflow-hidden group bg-gray-50 dark:bg-white/[0.02] p-1.5"
-                    >
-                      <img
-                        src={file.previewUrl}
-                        alt={file.name}
-                        className="w-full h-16 object-cover rounded-lg"
-                        onError={(e) => {
-                          // Fallback for non-images
-                          (e.target as HTMLElement).style.display = 'none';
-                        }}
-                      />
-                      <p className="text-[10px] text-gray-600 dark:text-gray-400 truncate mt-1 px-1">
-                        {file.name}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFile(idx)}
-                        className="absolute top-2 right-2 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Additional Notes */}
-            <div className="space-y-1.5 pt-2 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <Label htmlFor="notes" className="text-[15px] font-semibold text-gray-800 dark:text-gray-200">
-                Additional notes &amp; communication preferences
-              </Label>
-              <Textarea
-                id="notes"
-                variant="line"
-                rows={2}
-                placeholder="Preferred communication channels, revision preferences, or other notes..."
-                value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                className="text-[16px] resize-none"
-              />
-            </div>
-          </div>
-        );
-
-      case 3:
-        const validDeliverables = deliverables.filter((d) => d.title.trim().length > 0);
-        return (
-          <div className="space-y-4">
-            <div className="p-3.5 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/50 dark:border-purple-900/30 flex items-start gap-3">
-              <ShieldCheck className="w-5 h-5 text-[#9747FF] shrink-0 mt-0.5" />
-              <div className="text-xs space-y-1">
-                <p className="font-semibold text-gray-900 dark:text-gray-100">
-                  Ready to send your booking request
-                </p>
-                <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Review your project scope below. {creator.name} will review your request. Once accepted, you will fund the project into escrow before work begins.
-                </p>
-              </div>
-            </div>
-
-            {/* Summary Details */}
-            <div className="space-y-3 divide-y divide-[#DADDE1] dark:divide-[#2f3032] text-xs">
-              <div className="pb-3 space-y-1">
-                <span className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Project</span>
-                <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">{form.serviceTitle}</h3>
-                <p className="text-gray-600 dark:text-gray-400 whitespace-pre-wrap leading-relaxed mt-1">
-                  {form.serviceDescription}
-                </p>
-              </div>
-
-              <div className="py-3 flex flex-wrap justify-between gap-4">
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Budget</span>
-                  <p className="text-sm font-bold text-gray-900 dark:text-gray-100 mt-0.5">
-                    {parsedAmount} USDC
-                  </p>
-                </div>
-
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Deadline</span>
-                  <p className="text-sm font-bold text-gray-900 dark:text-gray-100 mt-0.5">
-                    {new Date(form.endDate).toLocaleDateString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </p>
-                  <p className="text-[10px] text-gray-400">Starts: {new Date(form.startDate).toLocaleDateString()}</p>
-                </div>
-
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Category</span>
-                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-0.5">{form.category}</p>
-                </div>
-              </div>
-
-              <div className="py-3 space-y-2">
-                <span className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">
-                  Deliverables checklist ({validDeliverables.length})
-                </span>
-                <div className="space-y-1.5 divide-y divide-[#DADDE1]/40 dark:divide-[#2f3032]/40">
-                  {validDeliverables.map((del, idx) => (
-                    <div
-                      key={idx}
-                      className={cn("flex items-start gap-2 py-2", idx > 0 && "pt-2")}
-                    >
-                      <PackageCheck className="w-4 h-4 text-[#9747FF] shrink-0 mt-0.5" />
-                      <div className="min-w-0">
-                        <p className="font-semibold text-gray-900 dark:text-gray-100">{del.title}</p>
-                        <p className="text-[11px] text-gray-500">{del.format}</p>
-                        {del.description && <p className="text-[11px] text-gray-400">{del.description}</p>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {referenceFiles.length > 0 && (
-                <div className="py-3 space-y-2">
-                  <span className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">
-                    Attached references ({referenceFiles.length})
-                  </span>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {referenceFiles.map((file, idx) => (
-                      <div
-                        key={idx}
-                        className="w-16 h-16 shrink-0 rounded-lg overflow-hidden border border-[#DADDE1] dark:border-[#2f3032]"
-                      >
-                        <img src={file.previewUrl} alt={file.name} className="w-full h-full object-cover" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {form.notes && (
-                <div className="pt-3 space-y-1">
-                  <span className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Notes</span>
-                  <p className="text-gray-600 dark:text-gray-300 italic">{form.notes}</p>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-    }
+  const finish = () => {
+    resetForm();
+    onClose();
+    onSuccess?.();
+    window.location.href = '/bookings';
   };
 
-  // Footer Actions
-  const renderFooter = () => (
-    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032] mt-4">
-      {currentStep > 1 ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setCurrentStep((prev) => (prev - 1) as any)}
-          disabled={isLoading}
-          className="rounded-[10px] border-[#DADDE1] dark:border-[#2f3032] text-[16px] font-semibold h-[56px] px-3 sm:px-4 cursor-pointer"
-        >
-          <ChevronLeft className="w-3.5 h-3.5 mr-1" />
-          Back
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleClose}
-          disabled={isLoading}
-          className="rounded-[10px] text-[16px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 h-[56px] px-3 cursor-pointer"
-        >
-          Cancel
-        </Button>
-      )}
+  const firstName = (creator.name || 'the creator').split(' ')[0];
+  const label = 'mb-2 block text-[15px] font-medium text-[#111827] dark:text-gray-100';
+  const hint = 'text-[14px] text-gray-500 dark:text-gray-400';
+  const validDeliverables = deliverables.filter((d) => d.title.trim().length > 0);
+  const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
-      {currentStep < 3 ? (
-        <Button
-          type="button"
-          size="sm"
-          onClick={handleNextStep}
-          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold rounded-[10px] h-[56px] px-3.5 sm:px-5 cursor-pointer shadow-xs"
-        >
-          Continue
-          <ChevronRight className="w-3.5 h-3.5 ml-1" />
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          onClick={handleSubmitBooking}
-          disabled={isLoading}
-          className="bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold rounded-[10px] h-[56px] px-4 sm:px-6 cursor-pointer shadow-xs"
-        >
-          {isLoading ? (
-            <>
-              <Spinner size="sm" variant="white" className="mr-1.5" />
-              Sending...
-            </>
-          ) : (
-            'Send booking request'
-          )}
-        </Button>
-      )}
+  const who = (
+    <div className="flex items-center gap-3">
+      <span className="w-11 h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center font-semibold shrink-0">
+        {creator.avatar ? <img src={getAvatarUrl(creator.avatar)} alt="" className="w-full h-full object-cover" /> : (creator.name || 'C')[0]?.toUpperCase()}
+      </span>
+      <div className="min-w-0">
+        <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-gray-50">
+          <span className="truncate">{creator.name}</span>
+          {creator.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
+        </p>
+        <p className={hint}>Step {currentStep} of 3</p>
+      </div>
     </div>
   );
 
-  // Inner dialog / drawer shell
-  const content = (
-    <div className="flex flex-col h-full max-h-[85vh]">
-      {/* Creator Context Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#DADDE1] dark:border-[#2f3032]">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/40 shrink-0">
-            {creator.avatar ? (
-              <img src={getAvatarUrl(creator.avatar)} alt={creator.name} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center font-bold text-[#9747FF] text-sm">
-                {(creator.name || 'C')[0]?.toUpperCase()}
+  const step1 = (
+    <div className="flex flex-col gap-6">
+      <div>
+        <label htmlFor="serviceTitle" className={label}>Project title</label>
+        <Input id="serviceTitle" variant="line" placeholder="e.g. Brand identity" value={form.serviceTitle} onChange={(e) => setForm({ ...form, serviceTitle: e.target.value })} />
+      </div>
+      <div>
+        <label htmlFor="category" className={label}>Category</label>
+        <Input id="category" variant="line" placeholder="e.g. Photography" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+      </div>
+      <div>
+        <label htmlFor="serviceDescription" className={label}>Brief</label>
+        <Textarea id="serviceDescription" variant="line" rows={4} placeholder="What you need, the style, any references" value={form.serviceDescription} onChange={(e) => setForm({ ...form, serviceDescription: e.target.value })} className="resize-none" />
+      </div>
+      <div>
+        <p className={label}>Deliverables</p>
+        <div className="flex flex-col gap-5">
+          {deliverables.map((item, index) => (
+            <div key={index} className="flex flex-col gap-2" data-testid="deliverable">
+              <div className="flex items-center gap-2">
+                <Input variant="line" aria-label={`Deliverable ${index + 1}`} placeholder={`Deliverable ${index + 1}, e.g. Logo files`} value={item.title} onChange={(e) => handleDeliverableChange(index, 'title', e.target.value)} />
+                {deliverables.length > 1 && (
+                  <button type="button" onClick={() => handleRemoveDeliverable(index)} aria-label={`Remove deliverable ${index + 1}`} className="w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer">
+                    <Trash size={20} color="currentColor" variant="Linear" />
+                  </button>
+                )}
               </div>
-            )}
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">{creator.name}</h3>
-              {creator.isVerified && <VerifiedBadge className="w-3.5 h-3.5" showTooltip={false} />}
+              <select
+                aria-label={`Format of deliverable ${index + 1}`}
+                value={item.format}
+                onChange={(e) => handleDeliverableChange(index, 'format', e.target.value)}
+                className="w-full h-[52px] px-4 rounded-[14px] bg-black/[0.04] dark:bg-white/[0.06] border-0 text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:outline-none cursor-pointer"
+              >
+                {DELIVERABLE_FORMATS.map((fmt) => (
+                  <option key={fmt} value={fmt}>{fmt}</option>
+                ))}
+              </select>
+              <Input variant="line" aria-label={`Notes for deliverable ${index + 1}`} placeholder="Requirements (optional)" value={item.description} onChange={(e) => handleDeliverableChange(index, 'description', e.target.value)} />
             </div>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              {Array.isArray(creator.category) ? creator.category.join(' • ') : creator.category || 'Creator'}
-            </p>
-          </div>
+          ))}
         </div>
-
-        <button
-          type="button"
-          onClick={handleClose}
-          className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors cursor-pointer"
-        >
-          <X className="w-5 h-5" />
+        <button type="button" onClick={handleAddDeliverable} className="mt-3 h-[44px] inline-flex items-center gap-2 text-[15px] font-medium text-[#9747FF] cursor-pointer">
+          <Add size={20} color="currentColor" variant="Linear" />
+          Add deliverable
         </button>
       </div>
-
-      {/* Stepper Progress */}
-      {renderStepper()}
-
-      {/* Scrollable Form Body */}
-      <div className="flex-1 overflow-y-auto px-1 py-1 scrollbar-hide">{renderStepContent()}</div>
-
-      {/* Actions */}
-      {renderFooter()}
     </div>
   );
 
-  if (isMobile) {
+  const step2 = (
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="startDate" className={label}>Start</label>
+          <Input id="startDate" type="date" variant="line" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+        </div>
+        <div>
+          <label htmlFor="endDate" className={label}>Finish by</label>
+          <Input id="endDate" type="date" variant="line" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+        </div>
+      </div>
+      <div>
+        <label htmlFor="amount" className={label}>Budget</label>
+        <div className="relative">
+          <Input id="amount" type="number" inputMode="decimal" min="1" step="1" variant="line" placeholder="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="pr-20 text-[20px] font-semibold" />
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[15px] font-medium text-gray-500">USDC</span>
+        </div>
+      </div>
+      <div>
+        <p className={label}>References <span className="font-normal text-gray-500">(optional)</span></p>
+        <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf,.zip" onChange={handleFilesSelected} className="hidden" />
+        {referenceFiles.length > 0 && (
+          <div className="mb-3 flex gap-2.5 overflow-x-auto no-scrollbar">
+            {referenceFiles.map((file, idx) => (
+              <div key={idx} className="relative w-[76px] h-[76px] shrink-0 rounded-[14px] overflow-hidden bg-black/[0.04] dark:bg-white/[0.06]">
+                <img src={file.previewUrl} alt={file.name} className="w-full h-full object-cover" onError={(e) => ((e.target as HTMLElement).style.display = 'none')} />
+                <button type="button" onClick={() => handleRemoveFile(idx)} aria-label={`Remove ${file.name}`} className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="h-[44px] inline-flex items-center gap-2 text-[15px] font-medium text-[#9747FF] cursor-pointer disabled:opacity-50">
+          {isUploading ? <Spinner size="sm" variant="primary" /> : <DocumentUpload size={20} color="currentColor" variant="Linear" />}
+          {isUploading ? 'Uploading' : 'Add files'}
+        </button>
+      </div>
+      <div>
+        <label htmlFor="notes" className={label}>Notes <span className="font-normal text-gray-500">(optional)</span></label>
+        <Textarea id="notes" variant="line" rows={3} placeholder="Anything else they should know" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="resize-none" />
+      </div>
+    </div>
+  );
+
+  const row = (k: string, v: React.ReactNode) => (
+    <div className="flex items-start justify-between gap-6 text-[15px]">
+      <span className="text-gray-500 dark:text-gray-400 shrink-0">{k}</span>
+      <span className="text-right text-[#111827] dark:text-gray-100 font-medium min-w-0 break-words">{v}</span>
+    </div>
+  );
+
+  const step3 = (
+    <div className="flex flex-col gap-7">
+      <div>
+        <p className="text-[18px] font-semibold text-[#111827] dark:text-gray-50">{form.serviceTitle}</p>
+        <p className="mt-2 text-[15px] leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-wrap">{form.serviceDescription}</p>
+      </div>
+      <div className="flex flex-col gap-4">
+        {row('Budget', `${parsedAmount} USDC`)}
+        {row('Start', fmtDate(form.startDate))}
+        {row('Finish by', fmtDate(form.endDate))}
+        {row('Category', form.category)}
+      </div>
+      <div>
+        <p className="text-[15px] text-gray-500 dark:text-gray-400">Deliverables</p>
+        <ul className="mt-3 flex flex-col gap-3">
+          {validDeliverables.map((d, i) => (
+            <li key={i} className="text-[15px]">
+              <p className="font-medium text-[#111827] dark:text-gray-100">{d.title}</p>
+              <p className="text-gray-500 dark:text-gray-400">{d.format}{d.description ? ` · ${d.description}` : ''}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {referenceFiles.length > 0 && (
+        <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
+          {referenceFiles.map((f, i) => (
+            <img key={i} src={f.previewUrl} alt={f.name} className="w-[64px] h-[64px] shrink-0 rounded-[12px] object-cover bg-black/[0.04]" />
+          ))}
+        </div>
+      )}
+      {form.notes && row('Notes', form.notes)}
+      <p className={hint}>{firstName} reviews your request first. If they accept, you fund the project into escrow before work starts.</p>
+    </div>
+  );
+
+  if (sent) {
     return (
-      <Drawer open={isOpen} onOpenChange={(open) => !open && handleClose()} repositionInputs={false}>
-        <DrawerContent className="bg-white dark:bg-[#18191a] text-gray-900 dark:text-gray-100 rounded-t-2xl max-h-[92dvh] flex flex-col p-4 pb-[max(env(safe-area-inset-bottom,0px),16px)] border-t border-[#DADDE1] dark:border-[#2f3032] shadow-2xl focus:outline-none z-[150]">
-          <DrawerTitle className="sr-only">Book {creator.name}</DrawerTitle>
-          <DrawerDescription className="sr-only">
-            Send a structured booking request to {creator.name}
-          </DrawerDescription>
-          {content}
-        </DrawerContent>
-      </Drawer>
+      <ActionScreen open={isOpen} onClose={finish} title="" center testId="booking-sent" footer={<button type="button" onClick={finish} className={PRIMARY_BUTTON}>Done</button>}>
+        <ResultView tone="waiting" title="Request sent" line={`${firstName} will reply soon. Nothing is paid until they accept.`} />
+      </ActionScreen>
     );
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent
-        showCloseButton={false}
-        className="bg-white dark:bg-[#18191a] text-gray-900 dark:text-gray-100 rounded-2xl max-h-[90vh] sm:max-w-2xl flex flex-col p-6 border border-[#DADDE1] dark:border-[#2f3032] shadow-2xl focus:outline-none z-[150]"
-      >
-        <DialogTitle className="sr-only">Book {creator.name}</DialogTitle>
-        <DialogDescription className="sr-only">
-          Send a structured booking request to {creator.name}
-        </DialogDescription>
-        {content}
-      </DialogContent>
-    </Dialog>
+    <ActionScreen
+      open={isOpen}
+      onClose={handleBack}
+      title={`Book ${firstName}`}
+      busy={isLoading}
+      testId="new-booking"
+      footer={
+        currentStep < 3 ? (
+          <button type="button" onClick={handleNextStep} className={PRIMARY_BUTTON}>Continue</button>
+        ) : (
+          <>
+            <button type="button" onClick={handleSubmitBooking} disabled={isLoading} className={PRIMARY_BUTTON}>
+              {isLoading ? <Spinner size="sm" variant="white" /> : 'Send request'}
+            </button>
+            <button type="button" onClick={() => setCurrentStep(2)} disabled={isLoading} className={SECONDARY_BUTTON}>Edit</button>
+          </>
+        )
+      }
+    >
+      {who}
+      <div className="mt-7">{currentStep === 1 ? step1 : currentStep === 2 ? step2 : step3}</div>
+      {error && <ErrorLine>{error}</ErrorLine>}
+    </ActionScreen>
   );
 }

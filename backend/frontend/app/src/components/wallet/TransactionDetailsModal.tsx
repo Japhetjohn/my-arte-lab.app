@@ -6,13 +6,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerDescription,
-} from '@/components/ui/drawer';
-import {
+import { ArrowLeft,
   Check,
   CheckCircle2,
   Clock,
@@ -21,6 +15,7 @@ import {
   Lock,
   X,
 } from 'lucide-react';
+import { FULL_PAGE_SHEET } from '@/components/booking/BookingScreen';
 import { cn } from '@/lib/utils';
 import { describeTransaction, formatUsdcNumber, isDirectSolanaWithdrawal, type TxTone } from '@/lib/walletDisplay';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -166,9 +161,17 @@ export function TransactionDetailsModal({
 
   // Same sheet layout as Add funds / Withdraw: title row, big amount, a few rows. No borders, no dividers.
   const content = (
-    <div className="flex flex-col h-full max-h-[90dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-gray-100">
+    <div className="flex flex-col h-full max-h-[100dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-gray-100">
       <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-[#1a1b1c]">
-        <h2 className="text-[20px] font-semibold text-gray-900 dark:text-gray-100">{view.title}</h2>
+        <div className="flex items-center gap-2">
+          {isMobile && (
+            <button type="button" onClick={onClose} aria-label="Back" className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer">
+              <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
+            </button>
+          )}
+          <h2 className="text-[20px] font-semibold text-gray-900 dark:text-gray-100">{view.title}</h2>
+        </div>
+        {!isMobile && (
         <button
           type="button"
           onClick={onClose}
@@ -177,6 +180,7 @@ export function TransactionDetailsModal({
         >
           <X className="w-5 h-5" />
         </button>
+        )}
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pt-3 pb-2 space-y-4">
@@ -249,19 +253,15 @@ export function TransactionDetailsModal({
   // Exactly matching AddFundsModal's responsive implementation
   if (isMobile) {
     return (
-      <Drawer
-        open={isOpen}
-        onOpenChange={(open) => !open && onClose()}
-        repositionInputs={false}
-      >
-        <DrawerContent className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-t-[24px] max-h-[90dvh] flex flex-col px-5 pt-3 pb-0 border-0 shadow-2xl focus:outline-none z-[150]">
-          <DrawerTitle className="sr-only">Transaction details</DrawerTitle>
-          <DrawerDescription className="sr-only">
+      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent showCloseButton={false} onFocusOutside={(e) => e.preventDefault()} className={FULL_PAGE_SHEET}>
+          <DialogTitle className="sr-only">Transaction details</DialogTitle>
+          <DialogDescription className="sr-only">
             View transaction details and receipt
-          </DrawerDescription>
+          </DialogDescription>
           {content}
-        </DrawerContent>
-      </Drawer>
+        </DialogContent>
+      </Dialog>
     );
   }
 

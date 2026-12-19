@@ -100,7 +100,7 @@ export function PwaDiagnosticsModal({ isOpen, onClose }: PwaDiagnosticsModalProp
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="w-full max-w-[calc(100%-2rem)] mx-auto p-5 sm:p-6 bg-white dark:bg-[#1a1b1c] rounded-2xl border border-[#DADDE1] dark:border-[#2f3032] shadow-2xl focus:outline-none z-[160] sm:max-w-md max-h-[85vh] overflow-y-auto">
-        <DialogHeader className="pb-3 border-b border-[#DADDE1] dark:border-[#2f3032]">
+        <DialogHeader className="pb-3">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] flex items-center justify-center shrink-0">
               <Activity className="w-4 h-4" />

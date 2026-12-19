@@ -553,7 +553,7 @@ export function Settings() {
               onChange={setField('bio')}
               maxLength={500}
               rows={3}
-              className="w-full py-2 border-0 border-b border-gray-200 dark:border-[#2f3032] bg-transparent text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:border-[#9747FF] resize-none"
+              className="w-full px-4 py-3 bg-black/[0.04] dark:bg-white/[0.06] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:outline-none resize-none"
             />
           </label>
           <label>

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>MyArteLab - African Visual Creatives Marketplace</title>
     <meta name="description" content="Discover and book top African visual creatives: photographers, videographers, graphic designers, UI/UX designers, and animators. Built for African creators, trusted by clients globally.">
     <meta name="keywords" content="African visual creatives, hire African photographers, videography Africa, graphic design Africa, UI/UX designers Africa, motion graphics Africa, book visual creators, MyArteLab">
@@ -163,17 +163,17 @@
       .dark #initial-loader {
         background-color: #121212;
       }
-      .initial-mark {
-        width: 56px;
-        height: 56px;
-        animation: initial-breathe 1.4s ease-in-out infinite;
-      }
-      @keyframes initial-breathe {
-        0%, 100% { opacity: 0.55; transform: scale(0.94); }
-        50% { opacity: 1; transform: scale(1); }
-      }
+      #initial-loader { display: block; overflow: hidden; }
+      .il-bone { display: block; background: rgba(229, 231, 235, 0.8); border-radius: 9999px; animation: il-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+      .dark .il-bone { background: rgba(255, 255, 255, 0.07); }
+      .il-bar { height: 64px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; }
+      .il-feed { max-width: 600px; margin: 0 auto; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 40px; }
+      .il-post { display: flex; gap: 12px; align-items: flex-start; }
+      .il-body { flex: 1; min-width: 0; padding-top: 4px; }
+      @media (min-width: 1024px) { .il-bar { padding: 0 32px; } }
+      @keyframes il-pulse { 50% { opacity: 0.5; } }
       @media (prefers-reduced-motion: reduce) {
-        .initial-mark { animation: none; }
+        .il-bone { animation: none; }
       }
     </style>
 
@@ -183,7 +183,12 @@
   <body>
     <div id="root">
       <div id="initial-loader" aria-hidden="true">
-        <img class="initial-mark" src="/brand/logo-mark.png" alt="" role="presentation" />
+        <div class="il-bar"><span class="il-bone" style="height:24px;width:128px"></span><span class="il-bone" style="width:36px;height:36px"></span></div>
+        <div class="il-feed">
+          <div class="il-post"><span class="il-bone" style="width:44px;height:44px;flex-shrink:0"></span><div class="il-body"><span class="il-bone" style="height:14px;width:144px"></span><span class="il-bone" style="margin-top:8px;height:12px;width:96px"></span><span class="il-bone" style="margin-top:16px;height:14px;width:92%"></span><span class="il-bone" style="margin-top:8px;height:14px;width:64%"></span><span class="il-bone" style="margin-top:16px;width:100%;aspect-ratio:4/3;border-radius:18px"></span></div></div>
+          <div class="il-post"><span class="il-bone" style="width:44px;height:44px;flex-shrink:0"></span><div class="il-body"><span class="il-bone" style="height:14px;width:144px"></span><span class="il-bone" style="margin-top:8px;height:12px;width:96px"></span><span class="il-bone" style="margin-top:16px;height:14px;width:92%"></span><span class="il-bone" style="margin-top:8px;height:14px;width:64%"></span></div></div>
+          <div class="il-post"><span class="il-bone" style="width:44px;height:44px;flex-shrink:0"></span><div class="il-body"><span class="il-bone" style="height:14px;width:144px"></span><span class="il-bone" style="margin-top:8px;height:12px;width:96px"></span><span class="il-bone" style="margin-top:16px;height:14px;width:92%"></span><span class="il-bone" style="margin-top:8px;height:14px;width:64%"></span><span class="il-bone" style="margin-top:16px;width:100%;aspect-ratio:4/3;border-radius:18px"></span></div></div>
+        </div>
       </div>
     </div>
     <noscript>

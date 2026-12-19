@@ -28,7 +28,7 @@ export function PrivacyPolicy() {
       </div>
 
       {/* Hero Banner */}
-      <div className="bg-white border-b border-gray-150 py-10 sm:py-14">
+      <div className="bg-white py-10 sm:py-14">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-50 border border-purple-100 text-[#9747FF] text-xs font-semibold mb-4">
             <Shield className="w-3.5 h-3.5" />
@@ -74,7 +74,7 @@ export function PrivacyPolicy() {
           </section>
 
           {/* Section 2: Information We Collect */}
-          <section className="space-y-4 pt-6 border-t border-gray-150">
+          <section className="space-y-4 pt-8">
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-lg bg-purple-50 text-[#9747FF] text-xs font-bold flex items-center justify-center shrink-0">2</span>
               Information We Collect
@@ -123,7 +123,7 @@ export function PrivacyPolicy() {
           </section>
 
           {/* Section 3: How We Use Your Information */}
-          <section className="space-y-4 pt-6 border-t border-gray-150">
+          <section className="space-y-4 pt-8">
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-lg bg-purple-50 text-[#9747FF] text-xs font-bold flex items-center justify-center shrink-0">3</span>
               How We Use Your Information
@@ -149,7 +149,7 @@ export function PrivacyPolicy() {
           </section>
 
           {/* Section 4: Data Sharing & Third-Party Service Providers */}
-          <section className="space-y-4 pt-6 border-t border-gray-150">
+          <section className="space-y-4 pt-8">
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-lg bg-purple-50 text-[#9747FF] text-xs font-bold flex items-center justify-center shrink-0">4</span>
               Data Sharing & Third-Party Service Providers
@@ -181,7 +181,7 @@ export function PrivacyPolicy() {
           </section>
 
           {/* Section 5: Security, Encryption & Storage */}
-          <section className="space-y-4 pt-6 border-t border-gray-150">
+          <section className="space-y-4 pt-8">
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-lg bg-purple-50 text-[#9747FF] text-xs font-bold flex items-center justify-center shrink-0">5</span>
               Data Security & Encryption
@@ -200,7 +200,7 @@ export function PrivacyPolicy() {
           </section>
 
           {/* Section 6: Cookies & Local Storage */}
-          <section className="space-y-3 pt-6 border-t border-gray-150">
+          <section className="space-y-3 pt-8">
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-lg bg-purple-50 text-[#9747FF] text-xs font-bold flex items-center justify-center shrink-0">6</span>
               Cookies & Local Storage
@@ -211,7 +211,7 @@ export function PrivacyPolicy() {
           </section>
 
           {/* Section 7: User Rights, Deletion & Account Closure */}
-          <section className="space-y-4 pt-6 border-t border-gray-150">
+          <section className="space-y-4 pt-8">
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-lg bg-purple-50 text-[#9747FF] text-xs font-bold flex items-center justify-center shrink-0">7</span>
               Your Rights & Account Deletion
@@ -227,7 +227,7 @@ export function PrivacyPolicy() {
           </section>
 
           {/* Section 8: Contact Information */}
-          <section className="space-y-3 pt-6 border-t border-gray-150">
+          <section className="space-y-3 pt-8">
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-lg bg-purple-50 text-[#9747FF] text-xs font-bold flex items-center justify-center shrink-0">8</span>
               Contact Us
@@ -254,7 +254,7 @@ export function PrivacyPolicy() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-gray-200 bg-white py-8 text-center text-xs text-gray-400">
+      <footer className="bg-white py-8 text-center text-xs text-gray-400">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>© {new Date().getFullYear()} MyArteLab. All rights reserved.</p>
           <div className="flex items-center gap-6">
