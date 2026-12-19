@@ -45,7 +45,7 @@ export function DesktopWallet({
           <AppSidebar />
         </aside>
 
-        <section aria-label="Wallet" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto flex flex-col gap-8">
+        <section aria-label="Wallet" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto pb-16 flex flex-col gap-8">
           <WalletBalanceSummary
             availableBalance={availableBalance}
             firstName={firstName}

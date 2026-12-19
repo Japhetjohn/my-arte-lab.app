@@ -72,25 +72,7 @@ export function WalletTransactionList({
         <h2 id="wallet-tx-heading" className="text-[20px] leading-[130%] font-semibold text-[#111827] dark:text-gray-50">
           Recent activity
         </h2>
-        {isLoading && transactions.length > 0 ? (
-          <Spinner size="sm" variant="primary" />
-        ) : canExpand ? (
-          <button
-            type="button"
-            onClick={() => setShowAll(true)}
-            className="min-h-[44px] px-1 text-[16px] leading-[145%] font-medium text-[#9747FF] hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded"
-          >
-            View all
-          </button>
-        ) : showAll && transactions.length > PREVIEW_COUNT ? (
-          <button
-            type="button"
-            onClick={() => setShowAll(false)}
-            className="min-h-[44px] px-1 text-[16px] leading-[145%] font-medium text-[#9747FF] hover:underline cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded"
-          >
-            Show less
-          </button>
-        ) : null}
+        {isLoading && transactions.length > 0 && <Spinner size="sm" variant="primary" />}
       </div>
 
       {error && (
@@ -167,16 +149,22 @@ export function WalletTransactionList({
         )}
       </div>
 
-      {showAll && hasMore && onLoadMore && (
-        <div className="text-center pt-4">
+      {/* Page ending: one full-width button under the list, so the page closes cleanly. */}
+      {(canExpand || (showAll && hasMore && onLoadMore) || (showAll && transactions.length > PREVIEW_COUNT)) && (
+        <div className="pt-5">
           <button
             type="button"
-            onClick={onLoadMore}
+            data-testid="activity-more"
+            onClick={() => {
+              if (canExpand) setShowAll(true);
+              else if (showAll && hasMore && onLoadMore) onLoadMore();
+              else setShowAll(false);
+            }}
             disabled={isLoadingMore}
-            className="min-h-[48px] px-5 rounded-[12px] bg-white dark:bg-[#18191a] text-[15px] font-semibold text-[#9747FF] hover:bg-[#9747FF]/[0.06] inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            className="w-full h-[48px] rounded-[12px] bg-white dark:bg-[#18191a] border border-[#e5e7eb] dark:border-[#2f3032] shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] text-[16px] text-[#111827] dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/[0.04] inline-flex items-center justify-center gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-60"
           >
             {isLoadingMore && <Spinner size="sm" variant="primary" />}
-            {isLoadingMore ? 'Loading…' : 'Load more'}
+            {canExpand ? 'View all' : showAll && hasMore && onLoadMore ? (isLoadingMore ? 'Loading…' : 'Load more') : 'Show less'}
           </button>
         </div>
       )}
