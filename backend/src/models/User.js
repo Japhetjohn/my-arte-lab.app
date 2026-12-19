@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const { SECURITY, USER_ROLES, CREATOR_CATEGORIES } = require('../utils/constants');
+const { SECURITY, USER_ROLES, CREATOR_CATEGORIES, normalizeCategory } = require('../utils/constants');
 const { formatLocation } = require('../utils/formatters');
 
 const userSchema = new mongoose.Schema({
@@ -143,7 +143,7 @@ const userSchema = new mongoose.Schema({
     set: function (val) {
       // Normalize to array: convert legacy string values to array
       if (!val) return val;
-      return Array.isArray(val) ? val : [val];
+      return (Array.isArray(val) ? val : [val]).map(normalizeCategory);
     }
   },
 

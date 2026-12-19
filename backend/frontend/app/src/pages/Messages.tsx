@@ -122,6 +122,11 @@ function useVisibleViewport(active: boolean) {
     window.addEventListener('resize', settle);
     document.addEventListener('focusin', settle);
     document.addEventListener('focusout', settle);
+    // Only in a chat should the keyboard push the screen up (so the typing box sits on top of it).
+    // Everywhere else the page keeps its size and bottom buttons stay put behind the keyboard.
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const prevMeta = meta?.content;
+    if (meta && prevMeta && !prevMeta.includes('interactive-widget')) meta.content = `${prevMeta}, interactive-widget=resizes-content`;
     // The page behind must not scroll while the chat is open.
     const html = document.documentElement;
     const prev = [html.style.overflow, document.body.style.overflow];
@@ -134,6 +139,7 @@ function useVisibleViewport(active: boolean) {
       document.removeEventListener('focusin', settle);
       document.removeEventListener('focusout', settle);
       timers.forEach(clearTimeout);
+      if (meta && prevMeta !== undefined) meta.content = prevMeta;
       [html.style.overflow, document.body.style.overflow] = prev;
       setVp(null);
     };

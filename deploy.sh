@@ -60,7 +60,7 @@ ssh -F /dev/null -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} << 'REMOTE_SC
 
   echo ""
   echo "🔄 Restarting backend server..."
-  pm2 restart myartelab
+  pm2 reload myartelab
   
   echo ""
   echo "✅ Deploy complete!"

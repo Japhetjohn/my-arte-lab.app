@@ -75,6 +75,31 @@ const CREATOR_CATEGORIES = {
   OTHER: 'other'
 };
 
+// The names the apps show for each category. Older app versions sent these instead of the id.
+const CATEGORY_NAME_TO_ID = {
+  'photography': 'photography',
+  'videography & video editing': 'videography',
+  'videography': 'videography',
+  'graphic design': 'graphic_design',
+  'ui/ux design': 'ui_ux_design',
+  'content creation': 'content_creation',
+  'ugc creators': 'ugc_creators',
+  'creative direction': 'creative_direction',
+  'motion graphics & animation': 'motion_graphics',
+  'motion graphics': 'motion_graphics',
+  'crafts & handmade arts': 'crafts_handmade',
+  'others': 'other',
+  'other': 'other'
+};
+
+/** Turns a category id or its shown name into the id; unknown values are returned unchanged. */
+const normalizeCategory = (value) => {
+  if (typeof value !== 'string') return value;
+  const key = value.trim().toLowerCase();
+  if (Object.values(CREATOR_CATEGORIES).includes(key)) return key;
+  return CATEGORY_NAME_TO_ID[key] || value;
+};
+
 const BOOKING_STATUS = {
   PENDING: 'pending',
   CONFIRMED: 'confirmed',
@@ -134,6 +159,7 @@ module.exports = {
   VERIFICATION,
   USER_ROLES,
   CREATOR_CATEGORIES,
+  normalizeCategory,
   BOOKING_STATUS,
   PAYMENT_STATUS,
   TRANSACTION_TYPES,

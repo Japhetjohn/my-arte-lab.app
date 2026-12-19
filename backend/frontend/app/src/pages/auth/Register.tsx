@@ -241,7 +241,7 @@ export function Register() {
         <div
           role="radiogroup"
           aria-label="Account type"
-          className="grid grid-cols-2 gap-[4px] p-[4px] bg-gray-100 rounded-[10px] border border-gray-200"
+          className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[14px]"
         >
           {([
             ['client', 'Client (hire talent)'],
@@ -254,9 +254,9 @@ export function Register() {
               aria-checked={selectedRole === value}
               onClick={() => handleRoleChange(value)}
               className={cn(
-                'h-[48px] px-[8px] rounded-[8px] text-[14px] leading-[1.25] text-center transition-all cursor-pointer',
+                'h-[48px] px-[8px] rounded-[11px] text-[14px] leading-[1.25] text-center transition-all cursor-pointer',
                 selectedRole === value
-                  ? 'bg-white text-gray-900 font-semibold shadow-2xs ring-1 ring-gray-200'
+                  ? 'bg-white text-gray-900 font-semibold shadow-sm'
                   : 'text-gray-500 font-medium hover:text-gray-800'
               )}
             >
@@ -320,7 +320,7 @@ export function Register() {
             >
               <option value="">Choose your creative field...</option>
               {CREATOR_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.name}>
+                <option key={cat.id} value={cat.id}>
                   {cat.name}
                 </option>
               ))}

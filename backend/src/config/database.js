@@ -24,6 +24,7 @@ const connectDatabase = async () => {
     });
 
     mongoose.connection.on('disconnected', () => {
+      if (global.__shuttingDown) return; // a normal restart, not an outage
       console.warn(' MongoDB disconnected. Attempting to reconnect...');
     });
 

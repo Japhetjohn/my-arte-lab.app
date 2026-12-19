@@ -3,8 +3,6 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const session = require('express-session');
-const MongoStore = require('connect-mongo');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -20,7 +18,6 @@ const {
   securityLogger
 } = require('./middleware/security');
 const {
-  authLimiter,
   passwordResetLimiter,
   apiLimiter,
   webhookLimiter,
@@ -44,7 +41,6 @@ const messagesRoutes = require('./routes/messagesRoutes');
 const blockRoutes = require('./routes/blockRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const verificationRoutes = require('./routes/verificationRoutes');
-const { trackActivity } = require('./middleware/activityTracker');
 const User = require('./models/User');
 
 const app = express();
@@ -187,7 +183,6 @@ app.use(cors({
 }));
 
 // Apply global API rate limit
-app.use('/api', apiLimiter);
 
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
@@ -258,27 +253,9 @@ app.use(addSecurityHeaders);
 app.use(preventParameterPollution());
 app.use(securityLogger);
 
-app.use(session({
-  secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
-  resave: false,
-  saveUninitialized: false,
-  store: MongoStore.create({
-    mongoUrl: process.env.MONGODB_URI,
-    collectionName: 'sessions',
-    ttl: 24 * 60 * 60, // 1 day in seconds
-    autoRemove: 'native' // Auto-remove expired sessions
-  }),
-  cookie: {
-    secure: process.env.NODE_ENV === 'production',
-    httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000,
-    sameSite: 'strict'
-  }
-}));
+
 
 app.use('/api/', apiLimiter);
-app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/forgot-password', passwordResetLimiter);
 app.use('/api/auth/reset-password', passwordResetLimiter);
 
@@ -324,16 +301,16 @@ app.use('/webhooks', webhookLimiter, webhookRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/wallet', walletRoutes);
-app.use('/api/creators', trackActivity, creatorRoutes);
+app.use('/api/creators', creatorRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/stats', statsRoutes);
-app.use('/api/services', trackActivity, servicesRoutes);
-app.use('/api/favorites', trackActivity, favoritesRoutes);
+app.use('/api/services', servicesRoutes);
+app.use('/api/favorites', favoritesRoutes);
 app.use('/api/notifications', notificationRoutes);
-app.use('/api/projects', trackActivity, projectRoutes);
-app.use('/api/messages', trackActivity, messagesRoutes);
-app.use('/api/blocks', trackActivity, blockRoutes);
+app.use('/api/projects', projectRoutes);
+app.use('/api/messages', messagesRoutes);
+app.use('/api/blocks', blockRoutes);
 app.use('/api/admin', adminLimiter, verifyAdminAuth, adminRoutes);
 app.use('/api/verification', verificationRoutes);
 
@@ -766,6 +743,11 @@ const server = app.listen(PORT, () => {
   console.log(`║  API: https://app.myartelab.com/api`);
   console.log('╚════════════════════════════════════════════════════════╝\n');
 
+  // PM2 runs one copy of this server per CPU. Timed jobs that move money or change records run in
+  // the first copy only, so two copies never act on the same booking or withdrawal at once.
+  const instanceId = process.env.INSTANCE_ID ?? process.env.NODE_APP_INSTANCE ?? '0';
+  if (String(instanceId) !== '0') return;
+
   // Start escrow monitoring for auto-refunds
   const escrowMonitoringService = require('./services/escrowMonitoringService');
   escrowMonitoringService.start();
@@ -847,6 +829,7 @@ process.on('uncaughtException', (err) => {
 });
 
 process.on('SIGTERM', () => {
+  global.__shuttingDown = true;
   // Stop background services
   const escrowMonitoringService = require('./services/escrowMonitoringService');
   escrowMonitoringService.stop();

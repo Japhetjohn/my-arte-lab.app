@@ -89,7 +89,8 @@ export function ForgotPassword() {
   // Step 1: Enter email address
   return (
     <AuthLayout
-      title="Forgot your password?"
+      minimal
+      title="Forgot password?"
       subtitle="Enter your email and we'll send you a 6-digit reset code."
       illustration="/images/undraw_opened_47gd.svg"
     >

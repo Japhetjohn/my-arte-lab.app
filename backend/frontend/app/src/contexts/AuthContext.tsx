@@ -344,23 +344,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Errors are left to the onboarding page, which shows the reason under the form.
   const completeOnboarding = useCallback(async (data: OnboardingData) => {
-    try {
-      const response = await api.post('/auth/complete-onboarding', data);
-      const updatedUser = response.data.data?.user || response.data.user;
+    const response = await api.post('/auth/complete-onboarding', data);
+    const updatedUser = response.data.data?.user || response.data.user;
 
-      setState(prev => ({ ...prev, user: updatedUser }));
+    setState(prev => ({ ...prev, user: updatedUser }));
 
-      const storage = localStorage.getItem('token') ? localStorage : sessionStorage;
-      storage.setItem('user', JSON.stringify(updatedUser));
+    const storage = localStorage.getItem('token') ? localStorage : sessionStorage;
+    storage.setItem('user', JSON.stringify(updatedUser));
 
-      toast.success('Welcome to MyArteLab');
-      return updatedUser;
-    } catch (error: any) {
-      const message = error.response?.data?.error || error.response?.data?.message || 'Failed to complete onboarding';
-      toast.error(message);
-      throw error;
-    }
+    toast.success('Welcome to MyArteLab');
+    return updatedUser;
   }, []);
 
   const register = useCallback(async (userData: RegisterData) => {

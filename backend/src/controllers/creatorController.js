@@ -36,6 +36,27 @@ function buildFuzzyRegex(word) {
   return new RegExp(escapeRegex(word), 'i');
 }
 
+// Fields for the creators list. Posts come as ids only (enough to count them and score the profile).
+const CREATOR_LIST_FIELDS = 'firstName lastName name username seoSlug email avatar coverImage bio category skills location rating reviewCount completedBookings startingPrice priceRange portfolio services._id availability responseTime isVerified isEmailVerified isPhoneVerified verificationSubscription badges role isActive createdAt lastActive';
+
+// The directory changes slowly: each search is kept for a few seconds so busy moments cost one query.
+const LIST_CACHE_MS = 15000;
+const listCache = new Map();
+async function cachedCreatorList(query) {
+  const key = JSON.stringify(query, (k, v) => (v instanceof RegExp ? String(v) : v));
+  const hit = listCache.get(key);
+  if (hit && Date.now() - hit.at < LIST_CACHE_MS) return hit.data;
+  // Everyone who asks while the list is being loaded waits for that one load.
+  if (listCache.size > 200) listCache.clear();
+  const data = User.find(query).select(CREATOR_LIST_FIELDS).lean().then((rows) => {
+    rows.forEach((c) => { c.postsCount = Array.isArray(c.services) ? c.services.length : 0; });
+    return rows;
+  });
+  listCache.set(key, { at: Date.now(), data });
+  data.catch(() => { if (listCache.get(key)?.data === data) listCache.delete(key); });
+  return data;
+}
+
 exports.getAllCreators = catchAsync(async (req, res, next) => {
   const {
     category,
@@ -119,9 +140,8 @@ exports.getAllCreators = catchAsync(async (req, res, next) => {
   const skip = actualLimit === 1000 ? 0 : (parseInt(page) - 1) * actualLimit;
 
   // Fetch all matching creators first (for activity-based sorting)
-  let creators = await User.find(query)
-    .select('-password -twoFactorSecret -twoFactorBackupCodes -emailVerificationToken -passwordResetToken -loginAttempts -lockUntil')
-    .lean();
+  // Only what a creator card and the ranking need: posts are counted, not sent.
+  let creators = (await cachedCreatorList(query)).map((c) => ({ ...c }));
 
   // Apply sorting based on sortBy parameter
   if (sortBy === 'trending') {
@@ -180,12 +200,14 @@ exports.getAllCreators = catchAsync(async (req, res, next) => {
     const profileScore = recommendationEngine.calculateProfileCompleteness(creator);
     const activityScore = recommendationEngine.calculateActivityScore(creator.lastActive);
     
+    const { services, ...rest } = creator;
     return toPublicCreator({
-      ...creator,
+      ...rest,
       id: creator._id.toString(),
       name: `${creator.firstName || ''} ${creator.lastName || ''}`.trim(),
       isVerified: isUserVerified(creator),
       isFounder: isFounder(creator),
+      postsCount: creator.postsCount,
       _profileScore: Math.round(profileScore * 100),
       _activityScore: Math.round(activityScore * 100)
     });

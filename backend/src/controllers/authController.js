@@ -219,21 +219,20 @@ exports.login = catchAsync(async (req, res, next) => {
 });
 
 exports.getMe = catchAsync(async (req, res, next) => {
-  const user = await User.findById(req.user._id);
+  // protect() has just loaded this user; no need to read it again.
+  const user = req.user;
 
   if (!user) {
     return next(new ErrorHandler('User not found', 404));
   }
 
-  // Update lastActive in background
-  user.lastActive = new Date();
   const publicProfile = user.getPublicProfile();
 
-  // If public profile determined onboarding is complete, ensure document flag matches
-  if (publicProfile.isOnboarded && user.isOnboarded !== true) {
-    user.isOnboarded = true;
-  }
-  user.save({ validateBeforeSave: false }).catch(() => {});
+  // Record activity (at most once a minute) and keep the onboarding flag in step, in the background.
+  const set = {};
+  if (!user.lastActive || Date.now() - new Date(user.lastActive).getTime() > 60000) set.lastActive = new Date();
+  if (publicProfile.isOnboarded && user.isOnboarded !== true) set.isOnboarded = true;
+  if (Object.keys(set).length) User.updateOne({ _id: user._id }, { $set: set }).catch(() => {});
 
   successResponse(res, 200, 'User retrieved successfully', {
     user: publicProfile

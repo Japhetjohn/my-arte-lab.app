@@ -63,6 +63,7 @@ export function ResetPassword() {
   if (!isValidToken) {
     return (
       <AuthLayout
+        minimal
         title="Link expired"
         subtitle="This password reset session is invalid or has expired."
         illustration="/images/undraw_opened_47gd.svg"
@@ -94,6 +95,7 @@ export function ResetPassword() {
   if (isSuccess) {
     return (
       <AuthLayout
+        minimal
         title="Password updated"
         subtitle="Your password has been changed."
         illustration="/images/undraw_opened_47gd.svg"
@@ -126,6 +128,7 @@ export function ResetPassword() {
 
   return (
     <AuthLayout
+      minimal
       title="Reset password"
       subtitle="Choose a new password for your account."
       illustration="/images/undraw_opened_47gd.svg"

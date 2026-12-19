@@ -16,9 +16,18 @@ const {
   recordImpression
 } = require('../controllers/servicesController');
 const { protect, optionalAuth } = require('../middleware/auth');
+const { clearFeedCache } = require('../controllers/servicesController');
 const { upload } = require('../services/uploadService');
 
 // Public endpoints (with optionalAuth to identify current user likes and impressions)
+// Any change to a post, like or comment clears this server's short feed cache once it is saved.
+router.use((req, res, next) => {
+  if (req.method !== 'GET' && !req.path.endsWith('/impression')) {
+    res.on('finish', () => { if (res.statusCode < 400) clearFeedCache(); });
+  }
+  next();
+});
+
 router.get('/feed', optionalAuth, getFeed);
 router.get('/:serviceId', optionalAuth, getServiceById);
 router.get('/:serviceId/comments', optionalAuth, getComments);

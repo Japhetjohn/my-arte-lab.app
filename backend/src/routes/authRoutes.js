@@ -10,8 +10,10 @@ const {
 } = require('../middleware/validation');
 const { authLimiter } = require('../config/rateLimiting');
 
-// Apply auth rate limiter to all routes in this file
-router.use(authLimiter);
+// Brute-force limit on the endpoints that take a password, code or email. Signed-in calls (/me,
+// onboarding, profile) are not counted, so an expired session or a form mistake cannot lock anyone out.
+const CREDENTIAL_PATHS = new Set(['/register', '/login', '/forgot-password', '/verify-reset-code', '/reset-password', '/verify-email', '/resend-verification', '/google']);
+router.use((req, res, next) => (CREDENTIAL_PATHS.has(req.path) ? authLimiter(req, res, next) : next()));
 
 router.post('/register', validateRegister, handleValidationErrors, authController.register);
 router.post('/login', validateLogin, handleValidationErrors, authController.login);

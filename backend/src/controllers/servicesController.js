@@ -64,7 +64,7 @@ function calculatePostScore({ post, tab, userBlockedIds, targetCategory }) {
  *    (max(2, 25%) when 4-5 exist), so a few prolific accounts cannot fill the first screen.
  * 3. When every remaining candidate is constrained, relaxes the rules and takes the best-scored post.
  */
-function balanceCreatorExposure(rankedPosts, limitNum) {
+function balanceCreatorExposure(rankedPosts, limitNum, needed = rankedPosts.length) {
   if (rankedPosts.length <= 1) return rankedPosts;
 
   const distinctCreators = new Set(rankedPosts.map(p => p.creator._id.toString()));
@@ -90,7 +90,8 @@ function balanceCreatorExposure(rankedPosts, limitNum) {
     return -1;
   };
 
-  while (remaining.length > 0) {
+  // Posts are chosen one after another, so stopping once the asked-for page is filled gives the same page.
+  while (remaining.length > 0 && balanced.length < needed) {
     let candidateIndex = pick(false);
     if (candidateIndex === -1) candidateIndex = pick(true);
     if (candidateIndex === -1) candidateIndex = 0;
@@ -107,6 +108,51 @@ function balanceCreatorExposure(rankedPosts, limitNum) {
 /**
  * Get social creative feed across creators with fair ranking and exposure balancing
  */
+/**
+ * Creators with posts, shaped for the feed: only what a card shows. Comments arrive as a count and the
+ * last three, so a post with many comments or views costs the same to load as any other.
+ */
+function loadFeedCreators(query) {
+  const arr = (field) => ({ $ifNull: [field, []] });
+  return User.aggregate([
+    { $match: query },
+    { $project: {
+      firstName: 1, lastName: 1, name: 1, email: 1, username: 1, seoSlug: 1, avatar: 1, bio: 1,
+      categories: '$category', isVerified: 1, verificationSubscription: 1, rating: 1, priceRange: 1,
+      startingPrice: 1, location: 1,
+      services: { $map: { input: arr('$services'), as: 's', in: {
+        _id: '$$s._id', title: '$$s.title', description: '$$s.description', images: '$$s.images',
+        directLink: '$$s.directLink', packages: '$$s.packages', createdAt: '$$s.createdAt',
+        likes: arr('$$s.likes'),
+        commentsCount: { $size: arr('$$s.comments') },
+        recentComments: { $slice: [arr('$$s.comments'), -3] },
+        impressionsCount: { $cond: [
+          { $gt: [{ $ifNull: ['$$s.impressionsCount', 0] }, 0] },
+          '$$s.impressionsCount',
+          { $size: arr('$$s.impressions') }
+        ] }
+      } } }
+    } }
+  ]).exec(); // a real promise: run once, however many requests wait on it
+}
+
+const FEED_CACHE_MS = 15000;
+const feedCache = new Map();
+async function cachedFeedCreators(query) {
+  const key = JSON.stringify(query, (k, v) => (v instanceof RegExp ? String(v) : v));
+  const hit = feedCache.get(key);
+  if (hit && Date.now() - hit.at < FEED_CACHE_MS) return hit.data;
+  // Everyone who asks while the feed is being loaded waits for that one load (no pile-up of queries).
+  if (feedCache.size > 50) feedCache.clear();
+  const data = loadFeedCreators(query);
+  feedCache.set(key, { at: Date.now(), data });
+  data.catch(() => { if (feedCache.get(key)?.data === data) feedCache.delete(key); });
+  return data;
+}
+/** Called after a post, like or comment changes so this server shows it at once. */
+const clearFeedCache = () => feedCache.clear();
+exports.clearFeedCache = clearFeedCache;
+
 exports.getFeed = catchAsync(async (req, res, next) => {
   const { tab = 'for-you', category, page = 1, limit = 15, since, creatorId, serviceId } = req.query;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -134,12 +180,13 @@ exports.getFeed = catchAsync(async (req, res, next) => {
   }
 
   if (category && category !== 'All') {
-    query.categories = { $in: [new RegExp(category, 'i')] };
+    const safe = String(category).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query.category = { $in: [new RegExp(`^${safe}$`, 'i')] };
   }
 
-  const creators = await User.find(query)
-    .select('firstName lastName name email username seoSlug avatar bio categories isVerified verificationSubscription rating priceRange startingPrice location services')
-    .lean();
+  // The main feed (not one creator or one post) is the same for everyone for a few seconds.
+  const cacheable = !serviceId && !creatorId;
+  const creators = cacheable ? await cachedFeedCreators(query) : await loadFeedCreators(query);
 
   // Flatten services into feed posts with creator identity
   let allCandidatePosts = [];
@@ -164,8 +211,6 @@ exports.getFeed = catchAsync(async (req, res, next) => {
 
       creator.services.forEach(service => {
         const likes = Array.isArray(service.likes) ? service.likes : [];
-        const comments = Array.isArray(service.comments) ? service.comments : [];
-        const impressions = Array.isArray(service.impressions) ? service.impressions : [];
         const isLiked = req.user ? likes.some(id => id.toString() === req.user._id.toString()) : false;
 
         allCandidatePosts.push({
@@ -179,9 +224,9 @@ exports.getFeed = catchAsync(async (req, res, next) => {
           createdAt: service.createdAt || new Date(),
           likesCount: likes.length,
           isLiked,
-          commentsCount: comments.length,
-          impressionsCount: service.impressionsCount || impressions.length || 0,
-          recentComments: comments.slice(-3),
+          commentsCount: service.commentsCount || 0,
+          impressionsCount: service.impressionsCount || 0,
+          recentComments: service.recentComments || [],
           creator: {
             _id: creator._id,
             name: creatorName,
@@ -243,10 +288,10 @@ exports.getFeed = catchAsync(async (req, res, next) => {
   allCandidatePosts.sort((a, b) => b._fairScore - a._fairScore);
 
   // Apply creator-exposure balancing (diversity, anti-clustering, and exploration guarantee)
-  const balancedPosts = balanceCreatorExposure(allCandidatePosts, limitNum);
-
-  const total = balancedPosts.length;
   const startIndex = (pageNum - 1) * limitNum;
+  const balancedPosts = balanceCreatorExposure(allCandidatePosts, limitNum, startIndex + limitNum);
+
+  const total = allCandidatePosts.length;
   const paginatedPosts = balancedPosts.slice(startIndex, startIndex + limitNum);
 
   // Clean internal score from response

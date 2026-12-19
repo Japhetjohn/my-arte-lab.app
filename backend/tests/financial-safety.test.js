@@ -937,3 +937,43 @@ describe('Post views: one per person, never the creator, bots or one network flo
     assert.ok(rows.every(r => !/10\.0\.0/.test(r.ipHash || '') && !/device-/.test(r.viewerKey)), 'no raw addresses or device ids stored');
   });
 });
+
+describe('Creator sign-up: categories', () => {
+  it('accepts the shown category names and stores the ids', async () => {
+    const u = await makeUser({ role: 'creator' });
+    const doc = await User.findById(u._id);
+    doc.category = ['Photography', 'Videography & Video Editing', 'Others'];
+    await doc.save();
+    assert.deepEqual([...(await User.findById(u._id)).category], ['photography', 'videography', 'other']);
+  });
+
+  it('still rejects unknown categories', async () => {
+    const u = await makeUser({ role: 'creator' });
+    const doc = await User.findById(u._id);
+    doc.category = ['Astrology'];
+    await assert.rejects(doc.save(), /1 to 3 valid categories/);
+  });
+});
+
+describe('Escrow auto-refund: never twice', () => {
+  it('two runs at the same moment refund a stale booking once', async () => {
+    const escrowMonitoringService = require(path.join(SRC, 'services/escrowMonitoringService'));
+    const client = await makeUser({ balance: 0, escrow: 40 });
+    const creator = await makeUser({ role: 'creator' });
+    const booking = await makeBooking({ client, creator, amount: 40, status: 'in_progress', paymentStatus: 'paid' });
+    await Booking.updateOne({ _id: booking._id }, { $set: { paidAt: new Date(Date.now() - 10 * 86400000) } });
+
+    const a = await Booking.findById(booking._id);
+    const b = await Booking.findById(booking._id);
+    await Promise.all([escrowMonitoringService.refundBooking(a), escrowMonitoringService.refundBooking(b)]);
+    await escrowMonitoringService.refundBooking(await Booking.findById(booking._id));
+
+    const w = await wallet(client._id);
+    assert.equal(w.balance, 40);
+    assert.equal(w.escrow, 0);
+    assert.equal(await Transaction.countDocuments({ booking: booking._id, type: 'refund' }), 1);
+    const after = await Booking.findById(booking._id).lean();
+    assert.equal(after.paymentStatus, 'refunded');
+    assert.equal(after.status, 'cancelled');
+  });
+});

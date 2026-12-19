@@ -91,6 +91,21 @@ class EscrowMonitoringService {
         try {
             console.log(`[Escrow Monitoring] Auto-refunding Booking: ${booking.bookingId}`);
 
+            // Claim the booking first: only one run can move it out of paid escrow, so it is refunded once.
+            const claimed = await Booking.findOneAndUpdate(
+                { _id: booking._id, status: { $in: ['confirmed', 'in_progress'] }, paymentStatus: 'paid', 'deliverables.0': { $exists: false } },
+                { $set: {
+                    status: 'cancelled',
+                    paymentStatus: 'refunded',
+                    cancellationReason: `Auto-refunded: Creator failed to submit deliverables within ${this.REFUND_THRESHOLD_DAYS} days.`
+                } },
+                { session, new: true }
+            );
+            if (!claimed) {
+                await session.abortTransaction();
+                return;
+            }
+
             const client = await User.findById(booking.client).session(session);
             if (client) {
                 // Refund full amount to client
@@ -102,6 +117,7 @@ class EscrowMonitoringService {
 
                 // Record refund transaction
                 await Transaction.create([{
+                    transactionId: `TXN-AUTOREFUND-BKG-${booking._id}`,
                     user: client._id,
                     type: 'refund',
                     amount: booking.amount,
@@ -113,13 +129,8 @@ class EscrowMonitoringService {
                 }], { session });
             }
 
-            booking.status = 'cancelled';
-            booking.paymentStatus = 'refunded';
-            booking.cancellationReason = `Auto-refunded: Creator failed to submit deliverables within ${this.REFUND_THRESHOLD_DAYS} days.`;
-            await booking.save({ session });
-
             await session.commitTransaction();
-            console.log(`   ✅ Refunded ${booking.amount} ${booking.currency} to ${client.email}`);
+            console.log(`   ✅ Refunded booking ${booking.bookingId} (${booking.amount} ${booking.currency})`);
         } catch (error) {
             await session.abortTransaction();
             console.error(`[Escrow Monitoring] Failed to refund booking ${booking._id}:`, error.message);
@@ -134,6 +145,17 @@ class EscrowMonitoringService {
 
         try {
             console.log(`[Escrow Monitoring] Auto-refunding Project: ${project.title}`);
+
+            // Claim the project first: only one run can move it out of paid escrow, so it is refunded once.
+            const claimed = await Project.findOneAndUpdate(
+                { _id: project._id, status: 'in_progress', paymentStatus: 'paid', lastSubmissionDate: { $exists: false } },
+                { $set: { status: 'cancelled', paymentStatus: 'refunded' } },
+                { session, new: true }
+            );
+            if (!claimed) {
+                await session.abortTransaction();
+                return;
+            }
 
             // Find the accepted application to get the amount
             const Application = mongoose.model('Application');
@@ -159,6 +181,7 @@ class EscrowMonitoringService {
                 await client.save({ session, validateBeforeSave: false });
 
                 await Transaction.create([{
+                    transactionId: `TXN-AUTOREFUND-PRJ-${project._id}`,
                     user: client._id,
                     type: 'refund',
                     amount: amount,
@@ -170,12 +193,8 @@ class EscrowMonitoringService {
                 }], { session });
             }
 
-            project.status = 'cancelled';
-            project.paymentStatus = 'refunded';
-            await project.save({ session });
-
             await session.commitTransaction();
-            console.log(`   ✅ Refunded ${amount} USDC to ${client.email}`);
+            console.log(`   ✅ Refunded project ${project._id} (${amount} USDC)`);
         } catch (error) {
             await session.abortTransaction();
             console.error(`[Escrow Monitoring] Failed to refund project ${project._id}:`, error.message);

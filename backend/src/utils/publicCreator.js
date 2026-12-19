@@ -10,7 +10,7 @@ const PUBLIC_CREATOR_FIELDS = [
   '_id', 'id', 'firstName', 'lastName', 'name', 'username', 'seoSlug',
   'avatar', 'coverImage', 'bio', 'category', 'categories', 'skills',
   'rating', 'reviewCount', 'completedBookings', 'startingPrice', 'priceRange',
-  'portfolio', 'services', 'availability', 'responseTime',
+  'portfolio', 'services', 'postsCount', 'availability', 'responseTime',
   'isVerified', 'isFounder', 'badges', 'profileCompletion',
   'role', 'isActive', 'createdAt', 'lastActive',
   'socialLinks', 'website', 'languages', 'experience',

@@ -66,7 +66,7 @@ export function AuthLayout({
             {minimal ? (
               /* Mobile/tablet header: heading left, compact illustration right (no logo) */
               <div className="lg:hidden flex items-end justify-between gap-[12px] mb-[28px]">
-                <h1 className={`${DISPLAY_HEADING_CLASS} shrink-0 text-[30px] min-[400px]:text-[32px]`}>{title}</h1>
+                <h1 className={`${DISPLAY_HEADING_CLASS} min-w-0 flex-1 text-[30px] min-[400px]:text-[32px]`}>{title}</h1>
                 <img
                   src={illustration}
                   alt=""
@@ -112,6 +112,10 @@ export function AuthLayout({
                   </p>
                 )}
               </div>
+            )}
+
+            {minimal && subtitle && (
+              <p className="-mt-[12px] mb-[24px] text-[15px] leading-[1.5] text-gray-500">{subtitle}</p>
             )}
 
             {/* Form Fields & Actions */}
