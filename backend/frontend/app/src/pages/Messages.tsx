@@ -101,6 +101,35 @@ function PersonAvatar({ person, size = 48 }: { person?: Participant; size?: numb
   );
 }
 
+/**
+ * Phones: the part of the screen not covered by the keyboard. The chat is sized to it so the keyboard
+ * never sits on top of the typing box or the latest messages.
+ */
+function useVisibleViewport(active: boolean) {
+  const [vp, setVp] = useState<{ height: number; top: number; keyboard: boolean } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv || !window.matchMedia('(max-width: 1023px)').matches) return;
+    const update = () =>
+      setVp({ height: Math.round(vv.height), top: Math.round(vv.offsetTop), keyboard: window.innerHeight - vv.height > 120 });
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    // The page behind must not scroll while the chat is open.
+    const html = document.documentElement;
+    const prev = [html.style.overflow, document.body.style.overflow];
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      [html.style.overflow, document.body.style.overflow] = prev;
+      setVp(null);
+    };
+  }, [active]);
+  return active ? vp : null;
+}
+
 export function Messages() {
   const { user: currentUser } = useAuth();
   useSEO({ title: 'Messages', noindex: true });
@@ -257,6 +286,12 @@ export function Messages() {
   useEffect(() => {
     if (selected && messages.length) messagesEndRef.current?.scrollIntoView({ block: 'end' });
   }, [messages.length, selected]);
+
+  const viewport = useVisibleViewport(!!selected);
+  // Keyboard opening or closing: keep the latest message in view.
+  useEffect(() => {
+    if (viewport) messagesEndRef.current?.scrollIntoView({ block: 'end' });
+  }, [viewport?.height]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!reactingTo) return;
@@ -528,7 +563,8 @@ export function Messages() {
     <section
       aria-label={`Chat with ${otherName}`}
       data-testid="chat"
-      className="fixed inset-0 z-[60] h-[100dvh] flex flex-col bg-gray-50 dark:bg-[#121212] lg:static lg:z-auto lg:h-full lg:flex-1 lg:min-w-0 lg:rounded-[24px] lg:bg-white lg:dark:bg-[#18191a] lg:overflow-hidden"
+      style={viewport ? { top: viewport.top, height: viewport.height, bottom: 'auto' } : undefined}
+      className="fixed inset-x-0 top-0 bottom-0 z-[60] h-[100dvh] flex flex-col bg-gray-50 dark:bg-[#121212] lg:static lg:z-auto lg:h-full lg:flex-1 lg:min-w-0 lg:rounded-[24px] lg:bg-white lg:dark:bg-[#18191a] lg:overflow-hidden"
     >
       {/* Header */}
       <div className="shrink-0 pt-[env(safe-area-inset-top)] px-3 lg:px-5">
@@ -681,7 +717,7 @@ export function Messages() {
       </div>
 
       {/* Composer */}
-      <div className="shrink-0 px-3 lg:px-5 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] lg:pb-4">
+      <div className={cn('shrink-0 px-3 lg:px-5 pt-2 lg:pb-4', viewport?.keyboard ? 'pb-2' : 'pb-[max(12px,env(safe-area-inset-bottom))]')}>
         {sendError && (
           <p role="alert" className="mb-2 px-1 text-[14px] text-red-600 dark:text-red-400" data-testid="send-error">
             {sendError}

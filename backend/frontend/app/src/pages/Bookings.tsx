@@ -153,20 +153,20 @@ export function Bookings() {
       );
     } else if (view.action) {
       footer = (
-        <div className="grid grid-cols-2 gap-3">
-          {message ? <a href={message} className={CARD_SECONDARY}>Message</a> : <span />}
+        <div className={message ? 'grid grid-cols-2 gap-3' : 'grid'}>
+          {message && <a href={message} className={CARD_SECONDARY}>Message</a>}
           <a href={actionHref(b, view.action)} className={CARD_PRIMARY}>{view.actionLabel}</a>
         </div>
       );
     } else if (bookAgain) {
       footer = (
-        <div className="flex justify-end">
+        <div className="grid">
           <a href={bookAgain} className={CARD_PRIMARY}>Book again</a>
         </div>
       );
     } else if (message) {
       footer = (
-        <div className="flex justify-end">
+        <div className="grid">
           <a href={message} className={CARD_PRIMARY}>Message {otherFirst}</a>
         </div>
       );

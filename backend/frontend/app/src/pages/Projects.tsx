@@ -494,7 +494,7 @@ export function Projects() {
       footer = <div className="grid grid-cols-1">{proposalsBtn(CARD_PRIMARY)}</div>;
     } else if (project.selectedCreatorId?._id) {
       footer = (
-        <div className="flex justify-end">
+        <div className="grid">
           <a href={`/messages?user=${project.selectedCreatorId._id}`} className={CARD_PRIMARY}>
             Message {creator.split(' ')[0] || 'creator'}
           </a>
@@ -571,7 +571,7 @@ export function Projects() {
                 </button>
               </div>
             ) : message ? (
-              <div className="flex justify-end">{message}</div>
+              <div className="grid">{message}</div>
             ) : undefined
           }
         />
