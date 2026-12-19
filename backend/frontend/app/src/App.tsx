@@ -325,7 +325,7 @@ function AppContent() {
           <AppHeader desktopSidebar={isOnline && hasDesktopSidebar(normalizedPath)} />
         </div>
 
-        <main className="min-h-[calc(100vh-56px)] px-3 pt-1 sm:px-4 lg:px-6 lg:pt-4 xl:px-8 pb-[calc(32px+env(safe-area-inset-bottom))]">
+        <main className="min-h-[calc(100vh-56px)] px-3 pt-0 sm:px-4 lg:px-6 lg:pt-4 xl:px-8 pb-[calc(32px+env(safe-area-inset-bottom))]">
           <div className="max-w-7xl mx-auto">
             {renderPage()}
           </div>
