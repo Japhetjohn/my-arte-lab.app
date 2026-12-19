@@ -828,3 +828,51 @@ describe('Messages: opening a chat with anyone, privacy, no email leak', () => {
     assert.equal((await request(messagesApp()).post('/api/messages').send({ recipientId: String(closed._id), content: 'Reply' })).status, 201);
   });
 });
+
+// =====================================================================================
+describe('Post comments: replies sit under the comment they answer', () => {
+  const servicesApp = () => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api/services', require(path.join(SRC, 'routes/servicesRoutes')));
+    app.use((err, req, res, _next) => res.status(err.statusCode || 500).json({ success: false, message: err.message }));
+    return app;
+  };
+
+  it('nests replies (a reply to a reply goes under the same comment) and notifies the person replied to', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    await User.updateOne({ _id: creator._id }, { $push: { services: { title: 'Shoot', description: 'A photo set' } } });
+    const serviceId = String((await User.findById(creator._id)).services[0]._id);
+    const a = await makeUser({ role: 'client' });
+    const b = await makeUser({ role: 'client' });
+
+    currentUser = await User.findById(a._id);
+    const top = await request(servicesApp()).post(`/api/services/${serviceId}/comments`).send({ text: 'Lovely' });
+    assert.equal(top.status, 201);
+    const topId = String(top.body.data.comment._id);
+
+    currentUser = await User.findById(b._id);
+    const reply = await request(servicesApp()).post(`/api/services/${serviceId}/comments`).send({ text: 'Agreed', parentId: topId });
+    assert.equal(reply.status, 201);
+    assert.equal(String(reply.body.data.comment.parentId), topId);
+
+    currentUser = await User.findById(a._id);
+    const deep = await request(servicesApp()).post(`/api/services/${serviceId}/comments`)
+      .send({ text: 'Thanks', parentId: String(reply.body.data.comment._id) });
+    assert.equal(String(deep.body.data.comment.parentId), topId);
+
+    assert.equal((await request(servicesApp()).post(`/api/services/${serviceId}/comments`)
+      .send({ text: 'x', parentId: String(new mongoose.Types.ObjectId()) })).status, 404);
+
+    const list = await request(servicesApp()).get(`/api/services/${serviceId}/comments`);
+    assert.equal(list.status, 200);
+    assert.equal(list.body.data.commentsCount, 3);
+    assert.equal(list.body.data.comments.length, 1);
+    assert.deepEqual(list.body.data.comments[0].replies.map(r => r.text), ['Agreed', 'Thanks']);
+
+    await new Promise(r => setTimeout(r, 200));
+    const Notification = require(path.join(SRC, 'models/Notification'));
+    assert.equal(await Notification.countDocuments({ recipient: a._id, type: 'post_reply' }), 1);
+    assert.equal(await Notification.countDocuments({ recipient: b._id, type: 'post_reply' }), 1);
+  });
+});

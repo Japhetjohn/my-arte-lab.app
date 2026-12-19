@@ -20,7 +20,6 @@ import {
   discoverCreators,
   displayName,
   locationText,
-  specialtyCounts,
   specialtyLabel,
   type DiscoverableCreator,
   type SortKey,
@@ -72,7 +71,6 @@ export function Creators() {
 
   // Invariant: current user should never be presented to themselves in the hire-creators directory
   const directory = useMemo(() => creators.filter((c) => !isSameAccount(user, c)), [creators, user]);
-  const chips = useMemo(() => specialtyCounts(directory), [directory]);
   const results = useMemo(() => discoverCreators(directory, { query, specialty, sort }), [directory, query, specialty, sort]);
   const hasFilters = !!query.trim() || !!specialty || sort !== 'recommended';
 
@@ -175,29 +173,6 @@ export function Creators() {
             )}
           </label>
 
-          {/* Specialty chips: only specialties that exist in the directory */}
-          {chips.length > 0 && (
-            <div role="group" aria-label="Filter by specialty" className="mt-4 -mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar" style={{ scrollbarWidth: 'none' }}>
-              {[{ slug: '', label: 'All', count: directory.length }, ...chips].map((c) => {
-                const active = specialty === c.slug;
-                return (
-                  <button
-                    key={c.slug || 'all'}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setSpecialty(active && c.slug ? '' : c.slug)}
-                    className={cn(
-                      'shrink-0 h-[36px] px-3.5 rounded-full text-[14px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
-                      active ? 'bg-[#9747FF] text-white' : 'border border-[#d5d8dd] dark:border-[#2f3032] text-gray-700 dark:text-gray-300'
-                    )}
-                  >
-                    {c.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
           {!isLoading && !loadError && directory.length > 0 && (
             <div className="mt-4 flex items-center justify-between gap-3">
               <p className="text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
@@ -263,7 +238,7 @@ export function Creators() {
                 const activity = activityLabel(creator);
                 const facts: Array<[string, string]> = [
                   ['Rating', rating?.count ? `${(rating.average || 0).toFixed(1)} (${rating.count})` : 'New'],
-                  activity ? ['Active', activity.replace(/^Active /, '')] : ['Joined', creator.createdAt ? new Date(creator.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '—'],
+                  ...(activity ? [['Active', activity.replace(/^Active /, '')] as [string, string]] : []),
                 ];
 
                 return (

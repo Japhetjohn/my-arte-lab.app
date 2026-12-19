@@ -255,8 +255,8 @@ export const socialService = {
   getComments: (serviceId: string, sort?: 'latest' | 'popular') =>
     api.get(`/services/${serviceId}/comments`, { params: { sort } }),
 
-  addComment: (serviceId: string, text: string) =>
-    api.post(`/services/${serviceId}/comments`, { text }),
+  addComment: (serviceId: string, text: string, parentId?: string) =>
+    api.post(`/services/${serviceId}/comments`, parentId ? { text, parentId } : { text }),
 
   toggleCommentLike: (serviceId: string, commentId: string) =>
     api.post(`/services/${serviceId}/comments/${commentId}/like`),

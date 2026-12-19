@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
@@ -413,11 +414,30 @@ exports.getComments = catchAsync(async (req, res, next) => {
       userAvatar: c.userAvatar,
       isVerified: isCommenterVerified,
       text: c.text,
+      parentId: c.parentId || null,
       likesCount: likes.length,
       isLiked,
       createdAt: c.createdAt
     };
   });
+
+  // Replies sit under their comment, oldest first; a reply whose comment is gone shows as a comment.
+  const topIds = new Set(comments.filter(c => !c.parentId).map(c => c._id.toString()));
+  const repliesByParent = new Map();
+  for (const c of comments) {
+    const pid = c.parentId ? c.parentId.toString() : null;
+    if (pid && topIds.has(pid)) {
+      if (!repliesByParent.has(pid)) repliesByParent.set(pid, []);
+      repliesByParent.get(pid).push(c);
+    }
+  }
+  const total = comments.length;
+  comments = comments
+    .filter(c => !c.parentId || !topIds.has(c.parentId.toString()))
+    .map(c => ({
+      ...c,
+      replies: (repliesByParent.get(c._id.toString()) || []).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+    }));
 
   if (sort === 'popular') {
     // Popular: sort by likes count and text length
@@ -430,7 +450,7 @@ exports.getComments = catchAsync(async (req, res, next) => {
   successResponse(res, 200, 'Comments retrieved successfully', {
     serviceId,
     comments,
-    commentsCount: comments.length
+    commentsCount: total
   });
 });
 
@@ -439,7 +459,7 @@ exports.getComments = catchAsync(async (req, res, next) => {
  */
 exports.addComment = catchAsync(async (req, res, next) => {
   const { serviceId } = req.params;
-  const { text } = req.body;
+  const { text, parentId } = req.body;
 
   if (!text || !text.trim()) {
     return next(new ErrorHandler('Comment text is required', 400));
@@ -459,11 +479,24 @@ exports.addComment = catchAsync(async (req, res, next) => {
     service.comments = [];
   }
 
+  // A reply: attach it under the top-level comment (a reply to a reply goes under the same comment).
+  let parent = null;
+  if (parentId) {
+    parent = mongoose.Types.ObjectId.isValid(parentId) ? service.comments.id(parentId) : null;
+    if (!parent) {
+      return next(new ErrorHandler('The comment you are replying to was removed', 404));
+    }
+    if (parent.parentId) {
+      parent = service.comments.id(parent.parentId) || parent;
+    }
+  }
+
   const newComment = {
     user: req.user._id,
     userName: req.user.name || req.user.username || 'User',
     userAvatar: req.user.avatar || '',
     text: text.trim().slice(0, 1000),
+    parentId: parent ? parent._id : null,
     createdAt: new Date()
   };
 
@@ -515,6 +548,21 @@ exports.addComment = catchAsync(async (req, res, next) => {
       link: `/post/${serviceId}?comment=${createdComment._id}`,
       metadata: { serviceId, commentId: createdComment._id }
     }).catch(err => console.error('Failed to create post comment/mention notification:', err));
+  }
+
+  // Notify the person being replied to (once: not if they are the post creator or already mentioned)
+  const repliedTo = parent ? service.comments.id(parentId) : null;
+  const repliedToId = repliedTo && repliedTo.user ? repliedTo.user.toString() : null;
+  if (repliedToId && repliedToId !== req.user._id.toString() && repliedToId !== creatorIdStr && !mentionedUserMap.has(repliedToId)) {
+    Notification.createNotification({
+      recipient: repliedTo.user,
+      sender: req.user._id,
+      type: 'post_reply',
+      title: 'New reply',
+      message: `${senderName} replied: "${preview}"`,
+      link: `/post/${serviceId}?comment=${createdComment._id}`,
+      metadata: { serviceId, commentId: createdComment._id, parentId: parent._id }
+    }).catch(err => console.error('Failed to create post_reply notification:', err));
   }
 
   // Notify all other mentioned users individually

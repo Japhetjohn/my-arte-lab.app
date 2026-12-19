@@ -1,9 +1,8 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, useCallback, type FormEvent } from 'react';
+import { Heart, Send2 } from 'iconsax-reactjs';
+import { X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { Send, Heart, Reply, MoreHorizontal, AtSign } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { Button } from '@/components/ui/button';
-import { toast } from '@/components/ui/sonner';
 import { socialService } from '@/lib/api';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
@@ -16,6 +15,7 @@ export interface CommentItem {
   userAvatar?: string;
   isVerified?: boolean;
   text: string;
+  parentId?: string | null;
   createdAt?: string | Date;
   likesCount?: number;
   isLiked?: boolean;
@@ -29,381 +29,304 @@ interface CommentsSectionProps {
   className?: string;
 }
 
-export function CommentsSection({
-  serviceId,
-  initialCommentsCount = 0,
-  onCommentsCountChange,
+function goToLogin() {
+  const targetUrl = window.location.pathname + window.location.search;
+  window.location.href = `/login?redirect=${encodeURIComponent(targetUrl)}`;
+}
+
+/** 5m, 2h, 3d, then a date. */
+function shortTime(dateInput?: string | Date) {
+  if (!dateInput) return 'now';
+  const date = new Date(dateInput);
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return 'now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d`;
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+/** @mentions in purple. */
+function withMentions(text: string) {
+  return text.split(/(@\w+)/g).map((part, i) =>
+    part.startsWith('@') ? (
+      <span key={i} className="text-[#9747FF]">
+        {part}
+      </span>
+    ) : (
+      <span key={i}>{part}</span>
+    ),
+  );
+}
+
+/** Apply a change to one comment, wherever it sits (a comment or a reply). */
+function updateIn(list: CommentItem[], id: string, change: (c: CommentItem) => CommentItem): CommentItem[] {
+  return list.map((c) => {
+    if (c._id === id) return change(c);
+    if (c.replies?.length) return { ...c, replies: updateIn(c.replies, id, change) };
+    return c;
+  });
+}
+
+function Initial({ src, name, size }: { src?: string; name?: string; size: number }) {
+  return (
+    <span
+      className="rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center shrink-0 font-semibold"
+      style={{ width: size, height: size, fontSize: size * 0.4 }}
+    >
+      {src ? <img src={getAvatarUrl(src)} alt="" className="w-full h-full object-cover" /> : (name || 'U')[0].toUpperCase()}
+    </span>
+  );
+}
+
+/** The heart the post and its comments share: grey outline, purple when liked. */
+export function LikeButton({
+  liked,
+  count,
+  onClick,
+  disabled,
+  size = 18,
+  label,
   className,
-}: CommentsSectionProps) {
+}: {
+  liked: boolean;
+  count: number;
+  onClick: () => void;
+  disabled?: boolean;
+  size?: number;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      aria-pressed={liked}
+      className={cn(
+        'inline-flex items-center gap-1.5 min-h-[36px] cursor-pointer select-none transition-colors',
+        liked ? 'text-[#9747FF]' : 'text-gray-500 dark:text-gray-400 hover:text-[#9747FF]',
+        className,
+      )}
+    >
+      <Heart size={size} color="currentColor" variant={liked ? 'Bold' : 'Linear'} className="transition-transform active:scale-125" />
+      {count > 0 && <span className="text-[14px] tabular-nums">{count}</span>}
+    </button>
+  );
+}
+
+export function CommentsSection({ serviceId, onCommentsCountChange, className }: CommentsSectionProps) {
   const { user } = useAuth();
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [sortOrder, setSortOrder] = useState<'latest' | 'popular'>('latest');
-  const [commentText, setCommentText] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [likingIds, setLikingIds] = useState<Set<string>>(new Set());
+  const [loadError, setLoadError] = useState(false);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+  // Replying: the comment the reply goes under, and the name shown above the box.
+  const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
+  const liking = useRef(new Set<string>());
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const countChange = useRef(onCommentsCountChange);
+  countChange.current = onCommentsCountChange;
 
-  // Toggle comment like with optimistic updates
-  const handleToggleCommentLike = async (comment: CommentItem) => {
-    if (!comment._id) return;
-    if (!user) {
-      const targetUrl = window.location.pathname + window.location.search;
-      window.location.href = `/login?redirect=${encodeURIComponent(targetUrl)}`;
-      return;
-    }
-
-    const commentId = comment._id;
-    if (likingIds.has(commentId)) return;
-
-    const previousIsLiked = !!comment.isLiked;
-    const previousLikesCount = comment.likesCount || 0;
-    const nextIsLiked = !previousIsLiked;
-    const nextLikesCount = nextIsLiked ? previousLikesCount + 1 : Math.max(0, previousLikesCount - 1);
-
-    // Optimistic UI update
-    setComments((prev) =>
-      prev.map((c) =>
-        c._id === commentId
-          ? { ...c, isLiked: nextIsLiked, likesCount: nextLikesCount }
-          : c
-      )
-    );
-
-    setLikingIds((prev) => new Set(prev).add(commentId));
-
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(false);
     try {
-      const res = await socialService.toggleCommentLike(serviceId, commentId);
-      const data = res.data?.data;
-      if (data) {
-        setComments((prev) =>
-          prev.map((c) =>
-            c._id === commentId
-              ? { ...c, isLiked: data.isLiked, likesCount: data.likesCount }
-              : c
-          )
-        );
-      }
-    } catch (err: any) {
-      console.error('Error toggling comment like:', err);
-      // Revert optimistic update
-      setComments((prev) =>
-        prev.map((c) =>
-          c._id === commentId
-            ? { ...c, isLiked: previousIsLiked, likesCount: previousLikesCount }
-            : c
-        )
-      );
-      toast.error(err.response?.data?.message || "Couldn't update like right now.");
-    } finally {
-      setLikingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(commentId);
-        return next;
-      });
-    }
-  };
-
-  // Fetch comments from backend
-  const fetchComments = async (sort = sortOrder) => {
-    try {
-      setIsLoading(true);
-      const res = await socialService.getComments(serviceId, sort);
-      const fetched = res.data?.data?.comments || [];
+      const res = await socialService.getComments(serviceId, 'latest');
+      const fetched: CommentItem[] = res.data?.data?.comments || [];
       setComments(fetched);
-      if (onCommentsCountChange) {
-        onCommentsCountChange(res.data?.data?.commentsCount ?? fetched.length);
-      }
-    } catch (err) {
-      console.error('Error fetching comments:', err);
+      countChange.current?.(res.data?.data?.commentsCount ?? fetched.length);
+    } catch {
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [serviceId]);
 
   useEffect(() => {
-    fetchComments(sortOrder);
-  }, [serviceId, sortOrder]);
+    load();
+  }, [load]);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  // Grow the box with the text, up to about five lines.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [text]);
 
-    if (!user) {
-      const targetUrl = window.location.pathname + window.location.search;
-      window.location.href = `/login?redirect=${encodeURIComponent(targetUrl)}`;
-      return;
-    }
-
-    if (!commentText.trim()) return;
-
+  const toggleLike = async (comment: CommentItem) => {
+    if (!comment._id) return;
+    if (!user) return goToLogin();
+    const id = comment._id;
+    if (liking.current.has(id)) return;
+    liking.current.add(id);
+    const was = { isLiked: !!comment.isLiked, likesCount: comment.likesCount || 0 };
+    setComments((prev) =>
+      updateIn(prev, id, (c) => ({
+        ...c,
+        isLiked: !was.isLiked,
+        likesCount: was.isLiked ? Math.max(0, was.likesCount - 1) : was.likesCount + 1,
+      })),
+    );
     try {
-      setIsSubmitting(true);
-      const textToSend = replyingTo ? `@${replyingTo} ${commentText.trim()}` : commentText.trim();
-      const res = await socialService.addComment(serviceId, textToSend);
-      const newComment = res.data?.data?.comment;
-
-      if (newComment) {
-        const updated = [newComment, ...comments];
-        setComments(updated);
-        if (onCommentsCountChange) {
-          onCommentsCountChange(res.data?.data?.commentsCount ?? updated.length);
-        }
-      }
-
-      setCommentText('');
-      setReplyingTo(null);
-      toast.success('Comment added.');
-    } catch (err: any) {
-      console.error('Error submitting comment:', err);
-      toast.error(err.response?.data?.message || "We couldn't post your comment right now.");
+      const res = await socialService.toggleCommentLike(serviceId, id);
+      const data = res.data?.data;
+      if (data) setComments((prev) => updateIn(prev, id, (c) => ({ ...c, isLiked: data.isLiked, likesCount: data.likesCount })));
+    } catch {
+      setComments((prev) => updateIn(prev, id, (c) => ({ ...c, ...was })));
     } finally {
-      setIsSubmitting(false);
+      liking.current.delete(id);
     }
   };
 
-  const handleInsertMention = () => {
-    setCommentText((prev) => (prev ? `${prev} @` : '@'));
+  const startReply = (target: CommentItem, topId: string) => {
+    if (!user) return goToLogin();
+    // Replying to a reply still sits under the same comment.
+    setReplyTo({ id: target._id || topId, name: target.userName || 'this comment' });
+    setSendError('');
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
-  // Helper function to format relative timestamp
-  const formatTimestamp = (dateInput?: string | Date) => {
-    if (!dateInput) return 'Just now';
-    const date = new Date(dateInput);
-    const now = new Date();
-    const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-    if (diffSec < 60) return 'Just now';
-    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-    if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
-    return date.toLocaleDateString();
-  };
-
-  // Render text highlighting user @mentions in purple (#9747FF)
-  const renderFormattedText = (text: string) => {
-    const parts = text.split(/(@\w+)/g);
-    return parts.map((part, index) => {
-      if (part.startsWith('@')) {
-        return (
-          <span key={index} className="text-[#9747FF] font-semibold">
-            {part}
-          </span>
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return goToLogin();
+    const body = text.trim();
+    if (!body || sending) return;
+    setSending(true);
+    setSendError('');
+    try {
+      const res = await socialService.addComment(serviceId, body, replyTo?.id);
+      const created: CommentItem | undefined = res.data?.data?.comment;
+      if (created) {
+        const parentId = created.parentId ? String(created.parentId) : null;
+        setComments((prev) =>
+          parentId && prev.some((c) => c._id === parentId)
+            ? updateIn(prev, parentId, (c) => ({ ...c, replies: [...(c.replies || []), created] }))
+            : [{ ...created, replies: [] }, ...prev],
         );
       }
-      return <span key={index}>{part}</span>;
-    });
+      if (res.data?.data?.commentsCount != null) countChange.current?.(res.data.data.commentsCount);
+      setText('');
+      setReplyTo(null);
+    } catch (err) {
+      setSendError((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Couldn't post. Try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
-  const totalCount = comments.length > 0 ? comments.length : initialCommentsCount;
+  const renderComment = (c: CommentItem, topId: string, isReply: boolean) => (
+    <li key={c._id} data-testid={isReply ? 'comment-reply' : 'comment'} className="flex items-start gap-3">
+      <Initial src={c.userAvatar} name={c.userName} size={isReply ? 28 : 36} />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start gap-2">
+          <div className="flex-1 min-w-0">
+            <p className="flex items-center gap-1 min-w-0 text-[15px] leading-tight">
+              <span className="font-semibold text-[#111827] dark:text-gray-100 truncate">{c.userName || 'Member'}</span>
+              {c.isVerified && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" showTooltip={false} />}
+              <span className="shrink-0 text-gray-500 dark:text-gray-400 font-normal">· {shortTime(c.createdAt)}</span>
+            </p>
+            <p className="mt-1 text-[15px] leading-[1.5] text-[#111827] dark:text-gray-200 whitespace-pre-line break-words">
+              {withMentions(c.text)}
+            </p>
+            <button
+              type="button"
+              onClick={() => startReply(c, topId)}
+              className="mt-1 min-h-[32px] text-[14px] font-medium text-gray-500 dark:text-gray-400 hover:text-[#9747FF] cursor-pointer"
+            >
+              Reply
+            </button>
+          </div>
+          <LikeButton
+            liked={!!c.isLiked}
+            count={c.likesCount || 0}
+            onClick={() => toggleLike(c)}
+            size={16}
+            label={c.isLiked ? 'Unlike comment' : 'Like comment'}
+            className="-mt-1.5 shrink-0"
+          />
+        </div>
+        {!isReply && !!c.replies?.length && (
+          <ul className="mt-3 flex flex-col gap-4">{c.replies.map((r) => renderComment(r, topId, true))}</ul>
+        )}
+      </div>
+    </li>
+  );
 
   return (
-    <div className={cn('w-full pt-2', className)}>
-      {/* Header with Comments Badge and Latest / Popular Sort */}
-      <div className="flex items-center justify-between pb-2.5 border-b border-[#DADDE1]/60 mb-3">
-        <div className="flex items-center gap-2">
-          <h4 className="text-xs sm:text-sm font-bold text-gray-900 tracking-tight">Comments</h4>
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 text-[#9747FF]">
-            {totalCount}
-          </span>
-        </div>
-
-        {/* Sort Toggle: Latest | Popular */}
-        <div className="flex items-center rounded-lg bg-gray-100 dark:bg-gray-800 p-0.5 text-xs font-medium text-gray-600 dark:text-gray-400">
-          <button
-            type="button"
-            onClick={() => setSortOrder('latest')}
-            className={cn(
-              'min-h-[44px] px-2.5 rounded-[10px] transition-all cursor-pointer',
-              sortOrder === 'latest'
-                ? 'bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 shadow-2xs font-semibold'
-                : 'hover:text-gray-900 dark:hover:text-gray-200'
-            )}
-          >
-            Latest
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortOrder('popular')}
-            className={cn(
-              'min-h-[44px] px-2.5 rounded-[10px] transition-all cursor-pointer',
-              sortOrder === 'popular'
-                ? 'bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 shadow-2xs font-semibold'
-                : 'hover:text-gray-900 dark:hover:text-gray-200'
-            )}
-          >
-            Popular
-          </button>
-        </div>
-      </div>
-
-      {/* Comment Composer */}
-      <form onSubmit={handleSubmit} className="mb-4">
-        <div className="flex items-start gap-2.5 sm:gap-3">
-          <div className="w-8 h-8 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center shrink-0 font-bold text-xs border border-purple-200 dark:border-purple-800/40">
-            {user?.avatar ? (
-              <img src={getAvatarUrl(user.avatar)} alt="User" className="w-full h-full object-cover" />
-            ) : (
-              user?.firstName?.[0] || 'U'
-            )}
-          </div>
-
-          <div className="flex-1 bg-gray-100/80 dark:bg-gray-800/60 rounded-2xl p-2.5 transition-colors focus-within:bg-gray-100 dark:focus-within:bg-gray-800 focus-within:ring-1 focus-within:ring-[#9747FF]/40">
-            {replyingTo && (
-              <div className="flex items-center justify-between text-xs text-[#9747FF] font-medium mb-1.5 pb-1 border-b border-gray-200/60 dark:border-gray-700">
-                <span>Replying to @{replyingTo}</span>
-                <button
-                  type="button"
-                  onClick={() => setReplyingTo(null)}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-
+    <div className={cn('w-full', className)} data-testid="comments">
+      <form onSubmit={submit}>
+        {replyTo && (
+          <p className="mb-2 flex items-center gap-2 text-[14px] text-gray-500 dark:text-gray-400" data-testid="replying-to">
+            <span className="truncate">
+              Replying to <span className="font-medium text-[#111827] dark:text-gray-100">{replyTo.name}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setReplyTo(null)}
+              aria-label="Cancel reply"
+              className="w-7 h-7 -my-1 rounded-full inline-flex items-center justify-center hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </p>
+        )}
+        <div className="flex items-end gap-2.5">
+          <Initial src={user?.avatar} name={user?.firstName || user?.name} size={36} />
+          <div className="flex-1 min-w-0 flex items-end gap-1 rounded-[22px] bg-gray-100 dark:bg-white/[0.06] pl-4 pr-1 py-1">
             <textarea
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              onFocus={() => {
-                if (!user) {
-                  const targetUrl = window.location.pathname + window.location.search;
-                  window.location.href = `/login?redirect=${encodeURIComponent(targetUrl)}`;
+              ref={inputRef}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onFocus={() => !user && goToLogin()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
                 }
               }}
-              placeholder="Write a comment..."
-              rows={2}
-              className="w-full resize-none border-none bg-transparent text-[16px] text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none p-0"
+              placeholder={replyTo ? 'Write a reply' : 'Add a comment'}
+              aria-label={replyTo ? 'Write a reply' : 'Add a comment'}
+              rows={1}
+              maxLength={1000}
+              className="flex-1 min-w-0 resize-none bg-transparent border-0 py-[7px] text-[16px] leading-[22px] text-[#111827] dark:text-gray-100 placeholder:text-gray-500 outline-none focus:outline-none focus-visible:outline-none"
             />
-
-            <div className="flex items-center justify-between pt-1.5 border-t border-gray-200/50 dark:border-gray-700/50 mt-1">
-              <button
-                type="button"
-                onClick={handleInsertMention}
-                className="text-gray-400 hover:text-[#9747FF] p-1 rounded-md transition-colors"
-                title="Mention someone"
-              >
-                <AtSign className="w-3.5 h-3.5" />
-              </button>
-
-              <Button
-                type="submit"
-                disabled={isSubmitting || !commentText.trim()}
-                className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] px-3 text-[15px] font-semibold h-auto shadow-2xs disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <Spinner size="xs" variant="white" />
-                ) : (
-                  <>
-                    <Send className="w-3 h-3 mr-1" />
-                    <span>Post</span>
-                  </>
-                )}
-              </Button>
-            </div>
+            <button
+              type="submit"
+              disabled={sending || !text.trim()}
+              aria-label={replyTo ? 'Send reply' : 'Send comment'}
+              className="w-9 h-9 shrink-0 rounded-full bg-[#9747FF] text-white inline-flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-default transition-opacity"
+            >
+              {sending ? <Spinner size="xs" variant="white" /> : <Send2 size={18} color="currentColor" variant="Bold" />}
+            </button>
           </div>
         </div>
+        {sendError && (
+          <p role="alert" className="mt-2 text-[14px] text-red-600" data-testid="comment-error">
+            {sendError}
+          </p>
+        )}
       </form>
 
-      {/* Comments List */}
       {isLoading ? (
-        <div className="py-6 flex items-center justify-center">
+        <div className="py-6 flex justify-center">
           <Spinner size="sm" variant="primary" />
         </div>
+      ) : loadError ? (
+        <p className="py-5 text-[15px] text-gray-500 dark:text-gray-400">
+          Couldn't load comments.{' '}
+          <button type="button" onClick={load} className="text-[#9747FF] font-medium cursor-pointer">
+            Try again
+          </button>
+        </p>
       ) : comments.length === 0 ? (
-        <div className="py-6 text-center text-xs text-gray-400">
-          No comments yet. Start the conversation.
-        </div>
+        <p className="py-5 text-[15px] text-gray-500 dark:text-gray-400">No comments yet</p>
       ) : (
-        <div className="divide-y divide-[#DADDE1]/60 dark:divide-[#2f3032]">
-          {comments.map((comment, index) => (
-            <div key={comment._id || index} className="py-3 first:pt-0 last:pb-0 flex items-start gap-2.5 sm:gap-3 group">
-              <div className="w-8 h-8 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 flex items-center justify-center shrink-0 border border-gray-200/70 dark:border-gray-700">
-                {comment.userAvatar ? (
-                  <img
-                    src={getAvatarUrl(comment.userAvatar)}
-                    alt={comment.userName || 'Author'}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-[#9747FF] font-bold text-xs">
-                    {(comment.userName || 'U')[0].toUpperCase()}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100 inline-flex items-center gap-1">
-                      {comment.userName || 'Community member'}
-                      {comment.isVerified && (
-                        <VerifiedBadge className="w-3.5 h-3.5 shrink-0 inline-block align-middle" showTooltip={false} />
-                      )}
-                    </span>
-                    <span className="text-[11px] text-gray-400 font-normal">
-                      {formatTimestamp(comment.createdAt)}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="text-gray-300 hover:text-gray-600 dark:hover:text-gray-200 opacity-0 group-hover:opacity-100 transition-opacity p-0.5"
-                    title="Options"
-                  >
-                    <MoreHorizontal className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <p className="text-xs sm:text-sm text-gray-800 dark:text-gray-200 mt-1 leading-relaxed break-words">
-                  {renderFormattedText(comment.text)}
-                </p>
-
-                {/* Comment Action Row: Reply & Reaction */}
-                <div className="flex items-center gap-4 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!user) {
-                        const targetUrl = window.location.pathname + window.location.search;
-                        window.location.href = `/login?redirect=${encodeURIComponent(targetUrl)}`;
-                        return;
-                      }
-                      setReplyingTo(comment.userName || 'member');
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400 hover:text-[#9747FF] transition-colors"
-                  >
-                    <Reply className="w-3 h-3" />
-                    <span>Reply</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleToggleCommentLike(comment);
-                    }}
-                    disabled={likingIds.has(comment._id || '')}
-                    className={cn(
-                      'inline-flex items-center gap-1 text-[11px] font-medium transition-colors cursor-pointer select-none',
-                      comment.isLiked
-                        ? 'text-red-500 font-semibold'
-                        : 'text-gray-400 hover:text-red-500'
-                    )}
-                    aria-label={comment.isLiked ? 'Unlike comment' : 'Like comment'}
-                  >
-                    <Heart
-                      className={cn(
-                        'w-3.5 h-3.5 transition-transform active:scale-125',
-                        comment.isLiked ? 'fill-red-500 text-red-500' : 'text-gray-400 hover:text-red-500'
-                      )}
-                    />
-                    <span>{comment.likesCount || 0}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <ul className="mt-5 flex flex-col gap-5">{comments.map((c) => renderComment(c, c._id || '', false))}</ul>
       )}
     </div>
   );

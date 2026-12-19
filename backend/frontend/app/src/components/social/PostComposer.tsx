@@ -1,18 +1,17 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { Image as ImageIcon, Link2, Sparkles } from 'lucide-react';
+import { Gallery, Link21 } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
-import { Button } from '@/components/ui/button';
-import { toast } from '@/components/ui/sonner';
 import { ImageUploader, type ImageUploadItem } from './ImageUploader';
 import { ImageUploadDrawer } from './ImageUploadDrawer';
 import { uploadService, socialService } from '@/lib/api';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
+import type { FeedPost } from './SocialFeedCard';
 
 interface PostComposerProps {
-  onPostCreated?: (post: any) => void;
+  onPostCreated?: (post: FeedPost) => void;
   className?: string;
   autoOpenImageUploader?: boolean;
 }
@@ -29,6 +28,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
   const [showInlineUploader, setShowInlineUploader] = useState(false);
   const [showMobileDrawer, setShowMobileDrawer] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   // If requested to auto-open image uploader (e.g. from Artwork shortcut button)
   useEffect(() => {
@@ -90,16 +90,17 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
     }
 
     if (!description.trim()) {
-      toast.error('Add a caption to your post before sharing.');
+      setError('Add a few words to your post.');
       return;
     }
 
     if (isOverLimit) {
-      toast.error(`Your post is ${Math.abs(charsRemaining)} characters over the limit.`);
+      setError(`${Math.abs(charsRemaining)} characters over the limit.`);
       return;
     }
 
     try {
+      setError('');
       setIsSubmitting(true);
 
       // Upload any local File instances first via uploadService
@@ -132,7 +133,6 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
       const res = await socialService.createPost(payload);
       const createdService = res.data?.data?.service;
 
-      toast.success('Published to your feed.');
       setDescription('');
       setDirectLink('');
       setShowDirectLink(false);
@@ -156,7 +156,6 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
           creator: {
             _id: user.id,
             name: user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'You',
-            username: user.email.split('@')[0],
             avatar: user.avatar,
             bio: '',
             categories: user.category ? (Array.isArray(user.category) ? user.category : [user.category]) : [],
@@ -166,10 +165,8 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
         };
         onPostCreated(newFeedPost);
       }
-    } catch (err: any) {
-      console.error('Error creating post:', err);
-      const msg = err.response?.data?.message || "We couldn't share your post right now. Try again.";
-      toast.error(msg);
+    } catch (err) {
+      setError((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Couldn't post. Try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -180,14 +177,14 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
   return (
     <div
       className={cn(
-        'bg-white dark:bg-[#18191a] border-b border-[#DADDE1] dark:border-[#2f3032] p-4 sm:p-5 transition-colors',
+        'transition-colors',
         className
       )}
     >
       <form onSubmit={handleSubmit}>
         <div className="flex gap-3 sm:gap-4 items-start">
           {/* User Avatar */}
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center shrink-0 border border-purple-200/60 dark:border-purple-800/40 shadow-xs">
+          <div className="w-11 h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 flex items-center justify-center shrink-0">
             {user?.avatar ? (
               <img
                 src={getAvatarUrl(user.avatar)}
@@ -214,19 +211,21 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               }}
               placeholder="What are you working on?"
               rows={2}
-              className="w-full resize-none border-none bg-transparent text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 text-[16px] leading-relaxed focus:outline-none focus:ring-0 p-0"
+              aria-label="Post text"
+              className="w-full resize-none border-none bg-transparent pt-2.5 text-[#111827] dark:text-gray-100 placeholder:text-gray-500 text-[17px] leading-relaxed outline-none focus:outline-none focus-visible:outline-none focus:ring-0 p-0"
             />
 
             {/* Optional booking or portfolio direct link field */}
             {showDirectLink && (
-              <div className="mt-2.5 flex items-center gap-2 p-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200/70 dark:border-gray-700 animate-in fade-in">
-                <Link2 className="w-4 h-4 text-gray-400 shrink-0 ml-1" />
+              <div className="mt-3 flex items-center gap-2 h-[48px] px-4 rounded-full bg-gray-100 dark:bg-white/[0.06] animate-in fade-in">
+                <Link21 size={18} color="currentColor" variant="Linear" className="text-gray-500 shrink-0" />
                 <input
                   type="url"
                   value={directLink}
                   onChange={(e) => setDirectLink(e.target.value)}
-                  placeholder="https://example.com or project link"
-                  className="flex-1 bg-transparent border-none text-[16px] text-gray-800 dark:text-gray-200 focus:outline-none placeholder-gray-400 dark:placeholder-gray-500"
+                  placeholder="Link (optional)"
+                  aria-label="Link"
+                  className="flex-1 min-w-0 bg-transparent border-none text-[16px] text-[#111827] dark:text-gray-200 outline-none focus:outline-none focus-visible:outline-none placeholder:text-gray-500"
                 />
               </div>
             )}
@@ -235,7 +234,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
 
         {/* Desktop Inline Image Uploader - Matches Reference Image 1 */}
         {!isMobile && showInlineUploader && (
-          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-[#2f3032] animate-in fade-in duration-200">
+          <div className="mt-4 animate-in fade-in duration-200">
             <ImageUploader
               images={images}
               onImagesChange={setImages}
@@ -251,7 +250,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
             {images.map((item) => (
               <div
                 key={item.id}
-                className="relative w-14 h-14 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 shrink-0 group"
+                className="relative w-14 h-14 rounded-[12px] overflow-hidden shrink-0 group"
               >
                 <img
                   src={item.url}
@@ -271,37 +270,37 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
         )}
 
         {/* Toolbar & Action Bar */}
-        <div className="flex items-center justify-between mt-3.5 pt-3 border-t border-gray-100 dark:border-[#2f3032]">
+        {error && (
+          <p role="alert" className="mt-3 text-[14px] text-red-600" data-testid="post-error">
+            {error}
+          </p>
+        )}
+        <div className="flex items-center justify-between mt-4">
           {/* Left Media Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
             <button
               type="button"
               onClick={handleOpenImageUploader}
               className={cn(
-                'min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-[10px] text-[15px] font-medium transition-colors cursor-pointer',
-                images.length > 0
-                  ? 'bg-purple-100 dark:bg-purple-950/60 text-[#9747FF]'
-                  : 'text-gray-600 dark:text-gray-300 hover:text-[#9747FF] hover:bg-purple-50/70 dark:hover:bg-purple-950/40'
+                'h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full text-[15px] font-medium transition-colors cursor-pointer',
+                images.length > 0 ? 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]' : 'text-[#111827] dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10'
               )}
-              title="Attach photos"
+              aria-label="Add photos"
             >
-              <ImageIcon className="w-4 h-4 text-[#9747FF]" />
-              <span>{images.length > 0 ? `${images.length}/5` : 'Media'}</span>
+              <Gallery size={22} color="currentColor" variant="Linear" />
+              {images.length > 0 && <span>{images.length}/5</span>}
             </button>
 
             <button
               type="button"
               onClick={() => setShowDirectLink((prev) => !prev)}
               className={cn(
-                'min-h-[44px] inline-flex items-center gap-1.5 px-2.5 rounded-[10px] text-[15px] font-medium transition-colors cursor-pointer',
-                showDirectLink || directLink
-                  ? 'bg-purple-100 dark:bg-purple-950/60 text-[#9747FF]'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+                'w-[44px] h-[44px] inline-flex items-center justify-center rounded-full transition-colors cursor-pointer',
+                showDirectLink || directLink ? 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]' : 'text-[#111827] dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10'
               )}
-              title="Add link"
+              aria-label="Add link"
             >
-              <Link2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Link</span>
+              <Link21 size={22} color="currentColor" variant="Linear" />
             </button>
           </div>
 
@@ -357,29 +356,14 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               </div>
             )}
 
-            {/* Subtle Divider before Publish button */}
-            {charsCount > 0 && (
-              <div className="w-px h-5 bg-gray-200" aria-hidden="true" />
-            )}
-
             {/* Publish / Post Button */}
-            <Button
+            <button
               type="submit"
-              disabled={isSubmitting || isOverLimit || (!description.trim() && images.length === 0)}
-              className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white font-semibold rounded-[10px] px-5 text-[15px] shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={isSubmitting || isOverLimit || !description.trim()}
+              className="h-[44px] px-6 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isSubmitting ? (
-                <>
-                  <Spinner size="sm" variant="white" className="mr-1.5" />
-                  <span>Posting...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5 mr-1 hidden sm:inline" />
-                  <span>Post</span>
-                </>
-              )}
-            </Button>
+              {isSubmitting ? <Spinner size="sm" variant="white" /> : 'Post'}
+            </button>
           </div>
         </div>
       </form>

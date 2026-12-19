@@ -220,6 +220,11 @@ const userSchema = new mongoose.Schema({
       },
       userName: String,
       userAvatar: String,
+      // A reply points at the top-level comment it sits under (one level of replies).
+      parentId: {
+        type: mongoose.Schema.Types.ObjectId,
+        default: null
+      },
       text: {
         type: String,
         required: true,

@@ -1,26 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  Sparkles,
-  RefreshCw,
-  Plus,
-  ArrowUp,
-  Image as ImageIcon,
-  Download,
-} from 'lucide-react';
+import { RefreshCw, Plus, ArrowUp } from 'lucide-react';
+import { Gallery } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
-import { Button } from '@/components/ui/button';
-import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { ActionScreen } from '@/components/booking/BookingScreen';
+import { PRIMARY_BUTTON } from '@/components/booking/bookingStyles';
 import { useSEO } from '@/hooks/useSEO';
 import { PostComposer } from '@/components/social/PostComposer';
 import { PostOpportunityModal } from '@/components/opportunities/PostOpportunityModal';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerDescription,
-} from '@/components/ui/drawer';
 import { socialService } from '@/lib/api';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
@@ -29,7 +17,6 @@ import { AppSidebar } from '@/components/layout/Rail';
 export function Home() {
   const { user } = useAuth();
   const isClient = user?.role === 'client';
-  const { isStandalone, openInstallFlow } = usePwaInstall();
   const [isClientPostModalOpen, setIsClientPostModalOpen] = useState(false);
 
   useSEO({
@@ -89,7 +76,7 @@ export function Home() {
         if (resetPage && typeof window !== 'undefined') {
           const urlParams = new URLSearchParams(window.location.search);
           const targetPostId = urlParams.get('post');
-          if (targetPostId && !fetchedPosts.some((p) => p._id === targetPostId || (p as any).serviceId === targetPostId)) {
+          if (targetPostId && !fetchedPosts.some((p) => p._id === targetPostId || p.serviceId === targetPostId)) {
             try {
               const singleRes = await socialService.getFeed({ serviceId: targetPostId });
               const singlePosts = singleRes.data?.data?.posts || [];
@@ -150,7 +137,7 @@ export function Home() {
           setNewPostsCount(count);
           setPendingNewPosts(incoming);
         }
-      } catch (err) {
+      } catch {
         // Silent background check
       }
     }, 45000); // Check every 45s
@@ -201,11 +188,11 @@ export function Home() {
 
   // Instant post deletion sync across Home feed
   useEffect(() => {
-    const handleGlobalPostDeleted = (e: any) => {
-      const deletedId = e.detail?.postId;
+    const handleGlobalPostDeleted = (e: Event) => {
+      const deletedId = (e as CustomEvent<{ postId?: string }>).detail?.postId;
       if (deletedId) {
         setPosts((prev) =>
-          prev.filter((p) => p._id !== deletedId && (p as any).serviceId !== deletedId)
+          prev.filter((p) => p._id !== deletedId && p.serviceId !== deletedId)
         );
       }
     };
@@ -317,341 +304,133 @@ export function Home() {
     latestPostDateRef.current = new Date().toISOString();
   };
 
+  // Load the next page on its own when the end of the feed comes into view.
+  const endRef = useRef<HTMLDivElement>(null);
+  const loadMoreRef = useRef(handleLoadMore);
+  loadMoreRef.current = handleLoadMore;
+  useEffect(() => {
+    const el = endRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => entries[0]?.isIntersecting && loadMoreRef.current(), { rootMargin: '600px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [isLoading, hasMore]);
+
+  const openCreate = () => (isClient ? setIsClientPostModalOpen(true) : handleOpenMobileComposer(false));
+  const myInitial = (user?.firstName || user?.name || 'U')[0].toUpperCase();
+
   return (
     <div className="w-full relative">
-      {/* 3-Column Social Media Feed Layout (Continuous Borderless Social Design) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        {/* =========================================================================
-            LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
-            Creator profile summary, quick navigation, and platform shortcuts
-           ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
           <AppSidebar />
         </aside>
 
-        {/* =========================================================================
-            CENTER COLUMN (lg:col-span-6, full width on mobile)
-            Post Composer and Continuous Social Feed Stream (Border-to-border continuous)
-           ========================================================================= */}
-        <section className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-[680px] mx-auto flex flex-col gap-0">
-          {/* Subtle Pull-to-Refresh & Natural Refresh Indicator */}
-          {pullDistance > 0 && !isRefreshing && (
+        <section className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-xl mx-auto px-1 lg:px-0 flex flex-col">
+          {/* Pull to refresh: a spinner, nothing else */}
+          {(pullDistance > 0 || isRefreshing) && (
             <div
-              className="flex items-center justify-center overflow-hidden transition-all duration-75"
-              style={{ height: `${pullDistance}px`, opacity: Math.min(1, pullDistance / 40) }}
+              className="flex items-center justify-center overflow-hidden"
+              style={{ height: isRefreshing ? 48 : pullDistance, opacity: isRefreshing ? 1 : Math.min(1, pullDistance / 40) }}
+              data-testid="refreshing"
             >
-              <div className="flex items-center gap-2 py-1 px-3.5 bg-white/95 dark:bg-[#1a1b1c]/95 backdrop-blur rounded-full shadow-2xs border border-gray-200/80 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-300 font-medium">
-                <RefreshCw
-                  className={cn(
-                    'w-3.5 h-3.5 text-[#9747FF] transition-transform duration-100',
-                    pullDistance >= 50 && 'rotate-180'
-                  )}
-                  style={{ transform: `rotate(${pullDistance * 3.6}deg)` }}
-                />
-                <span>{pullDistance >= 50 ? 'Release to refresh' : 'Pull down to refresh'}</span>
-              </div>
+              {isRefreshing ? (
+                <Spinner size="sm" variant="primary" />
+              ) : (
+                <RefreshCw className="w-5 h-5 text-[#9747FF]" style={{ transform: `rotate(${pullDistance * 3.6}deg)` }} />
+              )}
             </div>
           )}
 
-          {isRefreshing && (
-            <div className="flex items-center justify-center py-1 animate-in fade-in slide-in-from-top-1 duration-200">
-              <div className="flex items-center gap-2 py-1 px-4 bg-purple-50 dark:bg-purple-950/50 text-[#9747FF] rounded-full border border-purple-200/60 dark:border-purple-800/40 shadow-2xs text-xs font-semibold">
-                <Spinner size="xs" variant="primary" />
-                <span>Refreshing feed...</span>
-              </div>
-            </div>
-          )}
-
-          {/* New Posts Notification Banner (Non-disruptive) */}
           {newPostsCount > 0 && (
-            <div className="flex justify-center sticky top-20 lg:top-4 z-20 animate-in fade-in slide-in-from-top-2 py-2">
+            <div className="flex justify-center sticky top-20 lg:top-4 z-20 py-2 animate-in fade-in slide-in-from-top-2">
               <button
                 type="button"
                 onClick={handleLoadNewPosts}
-                className="min-h-[44px] px-4 bg-[#9747FF] text-white text-[15px] font-semibold rounded-[10px] shadow-lg shadow-purple-500/25 flex items-center gap-2 hover:bg-[#8534f0] transition-transform active:scale-95 cursor-pointer"
+                className="h-[40px] px-4 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold shadow-lg shadow-purple-500/25 inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <ArrowUp className="w-3.5 h-3.5" />
-                <span>{newPostsCount} new {newPostsCount === 1 ? 'post' : 'posts'}</span>
+                <ArrowUp className="w-4 h-4" />
+                {newPostsCount} new {newPostsCount === 1 ? 'post' : 'posts'}
               </button>
             </div>
           )}
 
-          {/* MOBILE POST / OPPORTUNITY COMPOSER (sm:hidden) */}
-          {isClient ? (
-            <div className="sm:hidden -mx-3 mb-2 bg-white dark:bg-[#18191a] border-y border-[#DADDE1] dark:border-[#2f3032] px-4 py-3 flex items-center gap-3">
-              {/* Left: Client Avatar */}
-              <div className="w-10 h-10 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 border border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0">
-                {user?.avatar ? (
-                  <img
-                    src={getAvatarUrl(user.avatar)}
-                    alt={user.name || 'Client'}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-sm font-bold text-[#9747FF]">
-                    {(user?.name || user?.firstName || 'C')[0].toUpperCase()}
-                  </span>
-                )}
-              </div>
-
-              {/* Center: Rounded Pill Input Trigger for Opportunities */}
-              <button
-                type="button"
-                onClick={() => setIsClientPostModalOpen(true)}
-                className="min-h-[44px] flex-1 min-w-0 bg-gray-100/90 dark:bg-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-700 active:bg-gray-200 text-left px-4 py-2.5 rounded-[10px] text-[15px] text-gray-500 dark:text-gray-400 transition-colors cursor-pointer select-none truncate focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
-                aria-label="Describe a project you need done..."
-              >
-                Describe a project you need done...
-              </button>
-
-              {/* Right: Post Action */}
-              <button
-                type="button"
-                onClick={() => setIsClientPostModalOpen(true)}
-                className="flex flex-col items-center justify-center gap-0.5 px-1.5 py-0.5 text-[#9747FF] hover:text-[#8534f0] transition-colors cursor-pointer shrink-0 outline-none focus:outline-none group"
-                aria-label="Post opportunity"
-                title="Post Opportunity"
-              >
-                <Plus className="w-5 h-5 text-[#9747FF] group-hover:scale-105 transition-transform stroke-[2.5]" />
-                <span className="text-[11px] font-semibold text-[#9747FF] leading-none">
-                  Post
-                </span>
-              </button>
-            </div>
-          ) : (
-            <div className="sm:hidden -mx-3 mb-2 bg-white dark:bg-[#18191a] border-y border-[#DADDE1] dark:border-[#2f3032] px-4 py-3 flex items-center gap-3">
-              {/* Left: Creator Avatar */}
-              <div className="w-10 h-10 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 border border-gray-200 dark:border-gray-700 flex items-center justify-center shrink-0">
-                {user?.avatar ? (
-                  <img
-                    src={getAvatarUrl(user.avatar)}
-                    alt={user.name || 'Creator'}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-sm font-bold text-[#9747FF]">
-                    {(user?.name || user?.firstName || 'C')[0].toUpperCase()}
-                  </span>
-                )}
-              </div>
-
-              {/* Center: Rounded Pill Input Trigger */}
-              <button
-                type="button"
-                onClick={() => handleOpenMobileComposer(false)}
-                className="min-h-[44px] flex-1 min-w-0 bg-gray-100/90 dark:bg-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-700 active:bg-gray-200 text-left px-4 py-2.5 rounded-[10px] text-[15px] text-gray-500 dark:text-gray-400 transition-colors cursor-pointer select-none truncate focus:outline-none focus:ring-1 focus:ring-[#9747FF]"
-                aria-label="What are you working on?"
-              >
-                What are you working on?
-              </button>
-
-              {/* Right: Media Attachment Shortcut */}
+          {/* Start a post: avatar and a prompt */}
+          <div className="flex items-center gap-3 pt-1 lg:pt-0">
+            <span className="w-11 h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center shrink-0 font-semibold">
+              {user?.avatar ? <img src={getAvatarUrl(user.avatar)} alt="" className="w-full h-full object-cover" /> : myInitial}
+            </span>
+            <button
+              type="button"
+              onClick={openCreate}
+              data-testid="start-post"
+              className="flex-1 min-w-0 h-[48px] px-5 rounded-full bg-white dark:bg-[#18191a] text-left text-[16px] text-gray-500 dark:text-gray-400 truncate cursor-pointer hover:bg-gray-50 dark:hover:bg-white/[0.06] transition-colors"
+            >
+              {isClient ? 'Post a project' : 'What are you working on?'}
+            </button>
+            {!isClient && (
               <button
                 type="button"
                 onClick={() => handleOpenMobileComposer(true)}
-                className="flex flex-col items-center justify-center gap-0.5 px-1.5 py-0.5 text-gray-700 dark:text-gray-300 hover:text-[#9747FF] transition-colors cursor-pointer shrink-0 outline-none focus:outline-none group"
-                aria-label="Attach photo"
-                title="Photo"
+                aria-label="Add photos"
+                className="w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center text-[#111827] dark:text-gray-200 hover:bg-white dark:hover:bg-white/10 cursor-pointer"
               >
-                <ImageIcon className="w-[22px] h-[22px] text-gray-600 dark:text-gray-300 group-hover:text-[#9747FF] transition-colors" />
-                <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 group-hover:text-[#9747FF] leading-none">
-                  Photo
-                </span>
+                <Gallery size={22} color="currentColor" variant="Linear" />
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
-          {/* Desktop Post Composer (Client Commissioning / Creator Post Composer) */}
-          {isClient ? (
-            <div className="hidden sm:block mb-4 bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-xl p-5 transition-colors">
-              <div className="flex gap-3 sm:gap-4 items-start">
-                {/* Client Avatar */}
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden bg-purple-100 dark:bg-purple-950/40 flex items-center justify-center shrink-0 border border-purple-200/60 dark:border-purple-800/40 shadow-xs">
-                  {user?.avatar ? (
-                    <img
-                      src={getAvatarUrl(user.avatar)}
-                      alt={user.name || 'User'}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-[#9747FF] font-bold text-sm sm:text-base">
-                      {user?.firstName?.[0] || user?.name?.[0] || 'C'}
-                    </span>
-                  )}
-                </div>
-
-                {/* Composer Prompt (Click to open full opportunity composer) */}
-                <div className="flex-1 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsClientPostModalOpen(true)}
-                    className="min-h-[44px] w-full text-left py-2.5 px-3.5 rounded-[10px] bg-gray-50 dark:bg-[#242526] hover:bg-gray-100 dark:hover:bg-[#2f3032] text-gray-500 dark:text-gray-400 text-[15px] transition-colors cursor-pointer"
-                  >
-                    Need creative work done? Post an opportunity for verified African talent...
-                  </button>
-
-                  {/* Toolbar Row - Straight divider, blends naturally */}
-                  <div className="flex items-center justify-between mt-3 pt-1 border-t border-[#DADDE1] dark:border-[#2f3032]">
-                    <div className="flex items-center gap-4 text-xs text-gray-500">
-                      <a
-                        href="/projects"
-                        className="inline-flex items-center min-h-[44px] text-gray-600 dark:text-gray-400 hover:text-[#9747FF] font-medium transition-colors"
-                      >
-                        My Opportunities
-                      </a>
-                      <a
-                        href="/creators"
-                        className="hidden md:inline-flex items-center min-h-[44px] text-gray-600 dark:text-gray-400 hover:text-[#9747FF] font-medium transition-colors"
-                      >
-                        Browse Directory
-                      </a>
-                    </div>
-
-                    <Button
-                      type="button"
-                      onClick={() => setIsClientPostModalOpen(true)}
-                      className="rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold h-[56px] px-5 shadow-xs cursor-pointer inline-flex items-center gap-1.5 shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Post Opportunity</span>
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="hidden sm:block mb-4">
-              <PostComposer
-                onPostCreated={handlePostCreated}
-                className="border border-[#DADDE1] dark:border-[#2f3032] rounded-xl"
-              />
-            </div>
-          )}
-
-          {/* Mobile Download MyArteLab Section (Thin straight green separator line & clean rounded container) */}
-          {!isStandalone && (
-            <div className="sm:hidden -mx-3 mb-2">
-              <div className="bg-white dark:bg-[#18191a] border-y border-[#DADDE1] dark:border-[#2f3032]">
-
-                <div className="p-3.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center shrink-0">
-                      <Download className="w-[18px] h-[18px] text-gray-600 dark:text-gray-300" />
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="font-semibold text-[15px] text-gray-900 dark:text-gray-100 truncate">
-                        Download MyArteLab
-                      </h4>
-                      <p className="text-[13px] text-gray-500 dark:text-gray-400 truncate">
-                        Fast access & offline support
-                      </p>
-                    </div>
-                  </div>
-
-                  <Button
-                    type="button"
-                    onClick={openInstallFlow}
-                    className="shrink-0 h-[44px] px-4 rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold shadow-none transition-colors cursor-pointer"
-                  >
-                    Install
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Social Feed Post Stream — Clean Continuous Stream (No Rectangular Cards) */}
           {isLoading ? (
-            <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-xl p-12 flex items-center justify-center">
+            <div className="py-16 flex justify-center">
               <Spinner size="md" variant="primary" />
             </div>
           ) : posts.length === 0 ? (
-            <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-xl p-12 text-center flex flex-col items-center">
-              <div className="w-14 h-14 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center mb-3">
-                <Sparkles className="w-7 h-7" />
-              </div>
-              <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base mb-1">Nothing here yet</h3>
-              <p className="text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mb-4">
-                Share your latest piece to get the community feed started.
-              </p>
-              <Button
-                type="button"
-                onClick={() => (window.location.href = '/creators')}
-                className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white rounded-[10px] text-[15px] font-semibold px-4"
-              >
+            <div className="py-16 text-center flex flex-col items-center gap-2">
+              <h3 className="text-[18px] font-semibold text-[#111827] dark:text-gray-100">Nothing here yet</h3>
+              <p className="text-[15px] text-gray-500 dark:text-gray-400">Posts from creators show up here.</p>
+              <a href="/creators" className={cn(PRIMARY_BUTTON, 'mt-4 max-w-[240px]')}>
                 Explore creators
-              </Button>
+              </a>
             </div>
           ) : (
-            <div className="flex flex-col gap-2 sm:gap-4 -mx-3 sm:mx-0">
+            <div className="mt-8 flex flex-col gap-10" data-testid="feed">
               {posts.map((post) => (
                 <SocialFeedCard
                   key={post._id}
                   post={post}
                   onPostDeleted={() => {
-                    setPosts((prev) =>
-                      prev.filter((p) => p._id !== post._id && (p as any).serviceId !== post._id)
-                    );
+                    setPosts((prev) => prev.filter((p) => p._id !== post._id && p.serviceId !== post._id));
                   }}
                 />
               ))}
-
-              {/* Load More Pagination */}
               {hasMore && (
-                <div className="pt-4 pb-8 flex justify-center bg-white dark:bg-[#18191a] border-b border-[#DADDE1] dark:border-[#2f3032]">
-                  <Button
-                    type="button"
-                    onClick={handleLoadMore}
-                    disabled={isLoadingMore}
-                    variant="outline"
-                    className="min-h-[44px] border-gray-200 dark:border-gray-700 hover:border-[#9747FF] text-gray-700 dark:text-gray-300 hover:text-[#9747FF] rounded-[10px] px-6 text-[15px] font-semibold shadow-xs"
-                  >
-                    {isLoadingMore ? (
-                      <>
-                        <Spinner size="sm" variant="primary" className="mr-2" />
-                        <span>Loading more...</span>
-                      </>
-                    ) : (
-                      <span>Load more</span>
-                    )}
-                  </Button>
+                <div ref={endRef} className="py-6 flex justify-center">
+                  {isLoadingMore ? (
+                    <Spinner size="sm" variant="primary" />
+                  ) : (
+                    <button type="button" onClick={handleLoadMore} className="h-[40px] px-4 rounded-full text-[15px] font-medium text-[#9747FF] cursor-pointer">
+                      Show more
+                    </button>
+                  )}
                 </div>
               )}
             </div>
           )}
         </section>
 
-        {/* =========================================================================
-            RIGHT COLUMN (lg:col-span-3, hidden on mobile/tablet)
-            Top Creators
-           ========================================================================= */}
         <div className="hidden xl:block xl:col-span-3" aria-hidden="true" />
       </div>
 
-      {/* =========================================================================
-          MOBILE FLOATING PLUS BUTTON (Part 4)
-          Positioned near the bottom corner (there is no bottom bar).
-          Taps open the appropriate creation flow based on role.
-         ========================================================================= */}
-      <div className="sm:hidden fixed bottom-[calc(24px+env(safe-area-inset-bottom))] right-5 z-40">
-        <button
-          type="button"
-          onClick={() => {
-            if (isClient) {
-              setIsClientPostModalOpen(true);
-            } else {
-              handleOpenMobileComposer(false);
-            }
-          }}
-          className="w-14 h-14 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white flex items-center justify-center shadow-lg shadow-purple-600/35 transition-transform active:scale-90 cursor-pointer focus:outline-none"
-          aria-label={isClient ? 'Post opportunity' : 'Create post'}
-        >
-          <Plus className="w-6 h-6 stroke-[2.5]" />
-        </button>
-      </div>
+      {/* Create button on phones, for when the prompt has scrolled away */}
+      <button
+        type="button"
+        onClick={openCreate}
+        className="sm:hidden fixed bottom-[calc(24px+env(safe-area-inset-bottom))] right-5 z-40 w-14 h-14 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white flex items-center justify-center shadow-lg shadow-purple-600/30 active:scale-95 transition-transform cursor-pointer"
+        aria-label={isClient ? 'Post a project' : 'New post'}
+      >
+        <Plus className="w-6 h-6 stroke-[2.5]" />
+      </button>
 
-      {/* Client Post Opportunity Modal */}
       <PostOpportunityModal
         isOpen={isClientPostModalOpen}
         onClose={() => setIsClientPostModalOpen(false)}
@@ -660,29 +439,18 @@ export function Home() {
         }}
       />
 
-      {/* Mobile Post Creation Drawer (Wallet drawer animation pattern) */}
-      <Drawer
+      {/* New post: a full page on phones, a popup on desktop */}
+      <ActionScreen
         open={isMobileComposerOpen}
-        onOpenChange={(open) => {
-          setIsMobileComposerOpen(open);
-          if (!open) {
-            setComposerAutoOpenImage(false);
-          }
+        onClose={() => {
+          setIsMobileComposerOpen(false);
+          setComposerAutoOpenImage(false);
         }}
+        title="New post"
+        testId="new-post"
       >
-        <DrawerContent className="bg-white dark:bg-[#1a1b1c] rounded-t-2xl max-h-[92dvh] flex flex-col p-4 pb-8 border-t border-[#DADDE1] dark:border-[#2f3032] shadow-2xl focus:outline-none z-[150]">
-          <DrawerTitle className="sr-only">Create post</DrawerTitle>
-          <DrawerDescription className="sr-only">
-            Share an update or piece of work
-          </DrawerDescription>
-          <div className="flex-1 overflow-y-auto pt-2">
-            <PostComposer 
-              onPostCreated={handlePostCreated} 
-              autoOpenImageUploader={composerAutoOpenImage}
-            />
-          </div>
-        </DrawerContent>
-      </Drawer>
+        <PostComposer onPostCreated={handlePostCreated} autoOpenImageUploader={composerAutoOpenImage} />
+      </ActionScreen>
     </div>
   );
 }

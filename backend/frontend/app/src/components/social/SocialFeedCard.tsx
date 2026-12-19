@@ -1,30 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
+import { Calendar, Copy, Global, Message, More, Profile, Share, Trash } from 'iconsax-reactjs';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  ThumbsUp,
-  MessageCircle,
-  Forward,
-  MoreHorizontal,
-  Copy,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Users,
-  Trash2,
-} from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { toast } from '@/components/ui/sonner';
 import { socialService } from '@/lib/api';
 import { getAvatarUrl, getImageUrl } from '@/lib/imageUrl';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
-import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
+import { ActionScreen, ErrorLine, MenuRow } from '@/components/booking/BookingScreen';
+import { DANGER_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 import { isPostAuthor } from '@/lib/ownership';
-import { CommentsSection } from './CommentsSection';
+import { CommentsSection, LikeButton } from './CommentsSection';
 import { cn } from '@/lib/utils';
 import { formatCategory } from '@/lib/formatCategory';
 
@@ -35,7 +19,7 @@ export interface FeedPost {
   description: string;
   images: string[];
   directLink?: string;
-  packages?: any[];
+  packages?: unknown[];
   createdAt: string | Date;
   likesCount: number;
   isLiked: boolean;
@@ -49,6 +33,8 @@ export interface FeedPost {
     avatar?: string;
     bio?: string;
     categories?: string[];
+    category?: string | string[];
+    seoSlug?: string;
     isVerified?: boolean;
     rating?: { average: number; count: number };
     priceRange?: { min: number; max: number; currency: string };
@@ -130,10 +116,6 @@ function renderCaptionWithLinks(text: string) {
   });
 }
 
-// Like / Comment / Share share one size and shape (44px touch target, login-style corners).
-const ACTION_BUTTON_CLASS =
-  'min-h-[44px] flex-1 flex items-center justify-center gap-2 px-2 rounded-[10px] text-[15px] font-medium transition-colors cursor-pointer select-none active:scale-95';
-
 export function SocialFeedCard({
   post,
   className,
@@ -150,8 +132,10 @@ export function SocialFeedCard({
   const [commentsCount, setCommentsCount] = useState(post.commentsCount || 0);
 
   // Post deletion states
+  const [showOptions, setShowOptions] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [isDeleted, setIsDeleted] = useState(false);
 
   // Check if current user is the owner/author of the post using centralized ownership rule
@@ -159,9 +143,10 @@ export function SocialFeedCard({
 
   const handleDeletePost = async () => {
     setIsDeleting(true);
+    setDeleteError('');
     try {
       await socialService.deletePost(serviceId);
-      toast.success('Post deleted.');
+      setShowDeleteDialog(false);
       setIsDeleted(true);
       if (onPostDeleted) {
         onPostDeleted();
@@ -171,12 +156,10 @@ export function SocialFeedCard({
           new CustomEvent('postDeleted', { detail: { postId: serviceId } })
         );
       }
-    } catch (error: any) {
-      console.error('Failed to delete post:', error);
-      toast.error(error.response?.data?.message || "We couldn't delete this post right now.");
+    } catch (error) {
+      setDeleteError((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Couldn't delete the post. Try again.");
     } finally {
       setIsDeleting(false);
-      setShowDeleteDialog(false);
     }
   };
 
@@ -291,23 +274,6 @@ export function SocialFeedCard({
     setActiveGalleryIndex(clamped);
   };
 
-  const handlePrevImage = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    if (activeGalleryIndex > 0) {
-      scrollToIndex(activeGalleryIndex - 1);
-    }
-  };
-
-  const handleNextImage = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    const imagesCount = (post.images || []).length;
-    if (activeGalleryIndex < imagesCount - 1) {
-      scrollToIndex(activeGalleryIndex + 1);
-    }
-  };
-
   // Mouse drag handlers for desktop trackpad/drag
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -412,7 +378,6 @@ export function SocialFeedCard({
       // Revert optimistic update
       setIsLiked(isLiked);
       setLikesCount(likesCount);
-      toast.error("Couldn't update like right now.");
     } finally {
       setIsLiking(false);
     }
@@ -426,7 +391,9 @@ export function SocialFeedCard({
       try {
         await navigator.clipboard.writeText(postUrl);
         copied = true;
-      } catch {}
+      } catch {
+        // fall back below
+      }
     }
 
     if (!copied) {
@@ -440,11 +407,13 @@ export function SocialFeedCard({
         textArea.select();
         copied = document.execCommand('copy');
         document.body.removeChild(textArea);
-      } catch {}
+      } catch {
+        // shown in a prompt below
+      }
     }
 
     if (copied) {
-      toast.success('Link copied to clipboard.');
+      toast.success('Link copied');
     } else {
       window.prompt('Copy post link:', postUrl);
     }
@@ -458,20 +427,17 @@ export function SocialFeedCard({
   const creatorDisplayName =
     post.creator?.name && post.creator.name !== 'Creator'
       ? post.creator.name
-      : `${(post.creator as any)?.firstName || ''} ${(post.creator as any)?.lastName || ''}`.trim() ||
+      : `${post.creator?.firstName || ''} ${post.creator?.lastName || ''}`.trim() ||
         post.creator?.username ||
         post.creator?.name ||
         'Creator';
   const creatorInitial = (creatorDisplayName || 'C')[0].toUpperCase();
 
   const creatorUsername =
-    post.creator?.username ||
-    ((post.creator as any)?.email ? (post.creator as any).email.split('@')[0] : '') ||
-    (post.creator as any)?.seoSlug ||
-    '';
+    post.creator?.username || post.creator?.seoSlug || '';
 
   const creatorSpecialty = (() => {
-    const raw = (post.creator as any)?.category ?? post.creator?.categories?.[0];
+    const raw = post.creator?.category ?? post.creator?.categories?.[0];
     return formatCategory(raw);
   })();
 
@@ -480,371 +446,243 @@ export function SocialFeedCard({
     return null;
   }
 
+  const profileHref = `/creators/${post.creator._id}`;
+  const firstName = creatorDisplayName.split(' ')[0];
+  const subline = creatorSpecialty || (creatorUsername ? `@${creatorUsername}` : '');
+  const linkHref = post.directLink ? (post.directLink.startsWith('http') ? post.directLink : `https://${post.directLink}`) : '';
+  const option = (fn: () => void) => () => {
+    setShowOptions(false);
+    fn();
+  };
+
   return (
     <article
       id={`post-${serviceId}`}
       ref={cardRef}
+      data-testid="feed-post"
       className={cn(
-        'w-full bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-xl overflow-hidden transition-colors',
-        isHighlighted && 'ring-2 ring-[#9747FF]/70',
+        'w-full flex items-start gap-3 rounded-[20px] transition-shadow',
+        isHighlighted && 'ring-2 ring-[#9747FF]/60 ring-offset-8 ring-offset-transparent',
         className
       )}
     >
-      {/* 1. Creator Identity and Post Controls Row */}
-      <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-3">
-        <a
-          href={`/creators/${post.creator._id}`}
-          className="flex items-center gap-3 group cursor-pointer min-w-0"
-        >
-          {/* Creator Avatar */}
-          <div className="w-11 h-11 rounded-full overflow-hidden bg-gray-100 dark:bg-white/10 flex items-center justify-center shrink-0">
-            {post.creator.avatar ? (
-              <img
-                src={getAvatarUrl(post.creator.avatar)}
-                alt={creatorDisplayName}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span className="text-gray-600 dark:text-gray-300 font-semibold text-base">
-                {creatorInitial}
-              </span>
-            )}
-          </div>
+      {/* Avatar column */}
+      <a href={profileHref} className="shrink-0" aria-label={creatorDisplayName}>
+        <span className="w-11 h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center font-semibold text-[16px]">
+          {post.creator.avatar ? (
+            <img src={getAvatarUrl(post.creator.avatar)} alt="" className="w-full h-full object-cover" />
+          ) : (
+            creatorInitial
+          )}
+        </span>
+      </a>
 
-          {/* Creator Name, Verification, Username, Timestamp */}
-          <div className="flex flex-col min-w-0">
-            {/* First line: Display name + Verification badge */}
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-semibold text-[16px] text-gray-900 dark:text-gray-100 group-hover:underline leading-tight truncate">
-                {creatorDisplayName}
+      <div className="flex-1 min-w-0">
+        {/* Name, badge, time, options */}
+        <div className="flex items-start gap-2">
+          <a href={profileHref} className="flex-1 min-w-0 group">
+            <span className="flex items-center gap-1 min-w-0 text-[16px] leading-tight">
+              <span className="font-semibold text-[#111827] dark:text-gray-50 truncate group-hover:underline">{creatorDisplayName}</span>
+              {post.creator.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
+              <span className="shrink-0 text-gray-500 dark:text-gray-400 font-normal">
+                <span aria-hidden="true">· </span>
+                <time dateTime={String(post.createdAt)}>{formatTimestamp(post.createdAt)}</time>
               </span>
-              {post.creator.isVerified && (
-                <VerifiedBadge size="md" showTooltip={false} />
-              )}
-            </div>
-
-            {/* Second line: specialty (or handle) and time */}
-            <span className="text-[13px] text-gray-500 dark:text-gray-400 leading-tight truncate mt-1">
-              {creatorSpecialty || (creatorUsername ? `@${creatorUsername}` : 'Creator')}
-              <span aria-hidden="true"> · </span>
-              <time dateTime={String(post.createdAt)}>{formatTimestamp(post.createdAt)}</time>
             </span>
-          </div>
-        </a>
+            {subline && <span className="block mt-0.5 text-[14px] text-gray-500 dark:text-gray-400 truncate">{subline}</span>}
+          </a>
+          <button
+            type="button"
+            onClick={() => setShowOptions(true)}
+            className="w-9 h-9 -mt-1.5 -mr-2 shrink-0 rounded-full inline-flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
+            aria-label="Post options"
+          >
+            <More size={20} color="currentColor" variant="Linear" />
+          </button>
+        </div>
 
-        {/* Post Options Menu */}
-        <div className="flex items-center gap-1 shrink-0">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+        {/* Text */}
+        {descriptionText && (
+          <div className="mt-2">
+            <p
+              ref={captionRef}
+              className={cn(
+                'text-[16px] text-[#111827] dark:text-gray-100 leading-[1.5] whitespace-pre-line break-words',
+                !isCaptionExpanded && (hasImages ? 'line-clamp-3' : 'line-clamp-6')
+              )}
+            >
+              {renderCaptionWithLinks(descriptionText)}
+            </p>
+            {isCaptionClamped && (
               <button
                 type="button"
-                className="w-10 h-10 -mr-2 flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
-                aria-label="Artwork options"
+                onClick={() => setIsCaptionExpanded((v) => !v)}
+                aria-expanded={isCaptionExpanded}
+                className="mt-0.5 text-[15px] font-medium text-[#9747FF] cursor-pointer"
               >
-                <MoreHorizontal className="w-5 h-5 stroke-[2]" />
+                {isCaptionExpanded ? 'Show less' : 'Show more'}
               </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 bg-white dark:bg-[#1e1f20] border border-[#DADDE1] dark:border-[#2f3032] rounded-xl shadow-md p-1 divide-y divide-[#DADDE1]/50 dark:divide-[#2f3032]">
-              <div className="py-1">
-                <DropdownMenuItem onClick={handleShare} className="cursor-pointer text-xs dark:text-gray-200 dark:focus:bg-gray-800">
-                  <Copy className="w-3.5 h-3.5 mr-2 text-gray-500" />
-                  <span>Copy link</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => (window.location.href = `/creators/${post.creator._id}`)}
-                  className="cursor-pointer text-xs dark:text-gray-200 dark:focus:bg-gray-800"
-                >
-                  <Users className="w-3.5 h-3.5 mr-2 text-gray-500" />
-                  <span>{isOwner ? 'View your profile' : 'View creator profile'}</span>
-                </DropdownMenuItem>
-                {!isOwner && (
-                  <DropdownMenuItem
-                    onClick={() => (window.location.href = `/creators/${post.creator._id}`)}
-                    className="cursor-pointer text-xs dark:text-gray-200 dark:focus:bg-gray-800"
-                  >
-                    <Calendar className="w-3.5 h-3.5 mr-2 text-gray-500" />
-                    <span>Book creator</span>
-                  </DropdownMenuItem>
-                )}
-              </div>
-              {post.directLink && (
-                <div className="py-1">
-                  <DropdownMenuItem
-                    onClick={() => window.open(post.directLink, '_blank')}
-                    className="cursor-pointer text-xs text-[#9747FF] dark:focus:bg-gray-800"
-                  >
-                    <span>Visit link</span>
-                  </DropdownMenuItem>
-                </div>
-              )}
-              {isOwner && (
-                <div className="py-1">
-                  <DropdownMenuItem
-                    onClick={() => setShowDeleteDialog(true)}
-                    className="cursor-pointer text-xs text-red-600 dark:text-red-400 focus:text-red-700 dark:focus:text-red-300 focus:bg-red-50 dark:focus:bg-red-950/30 font-medium"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 mr-2 text-red-500" />
-                    <span>Delete post</span>
-                  </DropdownMenuItem>
-                </div>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
-      {/* 2. Caption and Description */}
-      {descriptionText && (
-        <div className={cn('px-4 pt-1', hasImages ? 'pb-3' : 'pb-4')}>
-          <p
-            ref={captionRef}
-            className={cn(
-              'text-[15px] sm:text-[16px] text-gray-800 dark:text-gray-100 leading-[1.6] whitespace-pre-line break-words',
-              !isCaptionExpanded && (hasImages ? 'line-clamp-3' : 'line-clamp-5')
             )}
+          </div>
+        )}
+        {post.directLink && (
+          <a
+            href={linkHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1.5 inline-block max-w-full truncate text-[15px] text-[#9747FF] hover:underline"
           >
-            {renderCaptionWithLinks(descriptionText)}
-          </p>
+            {post.directLink.replace(/^https?:\/\//, '')}
+          </a>
+        )}
 
-          {/* "...see more" (with images) or "Read more" (text-only 5-line limit) */}
-          {isCaptionClamped && !isCaptionExpanded && (
-            <button
-              type="button"
-              onClick={() => setIsCaptionExpanded(true)}
-              aria-expanded={false}
-              className="mt-1 text-[15px] font-semibold text-gray-600 dark:text-gray-300 hover:text-[#9747FF] cursor-pointer"
-            >
-              Read more
-            </button>
-          )}
-
-          {isCaptionClamped && isCaptionExpanded && (
-            <button
-              type="button"
-              onClick={() => setIsCaptionExpanded(false)}
-              aria-expanded={true}
-              className="mt-1 text-[15px] font-semibold text-gray-600 dark:text-gray-300 hover:text-[#9747FF] cursor-pointer"
-            >
-              Show less
-            </button>
-          )}
-
-          {/* Optional external link — clean purple link without square icon */}
-          {post.directLink && (
-            <div className="mt-2">
-              <a
-                href={post.directLink.startsWith('http') ? post.directLink : `https://${post.directLink}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="text-[15px] text-[#9747FF] hover:underline break-all inline-block"
-              >
-                {post.directLink}
-              </a>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 3. Artwork Presentation — Full Width Edge-to-Edge */}
-      {hasImages && (
-        <div className="w-full bg-black/5 dark:bg-black/20">
-          {images.length === 1 ? (
-            // Single-Image Post: Full available width, preserved aspect ratio, NO arrows, NO dots
-            <div className="w-full flex items-center justify-center max-h-[620px] overflow-hidden bg-black/5 dark:bg-black/20">
+        {/* Images: rounded, swipe between several */}
+        {hasImages && (
+          <div className="mt-3 relative rounded-[18px] overflow-hidden bg-gray-100 dark:bg-white/[0.04]">
+            {images.length === 1 ? (
               <img
                 src={getImageUrl(images[0])}
                 alt={post.title || 'Artwork'}
-                className="w-full h-auto max-h-[620px] object-contain"
+                className="w-full h-auto max-h-[560px] object-cover"
                 loading="lazy"
               />
-            </div>
-          ) : (
-            // Multiple-Image Post: Horizontal swipeable gallery with mobile-only arrows & desktop dots
-            <div className="w-full relative overflow-hidden bg-black/5 dark:bg-black/20">
-              {/* Mobile-Only Subtle Left/Right Navigation Arrows (sm:hidden) */}
-              <button
-                type="button"
-                onClick={handlePrevImage}
-                disabled={activeGalleryIndex === 0}
-                className={cn(
-                  'sm:hidden absolute left-2 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center transition-all select-none',
-                  activeGalleryIndex === 0
-                    ? 'bg-black/20 text-white/30 cursor-not-allowed'
-                    : 'bg-black/45 hover:bg-[#9747FF] text-white active:scale-95 cursor-pointer shadow-xs'
-                )}
-                aria-label="Previous artwork image"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNextImage}
-                disabled={activeGalleryIndex === images.length - 1}
-                className={cn(
-                  'sm:hidden absolute right-2 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full flex items-center justify-center transition-all select-none',
-                  activeGalleryIndex === images.length - 1
-                    ? 'bg-black/20 text-white/30 cursor-not-allowed'
-                    : 'bg-black/45 hover:bg-[#9747FF] text-white active:scale-95 cursor-pointer shadow-xs'
-                )}
-                aria-label="Next artwork image"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-
-              <div
-                ref={galleryScrollRef}
-                onScroll={handleGalleryScroll}
-                onMouseDown={handleMouseDown}
-                onMouseMove={handleMouseMove}
-                onMouseUp={handleMouseUpOrLeave}
-                onMouseLeave={handleMouseUpOrLeave}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-                className="w-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar cursor-grab active:cursor-grabbing select-none"
-                style={{
-                  scrollbarWidth: 'none',
-                  msOverflowStyle: 'none',
-                  WebkitOverflowScrolling: 'touch',
-                  overscrollBehaviorX: 'contain',
-                  touchAction: 'manipulation',
-                }}
-              >
-                {images.map((imgUrl, idx) => (
-                  <div
-                    key={idx}
-                    className="min-w-full w-full flex-shrink-0 snap-center snap-always flex items-center justify-center max-h-[620px] overflow-hidden bg-black/5 dark:bg-black/20"
-                  >
-                    <img
-                      src={getImageUrl(imgUrl)}
-                      alt={post.title || `Artwork ${idx + 1}`}
-                      className="w-full h-auto max-h-[620px] object-contain pointer-events-none select-none"
-                      draggable={false}
-                      loading={idx === 0 ? 'eager' : 'lazy'}
+            ) : (
+              <>
+                <div
+                  ref={galleryScrollRef}
+                  onScroll={handleGalleryScroll}
+                  onMouseDown={handleMouseDown}
+                  onMouseMove={handleMouseMove}
+                  onMouseUp={handleMouseUpOrLeave}
+                  onMouseLeave={handleMouseUpOrLeave}
+                  onTouchStart={handleTouchStart}
+                  onTouchMove={handleTouchMove}
+                  onTouchEnd={handleTouchEnd}
+                  className="w-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar cursor-grab active:cursor-grabbing select-none"
+                  style={{
+                    scrollbarWidth: 'none',
+                    msOverflowStyle: 'none',
+                    WebkitOverflowScrolling: 'touch',
+                    overscrollBehaviorX: 'contain',
+                    touchAction: 'manipulation',
+                  }}
+                >
+                  {images.map((imgUrl, idx) => (
+                    <div key={idx} className="min-w-full w-full shrink-0 snap-center snap-always flex items-center justify-center">
+                      <img
+                        src={getImageUrl(imgUrl)}
+                        alt={post.title || `Artwork ${idx + 1}`}
+                        className="w-full aspect-[4/5] max-h-[560px] object-cover pointer-events-none select-none"
+                        draggable={false}
+                        loading={idx === 0 ? 'eager' : 'lazy'}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <span className="absolute top-3 right-3 px-2 h-6 rounded-full bg-black/55 text-white text-[12px] font-medium inline-flex items-center tabular-nums">
+                  {activeGalleryIndex + 1}/{images.length}
+                </span>
+                <div className="absolute bottom-3 inset-x-0 flex items-center justify-center gap-1.5">
+                  {images.map((_, dotIdx) => (
+                    <button
+                      key={dotIdx}
+                      type="button"
+                      onClick={() => scrollToIndex(dotIdx)}
+                      className={cn(
+                        'w-1.5 h-1.5 rounded-full p-0 cursor-pointer transition-colors',
+                        activeGalleryIndex === dotIdx ? 'bg-white' : 'bg-white/50'
+                      )}
+                      aria-label={`Image ${dotIdx + 1} of ${images.length}`}
                     />
-                  </div>
-                ))}
-              </div>
-
-              {/* Desktop-Only Pagination Dots (Hidden on mobile, preserved on desktop) */}
-              <div className="hidden sm:flex w-full items-center justify-center gap-1.5 py-1 bg-white dark:bg-[#18191a]">
-                {images.map((_, dotIdx) => (
-                  <button
-                    key={dotIdx}
-                    type="button"
-                    onClick={() => scrollToIndex(dotIdx)}
-                    className={cn(
-                      'rounded-full transition-all duration-200 cursor-pointer focus:outline-none p-0 shrink-0',
-                      activeGalleryIndex === dotIdx
-                        ? 'w-[5px] h-[5px] bg-[#9747FF]'
-                        : 'w-[4px] h-[4px] bg-[#DADDE1] dark:bg-[#3e4042] hover:bg-gray-400'
-                    )}
-                    aria-label={`View artwork image ${dotIdx + 1} of ${images.length}`}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 4. Engagement Summary Row (Likes & Comments count, no decorative reaction circles) */}
-      <div className="px-4 py-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 border-b border-[#DADDE1]/70 dark:border-[#2f3032]">
-        {/* Left: Clean Like Count without decorative circles */}
-        <span className="font-medium text-gray-600 dark:text-gray-300">
-          {formatCount(likesCount)} {likesCount === 1 ? 'like' : 'likes'}
-        </span>
-
-        {/* Right: Comment Count */}
-        <button
-          type="button"
-          onClick={() => setShowComments((prev) => !prev)}
-          className="inline-flex items-center min-h-[44px] -my-3 px-2 -mr-2 font-medium text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors cursor-pointer"
-          aria-expanded={showComments}
-        >
-          {commentsCount > 0
-            ? `${formatCount(commentsCount)} ${commentsCount === 1 ? 'comment' : 'comments'}`
-            : '0 comments'}
-        </button>
-      </div>
-
-      {/* 5. Like, Comment, and Share Action Row */}
-      <div className="px-2 sm:px-4 py-1 flex items-center justify-between">
-        {/* Like Button */}
-        <button
-          type="button"
-          onClick={handleToggleLike}
-          disabled={isLiking}
-          className={cn(
-            ACTION_BUTTON_CLASS,
-            isLiked
-              ? 'text-[#9747FF] hover:bg-purple-50/70 dark:hover:bg-purple-950/40 font-semibold'
-              : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-gray-100 active:bg-gray-200/60'
-          )}
-          aria-label={isLiked ? 'Unlike artwork' : 'Like artwork'}
-        >
-          <ThumbsUp
-            className={cn(
-              'w-[18px] h-[18px] transition-transform duration-200',
-              isLiked ? 'fill-[#9747FF] text-[#9747FF] scale-110' : 'text-gray-500 dark:text-gray-400'
+                  ))}
+                </div>
+              </>
             )}
+          </div>
+        )}
+
+        {/* Like, comment, share */}
+        <div className="mt-2 -ml-1 flex items-center gap-7">
+          <LikeButton
+            liked={isLiked}
+            count={likesCount}
+            onClick={handleToggleLike}
+            disabled={isLiking}
+            size={20}
+            label={isLiked ? 'Unlike post' : 'Like post'}
+            className="px-1"
           />
-          <span>{likesCount > 0 ? formatCount(likesCount) : 'Like'}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setShowComments((prev) => !prev)}
+            aria-expanded={showComments}
+            aria-label="Comments"
+            className={cn(
+              'inline-flex items-center gap-1.5 min-h-[36px] px-1 cursor-pointer transition-colors',
+              showComments ? 'text-[#9747FF]' : 'text-gray-500 dark:text-gray-400 hover:text-[#9747FF]'
+            )}
+          >
+            <Message size={20} color="currentColor" variant="Linear" />
+            {commentsCount > 0 && <span className="text-[14px] tabular-nums">{formatCount(commentsCount)}</span>}
+          </button>
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Share post"
+            className="inline-flex items-center min-h-[36px] px-1 text-gray-500 dark:text-gray-400 hover:text-[#9747FF] cursor-pointer transition-colors"
+          >
+            <Share size={20} color="currentColor" variant="Linear" />
+          </button>
+        </div>
 
-        {/* Comment Button */}
-        <button
-          type="button"
-          onClick={() => setShowComments((prev) => !prev)}
-          className={cn(
-            ACTION_BUTTON_CLASS,
-            showComments
-              ? 'text-[#9747FF] bg-purple-50/60 dark:bg-purple-950/40 font-semibold'
-              : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-gray-100 active:bg-gray-200/60'
-          )}
-          aria-label="View comments"
-        >
-          <MessageCircle className="w-[18px] h-[18px] text-gray-500 dark:text-gray-400" />
-          <span>{commentsCount > 0 ? formatCount(commentsCount) : 'Comment'}</span>
-        </button>
-
-        {/* Share Button (Curved arrow matching Facebook reference) */}
-        <button
-          type="button"
-          onClick={handleShare}
-          className={cn(ACTION_BUTTON_CLASS, 'text-gray-600 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-white/[0.06] hover:text-gray-900 dark:hover:text-gray-100 active:bg-gray-200/60')}
-          aria-label="Share post"
-        >
-          <Forward className="w-[18px] h-[18px] text-gray-500 dark:text-gray-400" />
-          <span>Share</span>
-        </button>
+        {showComments && (
+          <div className="mt-3 animate-in fade-in duration-200">
+            <CommentsSection serviceId={serviceId} initialCommentsCount={commentsCount} onCommentsCountChange={setCommentsCount} />
+          </div>
+        )}
       </div>
 
-      {/* 6. Expandable Comments Section */}
-      {showComments && (
-        <div className="px-4 pb-4 pt-1 border-t border-[#DADDE1]/70 dark:border-[#2f3032] animate-in fade-in duration-200">
-          <CommentsSection
-            serviceId={serviceId}
-            initialCommentsCount={commentsCount}
-            onCommentsCountChange={setCommentsCount}
-          />
+      {/* Options: a full page on phones, a popup on desktop */}
+      <ActionScreen open={showOptions} onClose={() => setShowOptions(false)} title="Post" testId="post-options">
+        <div className="flex flex-col gap-1">
+          <MenuRow icon={Copy} label="Copy link" chevron={false} onClick={option(handleShare)} />
+          <MenuRow icon={Profile} label={isOwner ? 'Your profile' : 'View profile'} href={profileHref} />
+          {!isOwner && <MenuRow icon={Calendar} label={`Book ${firstName}`} href={profileHref} />}
+          {post.directLink && <MenuRow icon={Global} label="Open link" href={linkHref} />}
+          {isOwner && (
+            <MenuRow
+              icon={Trash}
+              label="Delete post"
+              danger
+              onClick={option(() => {
+                setDeleteError('');
+                setShowDeleteDialog(true);
+              })}
+            />
+          )}
         </div>
-      )}
+      </ActionScreen>
 
-      {/* Delete Confirmation Dialog (Type A: Centered Modal on both mobile & desktop) */}
-      <ConfirmationModal
-        isOpen={showDeleteDialog}
-        onClose={() => !isDeleting && setShowDeleteDialog(false)}
-        onConfirm={handleDeletePost}
-        title="Delete this post?"
-        description="This will permanently remove the post from your profile and the feed."
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
-        variant="destructive"
-        isLoading={isDeleting}
-      />
+      <ActionScreen
+        open={showDeleteDialog}
+        onClose={() => setShowDeleteDialog(false)}
+        title="Delete post"
+        busy={isDeleting}
+        testId="delete-post"
+        footer={
+          <div className="flex flex-col gap-3">
+            <button type="button" onClick={handleDeletePost} disabled={isDeleting} className={DANGER_BUTTON}>
+              {isDeleting ? 'Deleting…' : 'Delete'}
+            </button>
+            <button type="button" onClick={() => setShowDeleteDialog(false)} disabled={isDeleting} className={SECONDARY_BUTTON}>
+              Cancel
+            </button>
+          </div>
+        }
+      >
+        <p className="text-[16px] text-gray-600 dark:text-gray-300">It goes from your profile and the feed for good.</p>
+        {deleteError && <ErrorLine>{deleteError}</ErrorLine>}
+      </ActionScreen>
     </article>
   );
 }
