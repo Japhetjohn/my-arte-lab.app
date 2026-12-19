@@ -6,8 +6,12 @@ import { isSameAccount } from '@/lib/ownership';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn, getCreatorProfileUrl } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
+import type { StatusTone } from '@/lib/bookingStatus';
+import { Fact, StatusPill, Thumb } from '@/components/booking/BookingScreen';
+import { CARD_PRIMARY, CARD_SECONDARY, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
+import { Location, SearchNormal1 } from 'iconsax-reactjs';
 import { useSEO } from '@/hooks/useSEO';
-import { Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { AppSidebar } from '@/components/layout/Rail';
 import {
@@ -32,12 +36,11 @@ interface BookingTarget {
   isVerified?: boolean;
 }
 
-const BUTTON_BASE =
-  'inline-flex items-center justify-center h-[44px] px-4 rounded-[10px] text-[15px] font-semibold transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
-const PRIMARY_BUTTON = `${BUTTON_BASE} bg-[#9747FF] hover:bg-[#8534f0] text-white`;
-const SECONDARY_BUTTON = `${BUTTON_BASE} border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05]`;
-const FIELD_CLASS =
-  'w-full h-[48px] rounded-[10px] border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#121212] text-[16px] text-gray-900 dark:text-gray-100 outline-none focus:border-[#9747FF] focus:ring-[3px] focus:ring-[#9747FF]/20';
+const AVAILABILITY: Record<string, [string, StatusTone]> = {
+  available: ['Available', 'done'],
+  busy: ['Busy', 'waiting'],
+  unavailable: ['Away', 'stopped'],
+};
 
 const creatorId = (c: DirectoryCreator) => String(c.id || c._id || '');
 
@@ -108,7 +111,6 @@ export function Creators() {
     } catch (error) {
       console.error('Error fetching creators:', error);
       setLoadError(true);
-      toast.error("We couldn't load creators right now.");
     } finally {
       setIsLoading(false);
     }
@@ -160,43 +162,61 @@ export function Creators() {
         </aside>
 
         {/* CENTRE: search, filters and the creator list */}
-        <main className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-[680px] mx-auto flex flex-col pb-16">
-          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-t-xl px-4 pt-4 pb-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <h1 className="text-[22px] sm:text-[24px] font-bold text-gray-900 dark:text-gray-100">Creators</h1>
-              {!isLoading && !loadError && (
-                <p className="text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
-                  {results.length === directory.length ? `${directory.length} creators` : `${results.length} of ${directory.length}`}
-                </p>
-              )}
-            </div>
+        <main className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-xl mx-auto flex flex-col pb-16 px-1 lg:px-0">
+          <h1 className="pt-2 text-[18px] font-semibold text-[#111827] dark:text-gray-50 lg:text-[30px] lg:font-normal">Creators</h1>
 
-            {/* Search + sort */}
-            <div className="mt-3 flex flex-col sm:flex-row gap-2">
-              <label className="relative flex-1 min-w-0">
-                <span className="sr-only">Search creators</span>
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search by name, skill or location"
-                  className={cn(FIELD_CLASS, 'pl-11 pr-11 placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden')}
-                />
-                {query && (
+          <label className="mt-4 h-[48px] flex items-center gap-3 px-4 rounded-full bg-white dark:bg-[#18191a] cursor-text">
+            <SearchNormal1 size={20} color="currentColor" variant="Linear" className="shrink-0 text-gray-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, skill or city"
+              aria-label="Search creators"
+              className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus-visible:outline-none text-[16px] text-[#111827] dark:text-gray-100 placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-400 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </label>
+
+          {/* Specialty chips: only specialties that exist in the directory */}
+          {chips.length > 0 && (
+            <div role="group" aria-label="Filter by specialty" className="mt-4 -mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar" style={{ scrollbarWidth: 'none' }}>
+              {[{ slug: '', label: 'All', count: directory.length }, ...chips].map((c) => {
+                const active = specialty === c.slug;
+                return (
                   <button
+                    key={c.slug || 'all'}
                     type="button"
-                    onClick={() => setQuery('')}
-                    aria-label="Clear search"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer"
+                    aria-pressed={active}
+                    onClick={() => setSpecialty(active && c.slug ? '' : c.slug)}
+                    className={cn(
+                      'shrink-0 h-[36px] px-3.5 rounded-full text-[14px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
+                      active ? 'bg-[#9747FF] text-white' : 'border border-[#d5d8dd] dark:border-[#2f3032] text-gray-700 dark:text-gray-300'
+                    )}
                   >
-                    <X className="w-4 h-4" />
+                    {c.label}
                   </button>
-                )}
-              </label>
-              <label className="sm:w-[190px] shrink-0">
+                );
+              })}
+            </div>
+          )}
+
+          {!isLoading && !loadError && directory.length > 0 && (
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
+                {results.length === directory.length ? `${directory.length} ${directory.length === 1 ? 'creator' : 'creators'}` : `${results.length} of ${directory.length}`}
+              </p>
+              <label className="flex items-center gap-1 text-[14px] text-gray-500 dark:text-gray-400">
                 <span className="sr-only">Sort creators</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={cn(FIELD_CLASS, 'px-4 cursor-pointer')}>
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as SortKey)}
+                  className="h-[36px] bg-transparent border-0 outline-none focus:outline-none text-[14px] font-medium text-[#111827] dark:text-gray-100 text-right cursor-pointer"
+                >
                   {SORT_OPTIONS.map((o) => (
                     <option key={o.key} value={o.key}>
                       {o.label}
@@ -205,148 +225,115 @@ export function Creators() {
                 </select>
               </label>
             </div>
-
-            {/* Specialty chips: only specialties that exist in the directory */}
-            {chips.length > 0 && (
-              <div
-                role="group"
-                aria-label="Filter by specialty"
-                className="mt-3 -mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar"
-                style={{ scrollbarWidth: 'none' }}
-              >
-                {[{ slug: '', label: 'All', count: directory.length }, ...chips].map((c) => {
-                  const active = specialty === c.slug;
-                  return (
-                    <button
-                      key={c.slug || 'all'}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSpecialty(active && c.slug ? '' : c.slug)}
-                      className={cn(
-                        'shrink-0 min-h-[40px] px-3.5 rounded-[10px] text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer',
-                        active
-                          ? 'bg-[#9747FF] text-white'
-                          : 'bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
-                      )}
-                    >
-                      {c.label}{' '}
-                      <span className={cn('ml-0.5 tabular-nums', active ? 'text-white/80' : 'text-gray-500 dark:text-gray-400')}>{c.count}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {hasFilters && (
-              <button type="button" onClick={clearFilters} className="mt-2 min-h-[36px] text-[14px] font-medium text-[#9747FF] hover:underline cursor-pointer">
-                Clear filters
-              </button>
-            )}
-          </div>
+          )}
 
           {/* List */}
-          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-b sm:border-x border-[#DADDE1] dark:border-[#2f3032] sm:rounded-b-xl">
-            {isLoading ? (
-              <div className="flex items-center justify-center py-24">
-                <Spinner size="md" variant="primary" />
-              </div>
-            ) : loadError ? (
-              <div className="py-16 px-6 text-center">
-                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">Creators could not be loaded</p>
-                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">Check your connection and try again.</p>
-                <button type="button" onClick={fetchCreators} className={cn(PRIMARY_BUTTON, 'mt-4')}>
-                  Try again
-                </button>
-              </div>
-            ) : results.length === 0 ? (
-              <div className="py-16 px-6 text-center">
-                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">
-                  {directory.length === 0 ? 'No creators yet' : 'No creators match your search'}
-                </p>
-                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
-                  {directory.length === 0
-                    ? 'Check back soon as new creators join MyArteLab.'
-                    : `Try fewer or different words${specialty ? `, or look beyond ${specialtyLabel(specialty)}` : ''}.${isClientView ? ' You can also post an opportunity and let creators come to you.' : ''}`}
-                </p>
-                {directory.length > 0 && (
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-24">
+              <Spinner size="md" variant="primary" />
+            </div>
+          ) : loadError ? (
+            <div className="py-16 flex flex-col items-center text-center" role="alert">
+              <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">Couldn't load creators</p>
+              <button type="button" onClick={fetchCreators} className={cn(SECONDARY_BUTTON, 'mt-4 w-auto px-6 h-[44px]')}>
+                Try again
+              </button>
+            </div>
+          ) : results.length === 0 ? (
+            <div className="py-16 flex flex-col items-center text-center" data-testid="creators-empty">
+              <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">
+                {directory.length === 0 ? 'No creators yet' : 'No matches'}
+              </p>
+              {directory.length > 0 && (
+                <div className="mt-5 w-full max-w-[320px] flex flex-col gap-2">
+                  {hasFilters && (
                     <button type="button" onClick={clearFilters} className={PRIMARY_BUTTON}>
                       Clear filters
                     </button>
-                    {isClientView && (
-                      <a href="/projects" className={SECONDARY_BUTTON}>
-                        Post an opportunity
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <ul className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-                {results.map((creator) => {
-                  const profileUrl = getCreatorProfileUrl(creator);
-                  const name = displayName(creator);
-                  const specialtyText = creatorSpecialties(creator).slice(0, 2).map(specialtyLabel).join(', ');
-                  const location = locationText(creator);
-                  const works = Array.isArray(creator.services) ? creator.services.length : 0;
-                  const meta = [
-                    works > 0 ? `${works} ${works === 1 ? 'work' : 'works'}` : '',
-                    creator.availability === 'busy' ? 'Currently busy' : activityLabel(creator),
-                  ].filter(Boolean);
+                  )}
+                  {isClientView && (
+                    <a href="/projects" className={SECONDARY_BUTTON}>
+                      Post an opportunity
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <ul className="mt-4 flex flex-col gap-10">
+              {results.map((creator) => {
+                const profileUrl = getCreatorProfileUrl(creator);
+                const name = displayName(creator);
+                const specialtyText = creatorSpecialties(creator).slice(0, 2).map(specialtyLabel).join(', ') || 'Creator';
+                const location = locationText(creator);
+                const works = Array.isArray(creator.services) ? creator.services.length : 0;
+                const rating = typeof creator.rating === 'object' && creator.rating ? creator.rating : null;
+                const activity = activityLabel(creator);
+                const [availLabel, availTone] = AVAILABILITY[creator.availability || 'available'] || AVAILABILITY.available;
+                const facts: Array<[string, string]> = [
+                  ['Works', String(works)],
+                  rating?.count ? ['Rating', `${(rating.average || 0).toFixed(1)} (${rating.count})`] : activity ? ['Active', activity.replace(/^Active /, '')] : ['Joined', creator.createdAt ? new Date(creator.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '—'],
+                ];
 
-                  return (
-                    <li key={creatorId(creator)} className="px-4 py-4 flex gap-3.5 sm:gap-4" data-testid="creator-row">
-                      <a href={profileUrl} className="shrink-0 rounded-full" tabIndex={-1} aria-hidden="true">
-                        <span className="relative w-14 h-14 rounded-full overflow-hidden bg-gray-100 dark:bg-white/10 flex items-center justify-center">
-                          <span className="text-[18px] font-semibold text-gray-600 dark:text-gray-300">{(name[0] || 'C').toUpperCase()}</span>
+                return (
+                  <li key={creatorId(creator)}>
+                    <article className="relative" data-testid="creator-row">
+                      <div className="flex items-center justify-between gap-3 pb-3">
+                        <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">{specialtyText}</span>
+                        <StatusPill tone={availTone} label={availLabel} />
+                      </div>
+                      <div className="flex items-start gap-4">
+                        <span className="relative shrink-0">
+                          <Thumb name={name} />
                           {creator.avatar && (
                             <img
                               src={getAvatarUrl(creator.avatar)}
                               alt=""
                               loading="lazy"
-                              // A broken image falls back to the initial underneath instead of a broken-image icon.
+                              // A broken image falls back to the initial underneath.
                               onError={(e) => (e.currentTarget.style.display = 'none')}
-                              className="absolute inset-0 w-full h-full object-cover"
+                              className="absolute inset-0 w-full h-full rounded-[16px] object-cover"
                             />
                           )}
                         </span>
-                      </a>
-
-                      <div className="flex-1 min-w-0 sm:flex sm:items-start sm:gap-4">
                         <div className="flex-1 min-w-0">
-                          <a href={profileUrl} className="inline-flex items-center gap-1.5 max-w-full min-h-[32px] -my-1 group">
-                            <span className="text-[16px] font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:underline">{name}</span>
+                          <h2 className="text-[18px] leading-snug font-semibold text-[#111827] dark:text-gray-50 flex items-center gap-1.5 min-w-0">
+                            <a
+                              href={profileUrl}
+                              className="truncate outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[12px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40"
+                            >
+                              {name}
+                            </a>
                             {creator.isVerified && <VerifiedBadge size="md" showTooltip={false} />}
-                          </a>
-                          <p className="text-[14px] text-gray-600 dark:text-gray-300 truncate">
-                            {[specialtyText, location].filter(Boolean).join(' · ') || 'Creator'}
-                          </p>
-                          {creator.bio && (
-                            <p className="mt-1 text-[14px] leading-[1.5] text-gray-600 dark:text-gray-400 line-clamp-2">{creator.bio}</p>
+                          </h2>
+                          {location && (
+                            <p className="mt-1 flex items-center gap-1.5 text-[14px] text-gray-500 dark:text-gray-400 min-w-0">
+                              <Location size={16} color="currentColor" variant="Linear" className="shrink-0" />
+                              <span className="truncate">{location}</span>
+                            </p>
                           )}
-                          {meta.length > 0 && <p className="mt-1 text-[13px] text-gray-500 dark:text-gray-400">{meta.join(' · ')}</p>}
-                        </div>
-
-                        <div className="mt-3 sm:mt-0 flex gap-2 sm:shrink-0">
-                          <a href={profileUrl} className={cn(SECONDARY_BUTTON, 'flex-1 sm:flex-none')} aria-label={`View ${name}'s profile`}>
-                            Profile
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => handleBook(creator)}
-                            className={cn(PRIMARY_BUTTON, 'flex-1 sm:flex-none')}
-                            aria-label={`Book ${name}`}
-                          >
-                            Book
-                          </button>
+                          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                            {facts.map(([k, v]) => (
+                              <Fact key={k} label={k} value={v} />
+                            ))}
+                          </dl>
                         </div>
                       </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+                      {creator.bio && <p className="mt-3 text-[15px] leading-relaxed text-gray-500 dark:text-gray-400 line-clamp-2">{creator.bio}</p>}
+                      <div className="relative z-10 pt-4 grid grid-cols-2 gap-3">
+                        <a href={profileUrl} className={CARD_SECONDARY} aria-label={`View ${name}'s profile`}>
+                          Profile
+                        </a>
+                        <button type="button" onClick={() => handleBook(creator)} className={CARD_PRIMARY} aria-label={`Book ${name}`}>
+                          Book
+                        </button>
+                      </div>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </main>
 
         {/* RIGHT: supports discovery (xl and up) */}
