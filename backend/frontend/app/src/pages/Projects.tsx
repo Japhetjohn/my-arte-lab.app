@@ -564,6 +564,14 @@ export function Projects() {
 
   const d = detailsProject;
   const dApp = d ? applicationByProject.get(String(d._id)) : undefined;
+  const doneButton = (close: () => void) => (
+    <button type="button" onClick={close} className={PRIMARY_BUTTON}>
+      Done
+    </button>
+  );
+  // Only offer an action that still applies (send a proposal / log in); otherwise just Done.
+  const canAct = !!d && d.status === 'open' && !dApp && !(user && clientIdOf(d) === userId);
+  const detailsFooter = d ? (canAct && exploreAction(d, true)) || doneButton(() => setDetailsProject(null)) : undefined;
   const fundAmount = fundProject ? fundProject.acceptedAmount ?? fundProject.budget?.min : 0;
   const short = walletBalance !== null && fundAmount !== undefined && walletBalance < fundAmount;
   const deliveredLink = approveProject?.attachments?.length ? approveProject.attachments[approveProject.attachments.length - 1].url : '';
@@ -744,7 +752,7 @@ export function Projects() {
       </div>
 
       {/* Opportunity details */}
-      <ActionScreen open={!!d} onClose={() => setDetailsProject(null)} title="Opportunity" testId="opportunity-details" footer={d && d.status === 'open' ? exploreAction(d, true) : undefined}>
+      <ActionScreen open={!!d} onClose={() => setDetailsProject(null)} title="Opportunity" testId="opportunity-details" footer={detailsFooter}>
         {d && (
           <>
             <p className="text-[14px] text-gray-500 dark:text-gray-400">
@@ -788,7 +796,7 @@ export function Projects() {
       </ActionScreen>
 
       {/* Client: proposals for a post */}
-      <ActionScreen open={!!proposalsProject} onClose={() => setProposalsProject(null)} title="Proposals" testId="proposals-screen">
+      <ActionScreen open={!!proposalsProject} onClose={() => setProposalsProject(null)} title="Proposals" testId="proposals-screen" footer={doneButton(() => setProposalsProject(null))}>
         {proposalsProject && loadingApplicationsFor === proposalsProject._id ? (
           <div className="py-12 flex justify-center">
             <Spinner size="sm" variant="primary" />

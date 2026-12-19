@@ -112,7 +112,8 @@ applicationSchema.statics.findByProject = function(projectId) {
 
 applicationSchema.statics.findByCreator = function(creatorId) {
   return this.find({ creatorId })
-    .populate('projectId')
+    // Include the project's client (name, photo) so a creator's proposals show who they are for.
+    .populate({ path: 'projectId', populate: { path: 'clientId', select: 'firstName lastName name avatar' } })
     .sort({ createdAt: -1 });
 };
 

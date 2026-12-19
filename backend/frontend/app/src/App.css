@@ -28,6 +28,13 @@ html {
   outline-offset: 2px;
 }
 
+/* Text fields show focus with their own border/underline: no extra box around them. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
 /* Glassmorphism effect */
 .glass {
   background: rgba(255, 255, 255, 0.8);
