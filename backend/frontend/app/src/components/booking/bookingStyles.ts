@@ -33,3 +33,11 @@ export const CARD_PRIMARY =
   'h-[48px] px-3 whitespace-nowrap rounded-[12px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold inline-flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-50 transition-colors';
 export const CARD_SECONDARY =
   'h-[48px] px-3 whitespace-nowrap rounded-[12px] bg-white dark:bg-transparent border border-[#d5d8dd] dark:border-[#2f3032] text-[15px] font-medium text-[#111827] dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/[0.04] inline-flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-50 transition-colors';
+
+export const TONE_DOT: Record<StatusTone, string> = {
+  action: 'bg-[#9747FF]',
+  waiting: 'bg-amber-500',
+  done: 'bg-emerald-500',
+  stopped: 'bg-gray-400',
+  alert: 'bg-red-500',
+};

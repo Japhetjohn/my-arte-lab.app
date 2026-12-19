@@ -39,8 +39,8 @@ import {
   statusView,
   TRANSACTION_LABEL,
 } from '@/lib/bookingStatus';
-import { ActionScreen, BookingCard, ErrorLine, MenuRow, ResultView, RowCard, type ResultTone } from '@/components/booking/BookingScreen';
-import { CARD_PRIMARY, CARD_SECONDARY, DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, TEXT_BUTTON } from '@/components/booking/bookingStyles';
+import { ActionScreen, Avatar, ErrorLine, Fact, MenuRow, ResultView, StatusDot, type ResultTone } from '@/components/booking/BookingScreen';
+import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, TEXT_BUTTON } from '@/components/booking/bookingStyles';
 
 interface BookingDetailProps {
   bookingId?: string;
@@ -433,28 +433,27 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
   // Creators decline a new request instead of cancelling it.
   const showCancel = canCancel(booking) && (isClient || (isCreator && booking.status !== 'pending'));
 
-  /** The next step for this person, as the card's footer buttons (only what they can do now). */
+  /** The next step for this person, as full-width buttons (only what they can do now). */
   const renderActions = () => {
     if (isCreator && booking.status === 'pending') {
       return (
-        <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setCounterAmount(String(booking.amount));
-                setCounterError('');
-                setIsCounterModalOpen(true);
-              }}
-              disabled={isProcessingAction}
-              className={CARD_SECONDARY}
-            >
-              Suggest a price
-            </button>
-            <button type="button" onClick={handleAcceptRequest} disabled={isProcessingAction} className={CARD_PRIMARY}>
-              {isProcessingAction ? <Spinner size="sm" variant="white" /> : 'Accept'}
-            </button>
-          </div>
+        <>
+          <button type="button" onClick={handleAcceptRequest} disabled={isProcessingAction} className={PRIMARY_BUTTON}>
+            {isProcessingAction && <Spinner size="sm" variant="white" />}
+            Accept booking
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCounterAmount(String(booking.amount));
+              setCounterError('');
+              setIsCounterModalOpen(true);
+            }}
+            disabled={isProcessingAction}
+            className={SECONDARY_BUTTON}
+          >
+            Suggest a price
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -467,71 +466,72 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           >
             Decline
           </button>
-        </div>
+        </>
       );
     }
     if (isClient && hasActiveCounterOffer) {
       return (
-        <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={handleRejectCounter} disabled={isProcessingAction} className={CARD_SECONDARY}>
-            Decline
+        <>
+          <button type="button" onClick={handleAcceptCounter} disabled={isProcessingAction} className={PRIMARY_BUTTON}>
+            {isProcessingAction && <Spinner size="sm" variant="white" />}
+            Accept {formatMoney(booking.counterProposal?.amount, cur)}
           </button>
-          <button type="button" onClick={handleAcceptCounter} disabled={isProcessingAction} className={CARD_PRIMARY}>
-            {isProcessingAction ? <Spinner size="sm" variant="white" /> : `Accept ${formatMoney(booking.counterProposal?.amount, cur)}`}
+          <button type="button" onClick={handleRejectCounter} disabled={isProcessingAction} className={SECONDARY_BUTTON}>
+            Decline offer
           </button>
-        </div>
+        </>
       );
     }
     if (isClient && booking.status === 'awaiting_payment') {
       return (
-        <button type="button" onClick={openFunding} className={cn(CARD_PRIMARY, 'w-full')} data-testid="fund-escrow">
+        <button type="button" onClick={openFunding} className={PRIMARY_BUTTON} data-testid="fund-escrow">
           Fund escrow
         </button>
       );
     }
     if (isCreator && ['confirmed', 'in_progress'].includes(booking.status)) {
       return (
-        <button type="button" onClick={openSubmit} className={cn(CARD_PRIMARY, 'w-full')}>
+        <button type="button" onClick={openSubmit} className={PRIMARY_BUTTON}>
           {latestRevision && booking.status === 'in_progress' ? 'Submit revised work' : 'Submit work'}
         </button>
       );
     }
     if (isClient && booking.status === 'delivered') {
       return (
-        <div className="grid grid-cols-2 gap-3">
+        <>
+          <button type="button" onClick={openApproval} className={PRIMARY_BUTTON}>
+            Approve
+          </button>
           <button
             type="button"
             onClick={() => {
               setRevisionError('');
               setIsRevisionModalOpen(true);
             }}
-            className={CARD_SECONDARY}
+            className={SECONDARY_BUTTON}
           >
             Request changes
           </button>
-          <button type="button" onClick={openApproval} className={CARD_PRIMARY}>
-            Approve
-          </button>
-        </div>
+        </>
       );
     }
     if (isClient && booking.status === 'completed') {
       return (
-        <div className={cn('grid gap-3', booking.review ? 'grid-cols-1' : 'grid-cols-2')}>
+        <>
           {!booking.review && (
-            <button type="button" onClick={openApproval} className={CARD_SECONDARY}>
+            <button type="button" onClick={openApproval} className={PRIMARY_BUTTON}>
               Leave a review
             </button>
           )}
-          <a href={`/bookings?creator=${booking.creator._id}`} className={CARD_PRIMARY}>
+          <a href={`/bookings?creator=${booking.creator._id}`} className={booking.review ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
             Book again
           </a>
-        </div>
+        </>
       );
     }
     if (isClient && booking.status === 'cancelled') {
       return (
-        <a href={`/bookings?creator=${booking.creator._id}`} className={cn(CARD_PRIMARY, 'w-full')}>
+        <a href={`/bookings?creator=${booking.creator._id}`} className={PRIMARY_BUTTON}>
           Book again
         </a>
       );
@@ -554,37 +554,46 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <a
             href="/bookings"
             aria-label="Back to bookings"
-            className="w-[44px] h-[44px] -ml-[10px] mb-2 flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06]"
+            className="w-[44px] h-[44px] -ml-[10px] flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06]"
           >
             <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
           </a>
 
-          {/* The booking, as a card: ID + status | who and what + facts | the next step */}
-          <BookingCard
-            headingLevel={1}
-            refId={ref}
-            tone={view.tone}
-            statusLabel={view.label}
-            title={booking.serviceTitle}
-            person={
-              <>
-                <span className="truncate">{other?.name || (role === 'creator' ? 'Client' : 'Creator')}</span>
-                {other?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
-              </>
-            }
-            photo={other?.avatar ? getAvatarUrl(other.avatar) : undefined}
-            photoName={other?.name}
-            facts={[
-              ['Start', shortDate(booking.startDate)],
-              [booking.status === 'completed' && booking.completedAt ? 'Completed' : 'Due', shortDate(booking.status === 'completed' && booking.completedAt ? booking.completedAt : booking.endDate)],
-              [hasActiveCounterOffer ? 'New price' : price.label, hasActiveCounterOffer ? formatMoney(booking.counterProposal?.amount, cur) : price.value],
-              ['Payment', escrow.label],
-            ]}
-            footer={actions}
-          />
+          {/* ID and status */}
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <span className="text-[14px] text-gray-500 dark:text-gray-400 truncate">#{ref}</span>
+            <StatusDot tone={view.tone} label={view.label} />
+          </div>
 
-          {/* Everything else, as a list card */}
-          <RowCard className="mt-4">
+          {/* Who and what */}
+          <div className="mt-5 flex items-center gap-4">
+            <Avatar src={other?.avatar ? getAvatarUrl(other.avatar) : undefined} name={other?.name} size={64} />
+            <div className="min-w-0">
+              <h1 className="text-[22px] leading-[1.25] font-semibold text-[#111827] dark:text-gray-50 break-words">{booking.serviceTitle}</h1>
+              <p className="mt-1 flex items-center gap-1 text-[14px] text-gray-500 dark:text-gray-400 min-w-0">
+                <span className="truncate">
+                  {booking.category ? `${formatCategory(booking.category)} · ` : ''}
+                  {other?.name || (role === 'creator' ? 'Client' : 'Creator')}
+                </span>
+                {other?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
+              </p>
+            </div>
+          </div>
+
+          {/* Key facts, two columns */}
+          <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5">
+            <Fact label="Start" value={shortDate(booking.startDate)} />
+            <Fact label={booking.status === 'completed' && booking.completedAt ? 'Completed' : 'Due'} value={shortDate(booking.status === 'completed' && booking.completedAt ? booking.completedAt : booking.endDate)} />
+            <Fact label={price.label} value={price.value} />
+            <Fact label="Payment" value={escrow.label} />
+            {hasActiveCounterOffer && <Fact label="New price" value={formatMoney(booking.counterProposal?.amount, cur)} />}
+          </dl>
+
+          {/* Next step */}
+          {actions && <div className="mt-8 flex flex-col gap-3">{actions}</div>}
+
+          {/* Everything else, as rows */}
+          <div className="mt-8 flex flex-col">
             <MenuRow
               icon={TickCircle}
               label="Booking ID"
@@ -619,7 +628,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 testId="row-cancel"
               />
             )}
-          </RowCard>
+          </div>
         </section>
 
         <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
@@ -686,14 +695,14 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 {named && <p className="mt-1 text-[16px] font-semibold text-[#111827] dark:text-gray-100">{sub.title}</p>}
                 {sub.description && <p className="mt-1 text-[15px] whitespace-pre-wrap text-[#111827] dark:text-gray-200">{sub.description}</p>}
                 {(files.length > 0 || links.length > 0) && (
-                  <RowCard className="mt-3">
+                  <div className="mt-2 flex flex-col">
                     {links.map((link, l) => (
                       <MenuRow key={`l${l}`} icon={Link21} label={link.replace(/^https?:\/\//, '').split('/')[0]} href={link} />
                     ))}
                     {files.map((file, f) => (
                       <MenuRow key={`f${f}`} icon={DocumentDownload} label={`File ${f + 1}`} href={getImageUrl(file)} />
                     ))}
-                  </RowCard>
+                  </div>
                 )}
               </div>
             );
@@ -711,24 +720,24 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <p className="text-[36px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.total, cur)}</p>
           <p className="mt-2 text-[15px] font-medium text-gray-600 dark:text-gray-300">{escrow.label}</p>
         </div>
-        <RowCard className="text-[15px]">
+        <div className="text-[15px]">
           {[
             ['Price', formatMoney(breakdown.total, cur)],
             [`Fee (${breakdown.rate}%)`, formatMoney(breakdown.fee, cur)],
             [role === 'creator' ? 'You receive' : 'Creator receives', formatMoney(breakdown.net, cur)],
           ].map(([k, v]) => (
-            <div key={k} className="flex items-center justify-between gap-3 min-h-[56px]">
+            <div key={k} className="flex items-center justify-between gap-3 min-h-[48px]">
               <span className="text-gray-500 dark:text-gray-400">{k}</span>
               <span className="font-medium text-[#111827] dark:text-gray-100">{v}</span>
             </div>
           ))}
-        </RowCard>
+        </div>
         {transactions.length > 0 && (
           <div className="mt-6">
             <p className="text-[13px] text-gray-500 dark:text-gray-400">Transactions</p>
-            <RowCard className="mt-2">
+            <div className="mt-1">
               {transactions.map((t) => (
-                <div key={t.transactionId} className="flex items-center justify-between gap-3 min-h-[60px]">
+                <div key={t.transactionId} className="flex items-center justify-between gap-3 min-h-[56px]">
                   <span className="min-w-0">
                     <span className="block text-[15px] text-[#111827] dark:text-gray-100">{TRANSACTION_LABEL[t.type] || formatCategory(t.type)}</span>
                     <span className="block text-[13px] text-gray-500 dark:text-gray-400">
@@ -738,7 +747,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                   <span className="text-[15px] font-semibold tabular-nums text-[#111827] dark:text-gray-100 whitespace-nowrap">{formatMoney(t.amount, t.currency)}</span>
                 </div>
               ))}
-            </RowCard>
+            </div>
           </div>
         )}
         <a href="/wallet" className={cn(SECONDARY_BUTTON, 'mt-6')}>
@@ -787,22 +796,22 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.total, cur)}</p>
           <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">Held until you approve the work.</p>
         </div>
-        <RowCard className="text-[15px]">
-          <div className="flex items-center justify-between gap-3 min-h-[56px]">
+        <div className="text-[15px]">
+          <div className="flex items-center justify-between gap-3 min-h-[48px]">
             <span className="text-gray-500 dark:text-gray-400">{otherFirst} receives</span>
             <span className="font-medium">{formatMoney(breakdown.net, cur)}</span>
           </div>
-          <div className="flex items-center justify-between gap-3 min-h-[56px]">
+          <div className="flex items-center justify-between gap-3 min-h-[48px]">
             <span className="text-gray-500 dark:text-gray-400">Fee ({breakdown.rate}%)</span>
             <span className="font-medium">{formatMoney(breakdown.fee, cur)}</span>
           </div>
-          <div className="flex items-center justify-between gap-3 min-h-[56px]">
+          <div className="flex items-center justify-between gap-3 min-h-[48px]">
             <span className="text-gray-500 dark:text-gray-400">Your balance</span>
             <span className="font-medium" aria-live="polite">
               {isLoadingWallet ? 'Checking…' : walletAvailableBalance !== null ? formatMoney(walletAvailableBalance, cur) : 'Unavailable'}
             </span>
           </div>
-        </RowCard>
+        </div>
         {short && (
           <p className="mt-4 text-[14px] text-amber-700 dark:text-amber-400">
             You need {formatMoney(Math.round((booking.amount - (walletAvailableBalance || 0)) * 100) / 100, cur)} more.
@@ -978,7 +987,6 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         open={!!result}
         onClose={() => setResult(null)}
         title=""
-        center
         footer={
           <button type="button" onClick={() => setResult(null)} className={PRIMARY_BUTTON} data-testid="result-done">
             Done
