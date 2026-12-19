@@ -239,6 +239,22 @@ export const categoryService = {
 };
 
 // Social Feed & Services API
+function deviceViewerId(): string | undefined {
+  try {
+    const KEY = 'mal_viewer_id';
+    let id = localStorage.getItem(KEY);
+    if (!id || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(KEY, id);
+    }
+    return id;
+  } catch {
+    return undefined;
+  }
+}
+
 export const socialService = {
   getFeed: (params?: { tab?: string; category?: string; page?: number; limit?: number; since?: string; creatorId?: string; serviceId?: string }) =>
     api.get('/services/feed', { params }),
@@ -246,8 +262,9 @@ export const socialService = {
   checkNewPosts: (since: string) =>
     api.get('/services/feed', { params: { since } }),
 
+  // Sent with a random id kept on this device, so a signed-out person's view counts once.
   recordImpression: (serviceId: string) =>
-    api.post(`/services/${serviceId}/impression`),
+    api.post(`/services/${serviceId}/impression`, { viewerId: deviceViewerId() }),
 
   toggleLike: (serviceId: string) =>
     api.post(`/services/${serviceId}/like`),

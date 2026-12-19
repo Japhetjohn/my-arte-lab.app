@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 const User = require('../models/User');
+const PostView = require('../models/PostView');
 const Notification = require('../models/Notification');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 const { ErrorHandler, catchAsync } = require('../utils/errorHandler');
@@ -150,14 +152,12 @@ exports.getFeed = catchAsync(async (req, res, next) => {
         `${creator.firstName || ''} ${creator.lastName || ''}`.trim() ||
         creator.name ||
         creator.username ||
-        (creator.email ? creator.email.split('@')[0] : '') ||
         'Creator';
 
       const creatorUsername =
         creator.username ||
-        (creator.email ? creator.email.split('@')[0] : '') ||
         creator.seoSlug ||
-        'creator';
+        '';
 
       const isVerified = isUserVerified(creator);
       const isFounderUser = isFounder(creator);
@@ -264,46 +264,76 @@ exports.getFeed = catchAsync(async (req, res, next) => {
 });
 
 /**
- * Record post impression (deduplicated per viewer)
+ * Record a view of a post.
+ * A view counts once per person (signed in: their account; signed out: their device), never for the
+ * post's own creator or for bots, and one network can add at most a few signed-out devices per post.
+ * The unique (post, viewer) index makes the count safe when the same person sends several requests at once.
  */
+const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless|lighthouse|curl|wget|python-requests|axios\//i;
+const DEVICE_ID = /^[A-Za-z0-9_-]{16,64}$/;
+const SIGNED_OUT_PER_NETWORK = 3;
+const viewHash = (value) => crypto
+  .createHmac('sha256', process.env.VIEW_HASH_SECRET || process.env.JWT_SECRET || 'myartelab-views')
+  .update(String(value))
+  .digest('hex')
+  .slice(0, 32);
+
 exports.recordImpression = catchAsync(async (req, res, next) => {
   const { serviceId } = req.params;
-
-  const creator = await User.findOne({ 'services._id': serviceId });
-  if (!creator) {
+  if (!mongoose.Types.ObjectId.isValid(serviceId)) {
     return next(new ErrorHandler('Post not found', 404));
   }
 
-  const service = creator.services.id(serviceId);
+  const creator = await User.findOne({ 'services._id': serviceId }).select('_id services._id services.impressions services.impressionsCount');
+  const service = creator && creator.services.id(serviceId);
   if (!service) {
     return next(new ErrorHandler('Post not found', 404));
   }
 
-  // Atomic update to avoid full-document save locks and unbounded array growth
+  const respond = (counted) => successResponse(res, 200, counted ? 'View recorded' : 'View already counted', {
+    serviceId,
+    counted,
+    impressionsCount: (service.impressionsCount || 0) + (counted ? 1 : 0)
+  });
+
+  const userAgent = req.get('user-agent') || '';
+  if (!userAgent || BOT_UA.test(userAgent)) return respond(false);
+
+  let viewerKey;
+  let ipHash = null;
   if (req.user) {
-    const userId = req.user._id;
-    // Cap recent viewer IDs to latest 100 to prevent document bloat while tracking impressions
-    await User.updateOne(
-      { 'services._id': serviceId, 'services.impressions': { $ne: userId } },
-      {
-        $inc: { 'services.$.impressionsCount': 1 },
-        $push: { 'services.$.impressions': { $each: [userId], $slice: -100 } }
-      }
-    );
+    const userId = req.user._id.toString();
+    // The creator looking at their own post is not a view.
+    if (userId === creator._id.toString()) return respond(false);
+    // Already counted by the old per-post viewer list.
+    if ((service.impressions || []).some(id => id.toString() === userId)) return respond(false);
+    viewerKey = `u:${userId}`;
   } else {
-    await User.updateOne(
-      { 'services._id': serviceId },
-      { $inc: { 'services.$.impressionsCount': 1 } }
-    );
+    const deviceId = req.body && typeof req.body.viewerId === 'string' ? req.body.viewerId : '';
+    if (!DEVICE_ID.test(deviceId)) return respond(false);
+    viewerKey = `d:${viewHash(deviceId)}`;
+    ipHash = viewHash(`ip:${req.ip}`);
+    const fromNetwork = await PostView.countDocuments({ post: service._id, ipHash });
+    if (fromNetwork >= SIGNED_OUT_PER_NETWORK) return respond(false);
   }
 
-  const updatedCreator = await User.findOne({ 'services._id': serviceId }).select('services.$');
-  const currentCount = updatedCreator?.services?.[0]?.impressionsCount || (service.impressionsCount || 0) + 1;
+  let counted = false;
+  try {
+    const result = await PostView.updateOne(
+      { post: service._id, viewerKey },
+      { $setOnInsert: { post: service._id, viewerKey, ipHash, createdAt: new Date() } },
+      { upsert: true }
+    );
+    counted = result.upsertedCount === 1;
+  } catch (err) {
+    if (err && err.code === 11000) counted = false; // the same viewer, at the same moment
+    else throw err;
+  }
 
-  successResponse(res, 200, 'Impression recorded', {
-    serviceId,
-    impressionsCount: currentCount
-  });
+  if (counted) {
+    await User.updateOne({ 'services._id': service._id }, { $inc: { 'services.$.impressionsCount': 1 } });
+  }
+  respond(counted);
 });
 
 /**
@@ -656,7 +686,7 @@ exports.getServiceById = catchAsync(async (req, res, next) => {
   const { serviceId } = req.params;
 
   const creator = await User.findOne({ 'services._id': serviceId })
-    .select('firstName lastName name username email avatar isVerified isFounder verificationSubscription category rating location bio services')
+    .select('firstName lastName name username seoSlug email avatar isVerified isFounder verificationSubscription category rating location bio services')
     .lean();
 
   if (!creator) {
@@ -688,7 +718,7 @@ exports.getServiceById = catchAsync(async (req, res, next) => {
     creator: {
       _id: creator._id,
       name: creator.name || `${creator.firstName || ''} ${creator.lastName || ''}`.trim() || 'Creator',
-      username: creator.username || creator.email?.split('@')[0],
+      username: creator.username || creator.seoSlug || '',
       avatar: creator.avatar,
       isVerified: isUserVerified(creator),
       isFounder: isFounder(creator),

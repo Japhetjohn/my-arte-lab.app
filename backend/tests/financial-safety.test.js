@@ -34,7 +34,7 @@ stubAuth.loaded = true;
 stubAuth.exports = {
   protect: (req, res, next) => { req.user = currentUser; next(); },
   authorize: () => (req, res, next) => next(),
-  optionalAuth: (req, res, next) => next()
+  optionalAuth: (req, res, next) => { if (currentUser) req.user = currentUser; next(); }
 };
 require.cache[authPath] = stubAuth;
 
@@ -874,5 +874,66 @@ describe('Post comments: replies sit under the comment they answer', () => {
     const Notification = require(path.join(SRC, 'models/Notification'));
     assert.equal(await Notification.countDocuments({ recipient: a._id, type: 'post_reply' }), 1);
     assert.equal(await Notification.countDocuments({ recipient: b._id, type: 'post_reply' }), 1);
+  });
+});
+
+// =====================================================================================
+describe('Post views: one per person, never the creator, bots or one network flooding', () => {
+  const servicesApp = () => {
+    const app = express();
+    app.set('trust proxy', 1);
+    app.use(express.json());
+    app.use('/api/services', require(path.join(SRC, 'routes/servicesRoutes')));
+    app.use((err, req, res, _next) => res.status(err.statusCode || 500).json({ success: false, message: err.message }));
+    return app;
+  };
+  const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+  const view = (serviceId, body = {}, ip = '10.0.0.1', ua = UA) =>
+    request(servicesApp()).post(`/api/services/${serviceId}/impression`).set('User-Agent', ua).set('X-Forwarded-For', ip).send(body);
+  const count = async (serviceId) => (await User.findOne({ 'services._id': serviceId })).services.id(serviceId).impressionsCount;
+
+  it('counts each signed-in person once and ignores the creator', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    await User.updateOne({ _id: creator._id }, { $push: { services: { title: 'Shoot', description: 'A set' } } });
+    const serviceId = String((await User.findById(creator._id)).services[0]._id);
+    const a = await makeUser({ role: 'client' });
+    const b = await makeUser({ role: 'client' });
+
+    currentUser = await User.findById(creator._id);
+    assert.equal((await view(serviceId)).body.data.counted, false);
+
+    currentUser = await User.findById(a._id);
+    const first = await view(serviceId);
+    assert.equal(first.body.data.counted, true);
+    assert.equal(first.body.data.impressionsCount, 1);
+    // Many requests at once from the same person still count once.
+    await Promise.all([view(serviceId), view(serviceId), view(serviceId)]);
+    currentUser = await User.findById(b._id);
+    await view(serviceId);
+    assert.equal(await count(serviceId), 2);
+    currentUser = null;
+  });
+
+  it('signed out: once per device, bots ignored, at most 3 devices per network', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    await User.updateOne({ _id: creator._id }, { $push: { services: { title: 'Reel', description: 'A reel' } } });
+    const serviceId = String((await User.findById(creator._id)).services[0]._id);
+    currentUser = null;
+
+    assert.equal((await view(serviceId, {})).body.data.counted, false, 'no device id');
+    assert.equal((await view(serviceId, { viewerId: 'short' })).body.data.counted, false, 'bad device id');
+    assert.equal((await view(serviceId, { viewerId: 'bot-device-0000000001' }, '10.0.0.9', 'Googlebot/2.1')).body.data.counted, false);
+
+    assert.equal((await view(serviceId, { viewerId: 'device-aaaaaaaaaaaaaaaa' })).body.data.counted, true);
+    assert.equal((await view(serviceId, { viewerId: 'device-aaaaaaaaaaaaaaaa' })).body.data.counted, false);
+    await view(serviceId, { viewerId: 'device-bbbbbbbbbbbbbbbb' });
+    await view(serviceId, { viewerId: 'device-cccccccccccccccc' });
+    assert.equal((await view(serviceId, { viewerId: 'device-dddddddddddddddd' })).body.data.counted, false, 'network cap');
+    assert.equal((await view(serviceId, { viewerId: 'device-dddddddddddddddd' }, '10.0.0.2')).body.data.counted, true, 'another network');
+    assert.equal(await count(serviceId), 4);
+
+    const PostView = require(path.join(SRC, 'models/PostView'));
+    const rows = await PostView.find({ post: serviceId }).lean();
+    assert.ok(rows.every(r => !/10\.0\.0/.test(r.ipHash || '') && !/device-/.test(r.viewerKey)), 'no raw addresses or device ids stored');
   });
 });

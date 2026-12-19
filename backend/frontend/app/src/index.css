@@ -93,3 +93,12 @@
     border-color: var(--ash-divider);
   }
 }
+
+/* Horizontal strips (photo slideshows, chip rows) scroll without a visible bar. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
