@@ -1,27 +1,14 @@
-import type { ComponentType } from 'react';
-import {
-  Home,
-  Users,
-  Briefcase,
-  Calendar,
-  Wallet,
-  MessageSquare,
-  Bell,
-  UserCog,
-} from 'lucide-react';
+import { Home2, Profile2User, Briefcase, Calendar, EmptyWallet, Messages2, Notification, type Icon } from 'iconsax-reactjs';
 
 /**
- * Single navigation map for the whole app.
- *
- * - PRIMARY_NAV: destinations shown in the desktop sidebar and the mobile bottom bar.
- * - Messages, Notifications and Profile & Settings are global utilities and live
- *   in the top bar (icons + account menu) on every screen size, so each
- *   destination has exactly one home.
+ * Single navigation map for the whole app (side menu on phones, left column on desktop).
+ * Icons are Iconsax: Linear for idle items, Bold for the current page.
+ * Profile & Settings is reached from the avatar in the header, so it is not in the menu.
  */
 export interface NavDestination {
   label: string;
   path: string;
-  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon: Icon;
   authOnly?: boolean;
   isActive: (pathname: string) => boolean;
 }
@@ -33,14 +20,14 @@ export const NAV = {
   home: {
     label: 'Home',
     path: '/home',
-    icon: Home,
+    icon: Home2,
     // Post detail pages belong to the Home feed.
     isActive: (p) => p === '/' || startsWithAny(p, ['/home', '/post', '/posts']),
   },
   creators: {
     label: 'Creators',
     path: '/creators',
-    icon: Users,
+    icon: Profile2User,
     isActive: (p) => startsWithAny(p, ['/creators', '/creator', '/explore']),
   },
   opportunities: {
@@ -59,30 +46,23 @@ export const NAV = {
   wallet: {
     label: 'Wallet',
     path: '/wallet',
-    icon: Wallet,
+    icon: EmptyWallet,
     authOnly: true,
     isActive: (p) => startsWithAny(p, ['/wallet']),
   },
   messages: {
     label: 'Messages',
     path: '/messages',
-    icon: MessageSquare,
+    icon: Messages2,
     authOnly: true,
     isActive: (p) => startsWithAny(p, ['/messages']),
   },
   notifications: {
     label: 'Notifications',
     path: '/notifications',
-    icon: Bell,
+    icon: Notification,
     authOnly: true,
     isActive: (p) => startsWithAny(p, ['/notifications']),
-  },
-  profile: {
-    label: 'Profile & Settings',
-    path: '/profile',
-    icon: UserCog,
-    authOnly: true,
-    isActive: (p) => startsWithAny(p, ['/profile', '/settings']),
   },
 } satisfies Record<string, NavDestination>;
 

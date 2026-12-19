@@ -619,7 +619,7 @@ export function Settings() {
             Platform Navigation and Profile Preview
            ========================================================================= */}
         <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
-          <AppSidebar showIdentity={false} />
+          <AppSidebar />
         </aside>
 
         {/* =========================================================================

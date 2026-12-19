@@ -554,7 +554,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           </div>
 
           {/* Primary navigation */}
-          <div className="border-t border-gray-200 dark:border-[#2f3032] pt-4">
+          <div className="pt-6">
             <SidebarNav />
           </div>
         </aside>

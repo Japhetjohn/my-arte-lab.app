@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/contexts/AuthContext';
 import { getAvatarUrl } from '@/lib/imageUrl';
-import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { SidebarNav } from './Sidebar';
 
 /*
@@ -112,41 +110,14 @@ export function RailAvatar({ src, name, size = 36 }: { src?: string; name?: stri
 }
 
 /**
- * Left column shared by every app page: who you are (or a sign-in prompt) and the
- * primary navigation.
+ * Left column shared by every desktop page: just the menu, as tall as the window,
+ * with Log out at the bottom. Who you are is the avatar in the header.
  */
-export function AppSidebar({ showIdentity = true }: { showIdentity?: boolean } = {}) {
-  const { user } = useAuth();
-  const displayName =
-    user?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Your account';
-  const username = (user as { username?: string } | null)?.username;
-  const handle = username ? `@${username}` : '';
-  const isVerified = !!(user?.isVerified || (user as { isFounder?: boolean } | null)?.isFounder);
-
+export function AppSidebar() {
   return (
-    <>
-      {user && !showIdentity ? null : user ? (
-        <a
-          href="/profile"
-          className="flex items-center gap-3 px-3 py-2 -mx-0 rounded-lg hover:bg-gray-100 dark:hover:bg-white/[0.05] transition-colors"
-        >
-          <RailAvatar src={user.avatar} name={displayName} size={40} />
-          <span className="min-w-0">
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[15px] font-semibold text-gray-900 dark:text-gray-100 truncate">{displayName}</span>
-              {isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
-            </span>
-            <span className="block text-[13px] text-gray-500 dark:text-gray-400 truncate">
-              {user.role === 'creator' ? 'Creator' : 'Client'}
-              {handle && ` · ${handle}`}
-            </span>
-          </span>
-        </a>
-      ) : null}
-      <div className={user && showIdentity ? 'border-t border-gray-100 dark:border-[#2f3032] pt-4' : ''}>
-        <SidebarNav />
-      </div>
-    </>
+    <div className="h-[calc(100vh-112px)] min-h-[440px]">
+      <SidebarNav fill />
+    </div>
   );
 }
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrandLockup } from '@/components/layout/Wordmark';
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -16,8 +17,9 @@ interface AuthLayoutProps {
   minimal?: boolean;
 }
 
+// Same face as the rest of the app (Inter), set like the wallet greeting.
 const DISPLAY_HEADING_CLASS =
-  "font-display font-semibold leading-[1.08] tracking-[0.005em] text-gray-900";
+  "font-sans font-semibold leading-[1.12] tracking-[-0.025em] text-[#111827]";
 
 export function AuthLayout({
   children,
@@ -44,7 +46,7 @@ export function AuthLayout({
             <div className={`w-full flex items-center justify-center${minimal ? ' flex-col' : ''}`}>
               {/* Desktop: display heading sits top-left, above the illustration */}
               {minimal && (
-                <h1 className={`${DISPLAY_HEADING_CLASS} self-start mb-4 text-left text-[52px] xl:text-[56px]`}>{title}</h1>
+                <h1 className={`${DISPLAY_HEADING_CLASS} self-start mb-4 text-left text-[44px] xl:text-[48px]`}>{title}</h1>
               )}
               <img
                 src={illustration}
@@ -64,7 +66,7 @@ export function AuthLayout({
             {minimal ? (
               /* Mobile/tablet header: heading left, compact illustration right (no logo) */
               <div className="lg:hidden flex items-end justify-between gap-[12px] mb-[28px]">
-                <h1 className={`${DISPLAY_HEADING_CLASS} shrink-0 text-[34px] min-[400px]:text-[37px]`}>{title}</h1>
+                <h1 className={`${DISPLAY_HEADING_CLASS} shrink-0 text-[30px] min-[400px]:text-[32px]`}>{title}</h1>
                 <img
                   src={illustration}
                   alt=""
@@ -82,14 +84,7 @@ export function AuthLayout({
                     className="inline-flex items-center gap-2.5 group select-none cursor-pointer focus:outline-none"
                     aria-label="MyArteLab Home"
                   >
-                    <img
-                      src="/images/myartelab-logo.png"
-                      alt="MyArteLab"
-                      className="h-10 sm:h-11 md:h-12 w-auto object-contain transition-transform group-hover:scale-105"
-                    />
-                    <span className="font-bold text-2xl tracking-[-0.015em] text-gray-900 leading-none">
-                      MyArteLab
-                    </span>
+                    <BrandLockup />
                   </a>
                 </div>
 
@@ -108,7 +103,7 @@ export function AuthLayout({
             {/* Form Header (default layout only; minimal renders its heading above) */}
             {!minimal && (
               <div className="mb-5 sm:mb-6 text-center sm:text-left">
-                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+                <h1 className="text-[26px] sm:text-[30px] font-semibold text-[#111827] tracking-[-0.025em] leading-[1.15]">
                   {title}
                 </h1>
                 {subtitle && (

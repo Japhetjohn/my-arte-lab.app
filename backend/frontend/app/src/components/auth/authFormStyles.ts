@@ -11,7 +11,7 @@ export const AUTH_FIELD_NO_ICON_CLASS = 'pl-[16px]';
 export const AUTH_PASSWORD_FIELD_CLASS = `${AUTH_FIELD_CLASS} pr-[48px]`;
 
 export const AUTH_BUTTON_CLASS =
-  'w-full h-[56px] rounded-[10px] text-[16px] lg:text-[17px] transition-all flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+  'w-full h-[56px] rounded-[12px] text-[16px] transition-all flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const AUTH_PRIMARY_BUTTON_CLASS = `${AUTH_BUTTON_CLASS} bg-[#9747FF] hover:bg-[#8534f0] active:bg-[#7427dc] text-white font-semibold shadow-2xs hover:shadow-xs gap-2`;
 
@@ -23,7 +23,7 @@ export const AUTH_SELECT_CLASS =
 
 export const AUTH_FORM_CLASS = 'space-y-[18px]';
 export const AUTH_FIELD_GROUP_CLASS = 'space-y-[8px]';
-export const AUTH_LABEL_CLASS = 'block text-[15px] leading-[1.3] font-semibold text-gray-800';
+export const AUTH_LABEL_CLASS = 'block text-[14px] leading-[1.3] font-medium text-[#414651]';
 export const AUTH_ERROR_CLASS = 'text-[14px] leading-[1.4] text-red-500 font-medium';
 export const AUTH_LINK_CLASS =
   'text-[14px] font-medium text-[#9747FF] hover:text-[#8534f0] hover:underline transition-colors';

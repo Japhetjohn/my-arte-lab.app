@@ -227,6 +227,11 @@ function AppContent() {
     return null;
   }
 
+  // Desktop pages that draw the menu in their left column (no menu button needed there).
+  const hasDesktopSidebar = (p: string) =>
+    ['/', '/home', '/creators', '/projects', '/opportunities', '/bookings', '/wallet', '/messages', '/notifications', '/settings', '/profile'].includes(p) ||
+    /^\/(creators?|posts?|bookings?)\/./.test(p);
+
   const renderPage = () => {
     if (!isOnline) {
       return (
@@ -317,7 +322,7 @@ function AppContent() {
       {/* One minimal header on every page (menu, name, avatar). No bottom bar: navigation lives in the side menu. */}
       <UnreadContext.Provider value={{ messages: unreadMessages, notifications: unreadNotifications }}>
         <div className="pt-[env(safe-area-inset-top)]">
-          <AppHeader />
+          <AppHeader desktopSidebar={isOnline && hasDesktopSidebar(normalizedPath)} />
         </div>
 
         <main className="min-h-[calc(100vh-56px)] px-3 pt-1 sm:px-4 lg:px-6 lg:pt-4 xl:px-8 pb-[calc(32px+env(safe-area-inset-bottom))]">

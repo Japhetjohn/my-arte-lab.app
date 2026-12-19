@@ -5,8 +5,6 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        // Brand display face (wordmark, auth headings)
-        display: ['"Andada Pro"', 'Georgia', 'serif'],
         // App UI face: Inter everywhere (headings, body, buttons)
         sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif', 'Apple Color Emoji', 'Segoe UI Emoji'],
       },
