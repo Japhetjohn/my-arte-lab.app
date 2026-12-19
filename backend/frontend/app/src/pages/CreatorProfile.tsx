@@ -1,343 +1,324 @@
-import { useState, useEffect, useCallback } from 'react';
-import {
-  Dialog as ImageDialog,
-  DialogContent as ImageDialogContent,
-  DialogTitle as ImageDialogTitle,
-  DialogDescription as ImageDialogDescription,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
-import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { api, useAuth } from '@/contexts/AuthContext';
 import { socialService } from '@/lib/api';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
 import { isSameAccount } from '@/lib/ownership';
-import {
-  Star,
-  MessageSquare,
-  Bookmark,
-  Share2,
-  Plus,
-  BadgeCheck,
-  Pencil,
-  Calendar,
-} from 'lucide-react';
+import { Archive, ArchiveTick, Camera, Location, Messages2, Share, Star1, Verify } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import type { Creator } from '@/types';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { getAvatarUrl, getImageUrl } from '@/lib/imageUrl';
-import { getCreatorProfileUrl } from '@/lib/utils';
+import { getAvatarUrl } from '@/lib/imageUrl';
+import { cn, getCreatorProfileUrl } from '@/lib/utils';
 import { verificationService } from '@/lib/verificationApi';
 import { useSEO } from '@/hooks/useSEO';
-import { SidebarNav } from '@/components/layout/Sidebar';
+import { AppSidebar } from '@/components/layout/Rail';
+import { ActionScreen, ErrorLine, ResultView } from '@/components/booking/BookingScreen';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
+import { CATEGORIES } from '@/components/opportunities/PostOpportunityModal';
 
 interface CreatorProfileProps {
   creatorId?: string;
   isOwnProfile?: boolean;
 }
 
-interface PortfolioItem {
-  _id?: string;
-  title: string;
-  image: string;
-  description: string;
-  createdAt?: string;
-}
+const LABEL = 'block text-[13px] text-gray-500 dark:text-gray-400';
+const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(CATEGORIES);
 
-interface Review {
-  _id: string;
-  rating: number;
-  comment: string;
-  createdAt: string;
-  reviewer: {
-    name: string;
-    avatar?: string;
-  };
+const toCategories = (c: unknown): string[] => (Array.isArray(c) ? c : c ? [String(c)] : []).filter(Boolean);
+const categoryName = (c: string) => CATEGORY_LABEL[c] || c.replace(/_/g, ' ');
+const errorText = (error: any, fallback: string) => error?.response?.data?.error || error?.response?.data?.message || fallback;
+
+/** Round icon + word, the wallet's action style. */
+function IconAction({
+  icon,
+  label,
+  onClick,
+  href,
+  pressed,
+  testId,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick?: () => void;
+  href?: string;
+  pressed?: boolean;
+  testId?: string;
+}) {
+  const cls =
+    'flex flex-col items-center justify-center gap-1.5 min-h-[76px] rounded-[12px] text-[14px] text-[#111827] dark:text-gray-100 hover:bg-[#9747FF]/[0.06] active:bg-[#9747FF]/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
+  const inner = (
+    <>
+      <span className="w-8 h-8 flex items-center justify-center text-[#9747FF]">{icon}</span>
+      <span>{label}</span>
+    </>
+  );
+  return href ? (
+    <a href={href} className={cls} data-testid={testId}>
+      {inner}
+    </a>
+  ) : (
+    <button type="button" onClick={onClick} className={cls} aria-pressed={pressed} data-testid={testId}>
+      {inner}
+    </button>
+  );
 }
 
 export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: CreatorProfileProps) {
   const { user: currentUser } = useAuth();
   const [creator, setCreator] = useState<Creator | null>(null);
-  const [, setPortfolio] = useState<PortfolioItem[]>([]);
-  const [selectedItem, setSelectedItem] = useState<PortfolioItem | null>(null);
-  const [, setReviews] = useState<Review[]>([]);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isFavorited, setIsFavorited] = useState(false);
-  // Authoritative, reactive account ownership check (immune to race conditions)
   const isOwner = Boolean(propIsOwnProfile || isSameAccount(currentUser, creator));
 
-  // Social feed posts state for this creator only
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [isLoadingPosts, setIsLoadingPosts] = useState(true);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Modals state
-  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [showVerify, setShowVerify] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [result, setResult] = useState<{ title: string; line?: string } | null>(null);
 
-  // Dynamic SEO & Open Graph for Creator Profile
+  const [profileForm, setProfileForm] = useState({ bio: '', skills: '', categories: [] as string[] });
+
   const creatorDisplayName =
     creator?.name || `${creator?.firstName || ''} ${creator?.lastName || ''}`.trim() || 'Visual Creator';
-  const creatorCategories = Array.isArray(creator?.category)
-    ? creator.category.join(', ')
-    : creator?.category || 'Visual Creative';
-  const creatorLocation =
-    typeof creator?.location === 'string'
-      ? creator.location
-      : creator?.location?.state && creator?.location?.country
-      ? `${creator.location.state}, ${creator.location.country}`
-      : creator?.location?.country || 'Africa';
+  const categories = toCategories(creator?.category);
+  const categoryText = categories.map(categoryName).join(', ');
+  const locationText = creator?.location
+    ? [creator.location.localArea, creator.location.state, creator.location.country].filter(Boolean).join(', ')
+    : '';
 
   useSEO({
-    title: creator ? `${creatorDisplayName} — ${creatorCategories}` : 'Visual Creator Profile',
+    title: creator ? `${creatorDisplayName} — ${categoryText || 'Visual Creative'}` : 'Visual Creator Profile',
     description:
       creator?.bio ||
-      `View ${creatorDisplayName}'s visual creative portfolio, services, and client reviews on MyArteLab. Based in ${creatorLocation}. Built for African creators.`,
+      `View ${creatorDisplayName}'s visual creative portfolio, services, and client reviews on MyArteLab. Based in ${locationText || 'Africa'}. Built for African creators.`,
     ogType: 'profile',
     ogImage: creator?.avatar ? getAvatarUrl(creator.avatar) : undefined,
     canonical: creatorId ? `/creator/${creatorId}` : undefined,
   });
 
-  // Form states
-  const [profileForm, setProfileForm] = useState({
-    bio: '',
-    skills: [] as string[],
-    category: '',
-  });
-
-  // Verification state
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [showVerifyDialog, setShowVerifyDialog] = useState(false);
-  const [showCancelVerifyDialog, setShowCancelVerifyDialog] = useState(false);
-
-  // Single authoritative verification status from backend
-  // The API computes isVerified with the authoritative rule (founders, active subscriptions, expiry);
-  // re-deriving it here from subscription dates disagreed with the rest of the app.
+  // The API computes isVerified with the authoritative rule (founders, active subscriptions, expiry).
   const isVerifiedLive = !!creator && (!!creator.isVerified || !!(creator as any).isFounder);
 
-  // Deep link from Settings ("Get verified"): /creator/:id?verify=1 opens the existing verify dialog for the owner.
+  // Deep link from Settings ("Get verified"): /creator/:id?verify=1 opens the verify screen for the owner.
   useEffect(() => {
     if (isLoading || !creator || !isOwner || isVerifiedLive) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('verify') !== '1') return;
-    setShowVerifyDialog(true);
+    setShowVerify(true);
     params.delete('verify');
     const qs = params.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
   }, [isLoading, creator, isOwner, isVerifiedLive]);
 
-  // Fetch creator's posts
   const fetchCreatorPosts = useCallback(async (targetId: string) => {
     try {
       setIsLoadingPosts(true);
       const res = await socialService.getFeed({ creatorId: targetId, limit: 30 });
       setPosts(res.data?.data?.posts || []);
-    } catch (err) {
-      console.error('Error fetching creator posts:', err);
+    } catch {
       setPosts([]);
     } finally {
       setIsLoadingPosts(false);
     }
   }, []);
 
-  // Fetch creator profile data
-  const fetchCreatorData = useCallback(async (id: string) => {
-    try {
-      setIsLoading(true);
-
-      // If isOwnProfile is passed as prop, use current user's data directly
-      if (propIsOwnProfile && currentUser) {
-        const response = await api.get('/auth/me');
-        const userData = response.data.data.user;
-
-        setCreator(userData);
-        setPortfolio(userData.portfolio || []);
-        setReviews([]);
-
-        setProfileForm({
-          bio: userData.bio || '',
-          skills: userData.skills || [],
-          category: userData.category || '',
-        });
-
-        if (userData.role === 'creator') {
-          try {
-            const reviewsResponse = await api.get(`/reviews/creator/${userData.id}`);
-            setReviews(reviewsResponse.data.data?.reviews || []);
-          } catch {
-            // Ignore error
+  const fetchCreatorData = useCallback(
+    async (id: string) => {
+      try {
+        setIsLoading(true);
+        setLoadError(false);
+        let data: Creator;
+        if (propIsOwnProfile && currentUser) {
+          const response = await api.get('/auth/me');
+          data = response.data.data.user;
+        } else {
+          const isMongoId = /^[0-9a-fA-F]{24}$/.test(id);
+          const response = await api.get(isMongoId ? `/creators/${id}` : `/creators/slug/${id}`);
+          data = response.data.data.creator;
+          if (currentUser) {
+            api
+              .get(`/favorites/${data.id}/status`)
+              .then((r) => setIsFavorited(!!r.data.data.isFavorited))
+              .catch(() => {});
           }
         }
-
-        fetchCreatorPosts(userData.id);
-      } else {
-        const isMongoId = /^[0-9a-fA-F]{24}$/.test(id);
-        const endpoint = isMongoId ? `/creators/${id}` : `/creators/slug/${id}`;
-        const response = await api.get(endpoint);
-        const { creator: creatorData, reviews: reviewsData } = response.data.data;
-
-        setCreator(creatorData);
-        setPortfolio(creatorData.portfolio || []);
-        setReviews(reviewsData || []);
-
-        setProfileForm({
-          bio: creatorData.bio || '',
-          skills: creatorData.skills || [],
-          category: creatorData.category || '',
-        });
-
-        if (currentUser) {
-          checkFavoriteStatus(creatorData.id);
-        }
-
-        fetchCreatorPosts(creatorData.id);
+        setCreator(data);
+        fetchCreatorPosts(data.id);
+      } catch (error: any) {
+        if (error.response?.status === 404) setNotFound(true);
+        else setLoadError(true);
+      } finally {
+        setIsLoading(false);
       }
-    } catch (error: any) {
-      console.error('Error fetching creator:', error);
-      if (error.response?.status === 404) {
-        setNotFound(true);
-      } else {
-        toast.error("We couldn't load this profile right now.");
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentUser, propIsOwnProfile, fetchCreatorPosts]);
+    },
+    [currentUser, propIsOwnProfile, fetchCreatorPosts]
+  );
 
-  // Check if creator is favorited
-  const checkFavoriteStatus = async (id: string) => {
-    try {
-      const response = await api.get(`/favorites/${id}/status`);
-      setIsFavorited(response.data.data.isFavorited);
-    } catch {
-      // Ignore
-    }
-  };
+  const routeId = (() => {
+    if (creatorId) return creatorId;
+    const match = window.location.pathname.match(/\/creators?\/(.+)/);
+    return match ? match[1] : undefined;
+  })();
 
   useEffect(() => {
-    let id: string | undefined = creatorId;
-    if (!id) {
-      const path = window.location.pathname;
-      const match = path.match(/\/creators?\/(.+)/);
-      id = match ? match[1] : undefined;
-    }
-
-    if (id) {
-      fetchCreatorData(id);
-    } else {
+    if (routeId) fetchCreatorData(routeId);
+    else {
       setNotFound(true);
       setIsLoading(false);
     }
-  }, [creatorId, fetchCreatorData]);
+  }, [routeId, fetchCreatorData]);
 
-  // Handle post updates (likes, comments, etc.)
   const handlePostUpdated = (updatedPost: FeedPost) => {
-    setPosts(prev => prev.map(p => p._id === updatedPost._id ? updatedPost : p));
+    setPosts((prev) => prev.map((p) => (p._id === updatedPost._id ? updatedPost : p)));
   };
 
-  // Instant post deletion sync across profile
+  const removePost = (postId?: string) => {
+    if (!postId) return;
+    setPosts((prev) => prev.filter((p) => p._id !== postId && (p as any).serviceId !== postId));
+    setCreator((prev) =>
+      prev ? { ...prev, services: ((prev as any).services || []).filter((s: any) => (s._id || s.id) !== postId) } : prev
+    );
+  };
+
   useEffect(() => {
-    const handleGlobalPostDeleted = (e: any) => {
-      const deletedId = e.detail?.postId;
-      if (deletedId) {
-        setPosts(prev => prev.filter(p => p._id !== deletedId && (p as any).serviceId !== deletedId));
-        setCreator(prev => prev ? {
-          ...prev,
-          services: ((prev as any).services || []).filter((s: any) => (s._id || s.id) !== deletedId)
-        } : prev);
-      }
-    };
-    window.addEventListener('postDeleted', handleGlobalPostDeleted);
-    return () => window.removeEventListener('postDeleted', handleGlobalPostDeleted);
+    const onDeleted = (e: any) => removePost(e.detail?.postId);
+    window.addEventListener('postDeleted', onDeleted);
+    return () => window.removeEventListener('postDeleted', onDeleted);
   }, []);
 
-  // Toggle favorite/bookmark
+  const loginFirst = (to: string) => {
+    window.location.href = `/login?redirect=${encodeURIComponent(to)}`;
+  };
+
   const handleToggleFavorite = async () => {
-    if (!currentUser) {
-      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-      return;
-    }
-
+    if (!currentUser) return loginFirst(window.location.pathname + window.location.search);
     if (!creator) return;
-
+    const next = !isFavorited;
+    setIsFavorited(next);
     try {
-      if (isFavorited) {
-        await api.delete(`/favorites/${creator.id}`);
-        setIsFavorited(false);
-        toast.success('Removed from saved.');
-      } else {
-        await api.post(`/favorites/${creator.id}`);
-        setIsFavorited(true);
-        toast.success('Saved.');
-      }
+      if (next) await api.post(`/favorites/${creator.id}`);
+      else await api.delete(`/favorites/${creator.id}`);
     } catch (error: any) {
-      toast.error(error.response?.data?.error || "Couldn't update saved right now.");
+      setIsFavorited(!next);
+      toast.error(errorText(error, "Couldn't update saved."));
     }
   };
 
-  // Share profile
   const handleShare = async () => {
     if (!creator) return;
-
     const shareUrl = `${window.location.origin}${getCreatorProfileUrl(creator)}`;
-
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: `${creator.name} - MyArteLab Profile`,
-          text: creator.bio || `Check out ${creator.name}'s profile on MyArteLab`,
-          url: shareUrl,
-        });
-      } catch (error: any) {
-        if (error.name !== 'AbortError') {
-          console.error('Error sharing:', error);
-        }
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        toast.success('Link copied to clipboard.');
+        await navigator.share({ title: `${creatorDisplayName} on MyArteLab`, url: shareUrl });
       } catch {
-        toast.error("Couldn't copy link.");
+        // Cancelled
       }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success('Link copied');
+    } catch {
+      toast.error("Couldn't copy the link.");
     }
   };
 
-  // Update profile
+  const openEdit = () => {
+    if (!creator) return;
+    setProfileForm({
+      bio: creator.bio || '',
+      skills: (creator.skills || []).join(', '),
+      categories: toCategories(creator.category),
+    });
+    setFormError('');
+    setIsEditOpen(true);
+  };
+
+  const toggleCategory = (value: string) =>
+    setProfileForm((prev) => {
+      const has = prev.categories.includes(value);
+      if (has) return { ...prev, categories: prev.categories.filter((c) => c !== value) };
+      if (prev.categories.length >= 3) return prev;
+      return { ...prev, categories: [...prev.categories, value] };
+    });
+
   const handleUpdateProfile = async () => {
+    if (creator?.role === 'creator' && profileForm.categories.length === 0) {
+      setFormError('Pick at least one category.');
+      return;
+    }
+    setIsBusy(true);
+    setFormError('');
     try {
-      await api.put('/auth/update-profile', profileForm);
-      setCreator(prev => prev ? { ...prev, ...profileForm } : null);
-      setIsEditProfileOpen(false);
-      toast.success('Profile updated.');
+      const update = {
+        bio: profileForm.bio,
+        skills: profileForm.skills.split(',').map((s) => s.trim()).filter(Boolean),
+        category: profileForm.categories,
+      };
+      await api.put('/auth/update-profile', update);
+      setCreator((prev) => (prev ? ({ ...prev, ...update } as Creator) : prev));
+      setIsEditOpen(false);
+      setResult({ title: 'Profile updated' });
     } catch (error: any) {
-      toast.error(error.response?.data?.error || "We couldn't update your profile right now.");
+      setFormError(errorText(error, "We couldn't save your profile. Try again."));
+    } finally {
+      setIsBusy(false);
     }
   };
 
-  // Upload image helper
-  const handleImageUpload = async (file: File) => {
+  const handleAvatar = async (file: File) => {
     try {
+      setIsUploading(true);
       const formData = new FormData();
       formData.append('image', file);
-
-      const response = await api.post('/upload/image', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-
-      return response.data.data.url;
+      const response = await api.post('/upload/image', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const url = response.data.data.url;
+      await api.put('/auth/update-profile', { avatar: url });
+      setCreator((prev) => (prev ? { ...prev, avatar: url } : prev));
     } catch (error: any) {
-      toast.error(error.response?.data?.error || "Couldn't upload photo.");
-      return null;
+      toast.error(errorText(error, "Couldn't upload the photo."));
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleVerify = async () => {
+    setIsBusy(true);
+    setFormError('');
+    try {
+      const res = await verificationService.subscribe();
+      setCreator((prev) =>
+        prev
+          ? {
+              ...prev,
+              isVerified: true,
+              verificationSubscription: {
+                active: true,
+                subscribedAt: new Date().toISOString(),
+                expiresAt: res.expiresAt,
+                lastRenewalAt: new Date().toISOString(),
+                autoRenew: true,
+              },
+            }
+          : prev
+      );
+      setShowVerify(false);
+      setResult({ title: "You're verified", line: 'The badge now shows on your profile.' });
+    } catch (error: any) {
+      setFormError(errorText(error, "We couldn't verify you right now."));
+    } finally {
+      setIsBusy(false);
     }
   };
 
@@ -346,10 +327,21 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
       <EmptyState
         image="/images/error.png"
         title="Creator not found"
-        description="We couldn't find the creator you're looking for."
+        description="We couldn't find this creator."
         actionLabel="Explore creators"
         onAction={() => (window.location.href = '/creators')}
       />
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <p className="text-[15px] text-gray-500 dark:text-gray-400">We couldn't load this profile.</p>
+        <button type="button" onClick={() => routeId && fetchCreatorData(routeId)} className={cn(SECONDARY_BUTTON, 'mt-4 w-auto px-6 h-[44px]')}>
+          Try again
+        </button>
+      </div>
     );
   }
 
@@ -361,544 +353,284 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
     );
   }
 
-  const locationString = creator.location
-    ? `${creator.location.localArea || ''}, ${creator.location.state || ''}, ${creator.location.country || ''}`
-        .replace(/^,\s*|,\s*$/g, '')
-        .replace(/,\s*,/g, ',')
-    : 'Africa';
-
   const ratingAverage: number =
     typeof creator.rating === 'object' && creator.rating !== null
-      ? ((creator.rating as any).average || 0)
+      ? (creator.rating as any).average || 0
       : typeof creator.rating === 'number'
-      ? creator.rating
-      : 5.0;
-
+        ? creator.rating
+        : 0;
   const ratingCount: number =
-    typeof creator.rating === 'object' && creator.rating !== null
-      ? ((creator.rating as any).count || 0)
-      : (creator.reviewCount || 0);
+    typeof creator.rating === 'object' && creator.rating !== null ? (creator.rating as any).count || 0 : creator.reviewCount || 0;
 
-  const categoryLabel = (
-    Array.isArray(creator.category)
-      ? creator.category.join(', ')
-      : String(creator.category ?? '')
-  ).replace(/_/g, ' ');
+  const bookHref = `/bookings?creator=${creator.id}`;
+  const messageHref = `/messages?user=${creator.id}`;
 
   return (
     <div className="w-full">
-      {/* 3-Column Layout on Desktop, Fluid & Borderless on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* =========================================================================
-            LEFT COLUMN (lg:col-span-3, hidden on mobile/tablet)
-            Platform Quick Navigation and Complete Creator Summary & Actions
-           ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {/* Creator Identity Card */}
-          <div>
-            <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 rounded-full overflow-hidden bg-gray-100 dark:bg-white/10 flex items-center justify-center mb-3 relative">
-                <img
-                  src={getAvatarUrl(creator.avatar)}
-                  alt={creator.name}
-                  className="w-full h-full object-cover"
-                />
-                {isOwner && (
-                  <label
-                    className="absolute bottom-0 right-0 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white dark:border-gray-900 bg-[#9747FF] text-white hover:bg-[#8534f0] shadow-xs transition-colors"
-                    aria-label="Change avatar"
-                    title="Change avatar"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          const url = await handleImageUpload(file);
-                          if (url) {
-                            await api.put('/auth/update-profile', { avatar: url });
-                            setCreator((prev) => (prev ? { ...prev, avatar: url } : null));
-                            toast.success('Profile photo updated.');
-                          }
-                        }
-                      }}
-                    />
-                  </label>
-                )}
-              </div>
-
-              <h3 className="font-bold text-gray-900 dark:text-gray-100 text-lg leading-tight flex items-center gap-1.5 justify-center">
-                <span>{creator.name}</span>
-                {isVerifiedLive && (
-                  <VerifiedBadge
-                    size="md"
-                    expiresAt={creator.verificationSubscription?.expiresAt}
-                    showTooltip={false}
-                  />
-                )}
-              </h3>
-
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate max-w-full">
-                @{(creator as any).username || (creator as any).seoSlug || 'creator'}
-              </p>
-
-              <p className="text-sm text-gray-600 dark:text-gray-300 mt-2">
-                {categoryLabel ? `${categoryLabel}` : 'Creative Specialist'}
-              </p>
-
-              {/* Rating & Location Meta */}
-              <div className="mt-2 flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                <span className="inline-flex items-center gap-1 font-semibold text-gray-900 dark:text-gray-100">
-                  <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  {ratingAverage.toFixed(1)}
-                  <span className="text-gray-500 dark:text-gray-400 font-normal">({ratingCount})</span>
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="truncate max-w-[150px]">{locationString}</span>
-              </div>
-
-              {/* Bio */}
-              {creator.bio && (
-                <p className="mt-3 text-sm text-gray-600 dark:text-gray-300 leading-relaxed text-center">
-                  {creator.bio}
-                </p>
-              )}
-
-              {/* Skills */}
-              {(creator.skills || []).length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1 justify-center">
-                  {(creator.skills || []).map((skill) => (
-                    <span
-                      key={skill}
-                      className="rounded-md bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-300 text-xs font-medium px-2 py-0.5"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Primary Actions on Sidebar */}
-              <div className="mt-4 flex flex-col gap-2 w-full">
-                {isOwner ? (
-                  <>
-                    <Button
-                      onClick={() => setIsEditProfileOpen(true)}
-                      className="w-full h-[56px] rounded-[10px] border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 bg-white dark:bg-transparent hover:bg-gray-50 dark:hover:bg-white/[0.05] text-[16px] font-medium shadow-none transition-colors cursor-pointer"
-                    >
-                      Edit profile
-                    </Button>
-                    {!isVerifiedLive && (
-                      <Button
-                        onClick={() => setShowVerifyDialog(true)}
-                        className="w-full h-[56px] rounded-[10px] bg-[#9747FF] text-white hover:bg-[#8534f0] text-[16px] font-semibold shadow-none transition-colors cursor-pointer"
-                      >
-                        Get verified
-                      </Button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      onClick={() => {
-                        if (!currentUser) {
-                          window.location.href = `/login?redirect=${encodeURIComponent(`/bookings?creator=${creator.id}`)}`;
-                          return;
-                        }
-                        window.location.href = `/bookings?creator=${creator.id}`;
-                      }}
-                      className="w-full h-[56px] rounded-[10px] bg-[#9747FF] text-white hover:bg-[#8534f0] text-[16px] font-semibold shadow-none transition-colors cursor-pointer"
-                    >
-                      Book creator
-                    </Button>
-                    <div className="flex items-center gap-2 w-full">
-                      <Button
-                        variant="outline"
-                        asChild
-                        className="flex-1 h-[56px] rounded-[10px] border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] text-[16px] font-medium shadow-none cursor-pointer"
-                      >
-                        <a href={`/messages?user=${creator.id}`}>Message</a>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={handleToggleFavorite}
-                        title={isFavorited ? 'Remove saved' : 'Save creator'}
-                        aria-label={isFavorited ? 'Remove saved' : 'Save creator'}
-                        aria-pressed={isFavorited}
-                        className={`h-11 w-11 rounded-lg border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shadow-none cursor-pointer shrink-0 ${
-                          isFavorited ? 'text-[#9747FF] border-[#9747FF]/40' : ''
-                        }`}
-                      >
-                        <Bookmark className={`h-4 w-4 ${isFavorited ? 'fill-current' : ''}`} />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={handleShare}
-                        title="Share profile"
-                        aria-label="Share profile"
-                        className="h-11 w-11 rounded-lg border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shadow-none cursor-pointer shrink-0"
-                      >
-                        <Share2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Primary navigation */}
-          <div className="pt-6">
-            <SidebarNav />
-          </div>
+        <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
+          <AppSidebar />
         </aside>
 
-        {/* =========================================================================
-            CENTER COLUMN (lg:col-span-6, full width on mobile)
-            Starts directly from the feed section (Creative Work) on desktop!
-            On mobile, shows clean mobile header card since sidebar is hidden.
-           ========================================================================= */}
-        <main className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto flex flex-col pb-16">
-          {/* Mobile-Only Creator Header Card (Hidden on Desktop) */}
-          <section className="lg:hidden pt-2 pb-5 border-b border-[#DADDE1] dark:border-[#2f3032]">
-            <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 border-2 border-gray-200/80 dark:border-gray-800 shadow-2xs flex items-center justify-center mb-2.5 relative">
-                <img
-                  src={getAvatarUrl(creator.avatar)}
-                  alt={creator.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                <h1 className="text-xl font-bold text-gray-950 dark:text-gray-100 tracking-tight leading-tight">
-                  {creator.name}
-                </h1>
-                {isVerifiedLive && (
-                  <VerifiedBadge
-                    size="md"
-                    expiresAt={creator.verificationSubscription?.expiresAt}
-                    showTooltip={false}
-                  />
-                )}
-              </div>
-
-              <p className="text-xs text-gray-500 dark:text-gray-400 font-medium capitalize mt-0.5">
-                {categoryLabel ? `${categoryLabel} Specialist` : 'Creative Specialist'}
-              </p>
-
-              {creator.bio && (
-                <p className="mt-2.5 text-xs text-gray-700 dark:text-gray-300 leading-relaxed max-w-md">
-                  {creator.bio}
-                </p>
-              )}
-
-              {/* Mobile Actions */}
-              <div className="mt-4 flex items-center justify-center gap-2 flex-wrap w-full">
-                {isOwner ? (
-                  <Button
-                    onClick={() => setIsEditProfileOpen(true)}
-                    className="h-[56px] px-5 rounded-[10px] border border-[#9747FF] text-[#9747FF] bg-white dark:bg-transparent hover:bg-[#9747FF]/10 text-[16px] font-semibold shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <Pencil className="mr-1.5 h-3.5 w-3.5 text-[#9747FF]" />
-                    Edit profile
-                  </Button>
+        <main className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto flex flex-col pb-16 px-1 lg:px-0">
+          {/* Who they are */}
+          <section className="flex flex-col items-center text-center pt-4" data-testid="profile-header">
+            <div className="relative">
+              <span className="w-[88px] h-[88px] rounded-full overflow-hidden bg-gray-200/70 dark:bg-gray-800 flex items-center justify-center">
+                {creator.avatar ? (
+                  <img src={getAvatarUrl(creator.avatar)} alt="" className="w-full h-full object-cover" />
                 ) : (
-                  <>
-                    <Button
-                      onClick={() => (window.location.href = `/bookings?creator=${creator.id}`)}
-                      className="h-[56px] px-5 rounded-[10px] bg-[#9747FF] text-white hover:bg-[#8534f0] text-[16px] font-semibold shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      <Calendar className="h-3.5 w-3.5" />
-                      <span>Book creator</span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      asChild
-                      className="h-[56px] px-4 rounded-[10px] border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800/60 text-[16px] font-medium shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      <a href={`/messages?user=${creator.id}`}>
-                        <MessageSquare className="h-3.5 w-3.5 text-gray-600 dark:text-gray-300" />
-                        <span>Message</span>
-                      </a>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={handleShare}
-                      title="Share profile"
-                      className="h-11 w-11 rounded-full border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-[#9747FF] hover:border-[#9747FF] dark:hover:border-[#9747FF] cursor-pointer"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </>
+                  <span className="text-[30px] font-semibold text-gray-600 dark:text-gray-300">{creatorDisplayName[0]?.toUpperCase()}</span>
                 )}
-              </div>
+              </span>
+              {isOwner && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                    aria-label="Change photo"
+                    className="absolute -bottom-1 -right-1 w-[36px] h-[36px] rounded-full bg-[#9747FF] text-white flex items-center justify-center border-[3px] border-gray-50 dark:border-[#121212] hover:bg-[#8534f0] cursor-pointer disabled:opacity-60"
+                  >
+                    {isUploading ? <Spinner size="xs" variant="white" /> : <Camera size={16} color="currentColor" variant="Linear" />}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleAvatar(file);
+                    }}
+                  />
+                </>
+              )}
             </div>
+
+            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-gray-50 flex items-center justify-center gap-1.5 leading-tight">
+              <span>{creatorDisplayName}</span>
+              {isVerifiedLive && <VerifiedBadge size="lg" expiresAt={creator.verificationSubscription?.expiresAt} showTooltip={false} />}
+            </h1>
+            {categoryText && <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">{categoryText}</p>}
+
+            {(ratingCount > 0 || locationText) && (
+              <p className="mt-2 flex items-center justify-center flex-wrap gap-x-3 gap-y-1 text-[14px] text-gray-500 dark:text-gray-400">
+                {ratingCount > 0 && (
+                  <span className="inline-flex items-center gap-1" data-testid="profile-rating">
+                    <Star1 size={16} color="currentColor" variant="Bold" className="text-amber-400" />
+                    <span className="font-medium text-[#111827] dark:text-gray-100">{ratingAverage.toFixed(1)}</span>
+                    <span>({ratingCount})</span>
+                  </span>
+                )}
+                {locationText && (
+                  <span className="inline-flex items-center gap-1 min-w-0">
+                    <Location size={16} color="currentColor" variant="Linear" className="shrink-0" />
+                    <span className="truncate max-w-[220px]">{locationText}</span>
+                  </span>
+                )}
+              </p>
+            )}
+
+            {creator.bio && (
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-line break-words">{creator.bio}</p>
+            )}
+
+            {(creator.skills || []).length > 0 && (
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {(creator.skills || []).map((skill) => (
+                  <span key={skill} className="h-[30px] px-3 inline-flex items-center rounded-full border border-[#d5d8dd] dark:border-[#2f3032] text-[13px] text-[#111827] dark:text-gray-200">
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Actions */}
+            {isOwner ? (
+              <div className="mt-6 w-full flex flex-col gap-2">
+                {!isVerifiedLive && creator.role === 'creator' && (
+                  <button type="button" onClick={() => setShowVerify(true)} className={PRIMARY_BUTTON} data-testid="get-verified">
+                    Get verified
+                  </button>
+                )}
+                <button type="button" onClick={openEdit} className={SECONDARY_BUTTON} data-testid="edit-profile">
+                  Edit profile
+                </button>
+              </div>
+            ) : (
+              <div className="mt-6 w-full">
+                <a
+                  href={currentUser ? bookHref : `/login?redirect=${encodeURIComponent(bookHref)}`}
+                  className={PRIMARY_BUTTON}
+                  data-testid="book-creator"
+                >
+                  Book {creator.firstName || 'creator'}
+                </a>
+                <nav aria-label="Profile actions" className="mt-2 grid grid-cols-3 gap-1">
+                  <IconAction
+                    icon={<Messages2 size={26} color="currentColor" variant="Linear" />}
+                    label="Message"
+                    href={currentUser ? messageHref : `/login?redirect=${encodeURIComponent(messageHref)}`}
+                    testId="message-creator"
+                  />
+                  <IconAction
+                    icon={
+                      isFavorited ? <ArchiveTick size={26} color="currentColor" variant="Bold" /> : <Archive size={26} color="currentColor" variant="Linear" />
+                    }
+                    label={isFavorited ? 'Saved' : 'Save'}
+                    onClick={handleToggleFavorite}
+                    pressed={isFavorited}
+                    testId="save-creator"
+                  />
+                  <IconAction icon={<Share size={26} color="currentColor" variant="Linear" />} label="Share" onClick={handleShare} testId="share-creator" />
+                </nav>
+              </div>
+            )}
           </section>
 
-          {/* CREATIVE WORK (POSTS STREAM) - On desktop starts directly from here! */}
-          <section className="pt-2 pb-4">
-            <div className="flex items-center justify-between pb-3 px-1 sm:px-0">
-              <h2 className="text-base font-bold text-gray-950 dark:text-gray-100 tracking-tight">
-                Creative work
-              </h2>
-              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                {posts.length} {posts.length === 1 ? 'post' : 'posts'}
-              </span>
+          {/* Work */}
+          <section className="pt-8">
+            <div className="flex items-baseline justify-between pb-2 border-b border-[#e5e7eb] dark:border-[#2a2b2d]">
+              <h2 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50 pb-2">Work</h2>
+              {posts.length > 0 && <span className="text-[13px] text-gray-500 dark:text-gray-400">{posts.length}</span>}
             </div>
-
             {isLoadingPosts ? (
-              <div className="py-16 flex justify-center items-center">
+              <div className="py-16 flex justify-center">
                 <Spinner size="md" variant="primary" />
               </div>
             ) : posts.length === 0 ? (
-              <div className="py-12 px-4 text-center text-gray-500 dark:text-gray-400 text-xs sm:text-sm">
-                <p className="font-semibold text-gray-800 dark:text-gray-200">No work shared yet.</p>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                  {isOwner
-                    ? 'Share your first piece to showcase your work.'
-                    : "This creator hasn't published any work to their feed yet."}
-                </p>
+              <div className="py-12 flex flex-col items-center text-center" data-testid="profile-empty">
+                <p className="text-[15px] text-gray-500 dark:text-gray-400">No posts yet</p>
                 {isOwner && (
-                  <Button
-                    onClick={() => (window.location.href = '/home')}
-                    className="mt-4 bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] rounded-[10px] px-5 h-[56px] font-semibold shadow-2xs cursor-pointer"
-                  >
-                    Create post
-                  </Button>
+                  <a href="/home" className={cn(SECONDARY_BUTTON, 'mt-4 w-auto px-6 h-[44px]')}>
+                    Create a post
+                  </a>
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032] -mx-3 sm:mx-0">
+              <div className="divide-y divide-[#e5e7eb] dark:divide-[#2a2b2d] -mx-3 sm:mx-0">
                 {posts.map((post) => (
-                  <SocialFeedCard
-                    key={post._id}
-                    post={post}
-                    onPostUpdated={handlePostUpdated}
-                    onPostDeleted={() => {
-                      setPosts(prev => prev.filter(p => p._id !== post._id && (p as any).serviceId !== post._id));
-                      setCreator(prev => prev ? {
-                        ...prev,
-                        services: ((prev as any).services || []).filter((s: any) => (s._id || s.id) !== post._id && (s._id || s.id) !== post.serviceId)
-                      } : prev);
-                    }}
-                  />
+                  <SocialFeedCard key={post._id} post={post} onPostUpdated={handlePostUpdated} onPostDeleted={() => removePost(post._id)} />
                 ))}
               </div>
             )}
           </section>
         </main>
 
-        {/* =========================================================================
-            RIGHT COLUMN (lg:col-span-3, hidden on mobile/tablet)
-            Creator Services & Supporting Sidebar (Quiet, borderless, ash-gray dividers)
-           ========================================================================= */}
         <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
       </div>
 
-      {/* =========================================================================
-          MODALS & DIALOGS (Preserving all existing workflows)
-         ========================================================================= */}
-
-      {/* 1. Edit Profile Modal */}
-      <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit creator profile</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <div>
-              <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Bio</Label>
-              <Textarea
-                variant="line"
-                value={profileForm.bio}
-                onChange={(e) => setProfileForm((prev) => ({ ...prev, bio: e.target.value }))}
-                placeholder="A few words about your background, tools, and specialty..."
-                className="mt-1 resize-none"
-                rows={3}
-              />
-            </div>
-            <div>
-              <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Category</Label>
-              <Input
-                variant="line"
-                value={profileForm.category}
-                onChange={(e) => setProfileForm((prev) => ({ ...prev, category: e.target.value }))}
-                placeholder="e.g., Digital Art, Graphic Design"
-                className="mt-1 h-[56px] text-[16px]"
-              />
-            </div>
-            <div>
-              <Label className="text-[15px] font-medium text-gray-700 dark:text-gray-300">Skills (comma separated)</Label>
-              <Input
-                variant="line"
-                value={profileForm.skills.join(', ')}
-                onChange={(e) =>
-                  setProfileForm((prev) => ({
-                    ...prev,
-                    skills: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
-                  }))
-                }
-                placeholder="e.g., Photoshop, Blender, Figma"
-                className="mt-1 h-[56px] text-[16px]"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <Button
-                variant="outline"
-                onClick={() => setIsEditProfileOpen(false)}
-                className="min-h-[44px] text-[15px] rounded-[10px] dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800/60"
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleUpdateProfile}
-                className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px]"
-              >
-                Save changes
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 2. Verification Dialog */}
-      <Dialog open={showVerifyDialog} onOpenChange={setShowVerifyDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <BadgeCheck className="w-5 h-5 text-[#9747FF]" />
-              Creator verification
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 pt-2 text-xs text-gray-600 dark:text-gray-300">
-            <div className="space-y-2 pb-4 border-b border-[#DADDE1] dark:border-[#2f3032]">
-              <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm">Verified creator benefits</p>
-              <ul className="space-y-1.5 text-gray-600 dark:text-gray-400 list-disc list-inside">
-                <li>Distinct verification badge next to your name</li>
-                <li>Increased visibility and ranking across the platform</li>
-                <li>Priority placement in creative searches &amp; feed</li>
-              </ul>
-            </div>
-            <div className="flex justify-between items-center py-1">
-              <span className="text-gray-500 dark:text-gray-400">Monthly subscription</span>
-              <span className="font-bold text-gray-900 dark:text-gray-100 text-sm">$1.00 USDC / month</span>
-            </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <Button
-                variant="outline"
-                onClick={() => setShowVerifyDialog(false)}
-                className="min-h-[44px] text-[15px] rounded-[10px] dark:border-[#2f3032] dark:text-gray-300 dark:hover:bg-gray-800/60"
-              >
-                Cancel
-              </Button>
-              <Button
-                className="min-h-[44px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold rounded-[10px]"
-                disabled={isVerifying}
-                onClick={async () => {
-                  try {
-                    setIsVerifying(true);
-                    const result = await verificationService.subscribe();
-                    setCreator((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            isVerified: true,
-                            verificationSubscription: {
-                              active: true,
-                              subscribedAt: new Date().toISOString(),
-                              expiresAt: result.expiresAt,
-                              lastRenewalAt: new Date().toISOString(),
-                              autoRenew: true,
-                            },
-                          }
-                        : null
-                    );
-                    toast.success('Your profile is now verified.');
-                    setShowVerifyDialog(false);
-                  } catch (error: any) {
-                    toast.error(error.response?.data?.error || "We couldn't activate verification right now.");
-                  } finally {
-                    setIsVerifying(false);
-                  }
-                }}
-              >
-                {isVerifying ? (
-                  <Spinner size="sm" variant="white" />
-                ) : (
-                  'Pay 1.00 USDC and verify'
-                )}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 3. Cancel Verification Confirmation Modal (Type A: Centered Modal on both mobile & desktop) */}
-      <ConfirmationModal
-        isOpen={showCancelVerifyDialog}
-        onClose={() => !isVerifying && setShowCancelVerifyDialog(false)}
-        onConfirm={async () => {
-          try {
-            setIsVerifying(true);
-            await verificationService.cancel();
-            setCreator((prev) =>
-              prev ? { ...prev, isVerified: false, verificationSubscription: undefined } : null
-            );
-            toast.success('Verification cancelled.');
-            setShowCancelVerifyDialog(false);
-          } catch (error: any) {
-            toast.error(error.response?.data?.error || "Couldn't cancel verification right now.");
-          } finally {
-            setIsVerifying(false);
-          }
-        }}
-        title="Cancel verification?"
-        description="Your verification badge will be removed upon cancellation. You can subscribe again anytime."
-        confirmLabel="Cancel verification"
-        cancelLabel="Keep verified"
-        variant="destructive"
-        isLoading={isVerifying}
-      />
-
-      {/* 4. Full Image Lightbox */}
-      <ImageDialog open={!!selectedItem} onOpenChange={() => setSelectedItem(null)}>
-        <ImageDialogContent
-          className="max-w-none w-screen h-screen p-0 overflow-hidden bg-black/95 border-none rounded-none"
-          showCloseButton={false}
-        >
-          <ImageDialogTitle className="sr-only">Portfolio Image</ImageDialogTitle>
-          <ImageDialogDescription className="sr-only">
-            Full size portfolio image viewer
-          </ImageDialogDescription>
-          <button
-            onClick={() => setSelectedItem(null)}
-            className="absolute top-4 right-4 z-50 w-11 h-11 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors cursor-pointer"
-          >
-            ✕
+      {/* Edit profile */}
+      <ActionScreen
+        open={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        title="Edit profile"
+        busy={isBusy}
+        testId="edit-profile-screen"
+        footer={
+          <button type="button" onClick={handleUpdateProfile} disabled={isBusy} className={PRIMARY_BUTTON} data-testid="save-profile">
+            {isBusy ? <Spinner size="sm" variant="white" /> : 'Save'}
           </button>
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-4">
-            {selectedItem && (
-              <>
-                <img
-                  src={getImageUrl(selectedItem.image)}
-                  alt={selectedItem.title}
-                  className="max-h-[85vh] max-w-[90vw] object-contain"
-                />
-                {selectedItem.title && (
-                  <p className="text-white text-sm font-medium">{selectedItem.title}</p>
-                )}
-              </>
-            )}
-          </div>
-        </ImageDialogContent>
-      </ImageDialog>
+        }
+      >
+        <div className="flex flex-col gap-5">
+          {creator.role === 'creator' && (
+            <div>
+              <span className={LABEL}>Categories (up to 3)</span>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {CATEGORIES.map(([value, label]) => {
+                  const on = profileForm.categories.includes(value);
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => toggleCategory(value)}
+                      aria-pressed={on}
+                      className={cn(
+                        'h-[36px] px-3.5 rounded-full border text-[14px] cursor-pointer transition-colors',
+                        on
+                          ? 'bg-[#9747FF] border-[#9747FF] text-white'
+                          : 'border-[#d5d8dd] dark:border-[#2f3032] text-[#111827] dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.04]'
+                      )}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <label>
+            <span className="flex items-baseline justify-between">
+              <span className={LABEL}>Bio</span>
+              <span className="text-[12px] text-gray-400">{profileForm.bio.length}/500</span>
+            </span>
+            <textarea
+              value={profileForm.bio}
+              onChange={(e) => setProfileForm((p) => ({ ...p, bio: e.target.value }))}
+              maxLength={500}
+              rows={4}
+              className="w-full py-2 border-0 border-b border-gray-200 dark:border-[#2f3032] bg-transparent text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:border-[#9747FF] resize-none"
+            />
+          </label>
+          <label>
+            <span className={LABEL}>Skills</span>
+            <Input
+              variant="line"
+              value={profileForm.skills}
+              onChange={(e) => setProfileForm((p) => ({ ...p, skills: e.target.value }))}
+              placeholder="Photoshop, Blender, Figma"
+              className="h-[52px] text-[16px]"
+            />
+          </label>
+        </div>
+        {formError && <ErrorLine>{formError}</ErrorLine>}
+      </ActionScreen>
+
+      {/* Verification */}
+      <ActionScreen
+        open={showVerify}
+        onClose={() => {
+          setShowVerify(false);
+          setFormError('');
+        }}
+        title=""
+        center
+        busy={isBusy}
+        testId="verify-screen"
+        footer={
+          <button type="button" onClick={handleVerify} disabled={isBusy} className={PRIMARY_BUTTON} data-testid="confirm-verify">
+            {isBusy ? <Spinner size="sm" variant="white" /> : 'Pay 1 USDC'}
+          </button>
+        }
+      >
+        <div className="flex flex-col items-center text-center">
+          <span className="w-[88px] h-[88px] rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center">
+            <Verify size={40} color="currentColor" variant="Bold" />
+          </span>
+          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-gray-50">Get verified</p>
+          <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-gray-400">
+            A purple badge on your profile and more visibility. 1 USDC a month from your wallet.
+          </p>
+        </div>
+        {formError && <ErrorLine>{formError}</ErrorLine>}
+      </ActionScreen>
+
+      {/* Result */}
+      <ActionScreen
+        open={!!result}
+        onClose={() => setResult(null)}
+        title=""
+        center
+        footer={
+          <button type="button" onClick={() => setResult(null)} className={PRIMARY_BUTTON}>
+            Done
+          </button>
+        }
+      >
+        {result && <ResultView tone="success" title={result.title} line={result.line} />}
+      </ActionScreen>
     </div>
   );
 }

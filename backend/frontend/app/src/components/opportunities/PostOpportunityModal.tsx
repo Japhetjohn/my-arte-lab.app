@@ -16,7 +16,7 @@ interface PostOpportunityModalProps {
 }
 
 /** Categories and timings allowed by the Project model. */
-const CATEGORIES: Array<[string, string]> = [
+export const CATEGORIES: Array<[string, string]> = [
   ['photography', 'Photography'],
   ['videography', 'Videography'],
   ['graphic_design', 'Graphic design'],
