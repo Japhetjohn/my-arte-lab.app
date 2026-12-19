@@ -76,6 +76,7 @@ const HAIRLINE = 'border-t border-[#e5e7eb] dark:border-[#2a2b2d]';
  */
 export function BookingCard({
   refId,
+  label,
   tone,
   statusLabel,
   title,
@@ -84,10 +85,14 @@ export function BookingCard({
   photoName,
   facts,
   titleHref,
+  onOpen,
   footer,
   headingLevel = 2,
+  testId = 'booking-card',
 }: {
-  refId: string;
+  refId?: string;
+  /** Header text in place of "ID {refId}" (e.g. a category). */
+  label?: React.ReactNode;
   tone: StatusTone;
   statusLabel: string;
   title: string;
@@ -97,21 +102,32 @@ export function BookingCard({
   photoName?: string;
   facts: Array<[string, React.ReactNode]>;
   titleHref?: string;
+  /** Makes the whole card open something (e.g. a details screen) instead of a link. */
+  onOpen?: () => void;
   footer?: React.ReactNode;
   headingLevel?: 1 | 2;
+  testId?: string;
 }) {
   const H = headingLevel === 1 ? 'h1' : 'h2';
   return (
-    <article className="relative" data-testid="booking-card">
+    <article className="relative" data-testid={testId}>
       <div className="flex items-center justify-between gap-3 h-[60px]">
-        <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">ID {refId}</span>
+        <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">{label ?? `ID ${refId}`}</span>
         <StatusPill tone={tone} label={statusLabel} />
       </div>
       <div className={cn(HAIRLINE, 'py-4 flex items-start gap-4')}>
         <Thumb src={photo} name={photoName || (typeof person === 'string' ? person : title)} />
         <div className="flex-1 min-w-0">
           <H className="text-[18px] leading-snug font-semibold text-[#111827] dark:text-gray-50 line-clamp-2 break-words">
-            {titleHref ? (
+            {onOpen ? (
+              <button
+                type="button"
+                onClick={onOpen}
+                className="text-left cursor-pointer outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[12px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40"
+              >
+                {title}
+              </button>
+            ) : titleHref ? (
               <a
                 href={titleHref}
                 className="outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[12px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40"

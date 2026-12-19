@@ -246,7 +246,10 @@ class ProjectService {
         throw new ErrorHandler('Project not found', 404);
       }
 
-      if (project.status !== 'delivered' && project.status !== 'completed') {
+      if (project.status === 'completed' || project.paymentStatus === 'released') {
+        throw new ErrorHandler('Payment for this project was already released', 409);
+      }
+      if (project.status !== 'delivered') {
         throw new ErrorHandler('Project must be delivered before releasing funds', 400);
       }
 
@@ -265,6 +268,20 @@ class ProjectService {
       // Use stored fee info or calculate on the fly
       const platformFee = project.platformFee || (projectAmount * project.platformCommission) / 100;
       const creatorAmount = project.creatorAmount || (projectAmount - platformFee);
+
+      // Claim the release before moving money: only a delivered, unreleased project moves to completed,
+      // so a repeated or concurrent release can never pay the creator twice.
+      const claimed = await Project.findOneAndUpdate(
+        { _id: project._id, status: 'delivered', paymentStatus: { $ne: 'released' } },
+        { $set: { status: 'completed', paymentStatus: 'released', completedAt: new Date() } },
+        { session, new: true }
+      );
+      if (!claimed) {
+        throw new ErrorHandler('Payment for this project was already released', 409);
+      }
+      project.status = claimed.status;
+      project.paymentStatus = claimed.paymentStatus;
+      project.completedAt = claimed.completedAt;
 
       const creator = await User.findById(project.selectedCreatorId._id).session(session);
 

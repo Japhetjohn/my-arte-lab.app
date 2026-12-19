@@ -93,6 +93,7 @@ const projectSchema = new mongoose.Schema({
   },
 
   paidAt: Date,
+  completedAt: Date,
   lastSubmissionDate: Date,
 
   platformCommission: {

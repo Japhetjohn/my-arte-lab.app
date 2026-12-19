@@ -1,18 +1,16 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth, api } from '@/contexts/AuthContext';
 import { projectService } from '@/lib/api';
 import { PostOpportunityModal } from '@/components/opportunities/PostOpportunityModal';
 import { ApplyOpportunityModal } from '@/components/opportunities/ApplyOpportunityModal';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { useSEO } from '@/hooks/useSEO';
-import { toast } from '@/components/ui/sonner';
 import { cn } from '@/lib/utils';
 import { formatCategory } from '@/lib/formatCategory';
 import { timeAgo } from '@/lib/homeFeed';
+import { formatMoney, type StatusTone } from '@/lib/bookingStatus';
 import {
-  APPLICATION_STATE_LABEL,
-  applicationNextStep,
   applicationState,
   availableSorts,
   budgetLabel,
@@ -21,29 +19,26 @@ import {
   clientName,
   deadlineInfo,
   filterOpportunities,
-  projectStatusLabel,
   proposalCount,
   timelineLabel,
   apiErrorMessage,
-  type ApplicationState,
   type OpportunitySort,
 } from '@/lib/opportunities';
 import type { Project, ProjectApplication } from '@/types';
-import { Plus, Search, X, Users, MessageSquare, ExternalLink, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { Link21, Messages2 } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { AppSidebar } from '@/components/layout/Rail';
-
-const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-60 disabled:cursor-not-allowed';
-const PRIMARY_BUTTON = `${BUTTON_BASE} bg-[#9747FF] hover:bg-[#8534f0] text-white`;
-const SECONDARY_BUTTON = `${BUTTON_BASE} border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05]`;
-const FIELD_CLASS =
-  'w-full h-[48px] rounded-[10px] border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#121212] text-[16px] text-gray-900 dark:text-gray-100 outline-none focus:border-[#9747FF] focus:ring-[3px] focus:ring-[#9747FF]/20';
-const STATUS_PILL =
-  'inline-flex items-center h-6 px-2 rounded-md text-[12px] font-semibold border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300';
+import { ActionScreen, Avatar, BookingCard, ErrorLine, MenuRow, ResultView, type ResultTone } from '@/components/booking/BookingScreen';
+import { CARD_PRIMARY, CARD_SECONDARY, PRIMARY_BUTTON } from '@/components/booking/bookingStyles';
 
 const projectIdOf = (app: ProjectApplication) =>
   typeof app.projectId === 'object' && app.projectId ? String(app.projectId._id) : String(app.projectId || '');
+
+const personName = (p?: { name?: string; firstName?: string; lastName?: string } | null) =>
+  p?.name || `${p?.firstName || ''} ${p?.lastName || ''}`.trim();
 
 /** Read ?q=, ?category= and ?sort= so a filtered list can be shared or refreshed. */
 function readParams() {
@@ -56,40 +51,46 @@ function readParams() {
   };
 }
 
-function ClientAvatar({ src, name }: { src?: string; name: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) {
-    return (
-      <span
-        aria-hidden="true"
-        className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-[13px] font-semibold flex items-center justify-center shrink-0"
-      >
-        {name.charAt(0).toUpperCase()}
-      </span>
-    );
-  }
-  return (
-    <img
-      src={getAvatarUrl(src)}
-      alt=""
-      onError={() => setFailed(true)}
-      className="w-8 h-8 rounded-full object-cover border border-[#DADDE1] dark:border-[#2f3032] shrink-0"
-    />
-  );
+/** A client's own post, in a word and a colour. */
+const POST_STATUS: Record<string, [string, StatusTone]> = {
+  open: ['Open', 'action'],
+  in_review: ['In review', 'waiting'],
+  awaiting_payment: ['Payment needed', 'action'],
+  in_progress: ['In progress', 'waiting'],
+  delivered: ['Ready for review', 'action'],
+  completed: ['Completed', 'done'],
+  cancelled: ['Cancelled', 'stopped'],
+};
+
+/** A creator's proposal, following the project once it is accepted. */
+function proposalStatus(app: ProjectApplication, projectStatus?: string): [string, StatusTone] {
+  const state = applicationState(app.status, projectStatus);
+  if (state === 'submitted') return ['Sent', 'waiting'];
+  if (state === 'declined') return ['Not selected', 'stopped'];
+  if (state === 'withdrawn') return ['Withdrawn', 'stopped'];
+  if (state === 'closed') return ['Closed', 'stopped'];
+  if (projectStatus === 'awaiting_payment') return ['Awaiting payment', 'waiting'];
+  if (projectStatus === 'in_progress') return ['In progress', 'action'];
+  if (projectStatus === 'delivered') return ['Delivered', 'waiting'];
+  if (projectStatus === 'completed') return ['Completed', 'done'];
+  if (projectStatus === 'cancelled') return ['Cancelled', 'stopped'];
+  return ['Accepted', 'done'];
 }
 
-function StatePill({ state }: { state: ApplicationState }) {
-  return (
-    <span
-      className={cn(
-        STATUS_PILL,
-        state === 'accepted' && 'border-[#9747FF]/40 text-[#9747FF] dark:text-[#b98aff]'
-      )}
-    >
-      {APPLICATION_STATE_LABEL[state]}
-    </span>
-  );
+/** Deadline as a short date ("23 Dec"), or "Passed". */
+function shortDeadline(deadline?: string): string | null {
+  const info = deadlineInfo(deadline);
+  if (!info || !deadline) return null;
+  if (info.passed) return 'Passed';
+  return new Date(deadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
+
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="flex items-center justify-between gap-3 min-h-[48px] text-[15px]">
+    <span className="text-gray-500 dark:text-gray-400 shrink-0">{label}</span>
+    <span className="min-w-0 text-right font-medium text-[#111827] dark:text-gray-100">{children}</span>
+  </div>
+);
 
 export function Projects() {
   const { user } = useAuth();
@@ -103,7 +104,6 @@ export function Projects() {
     canonical: '/projects',
   });
 
-  // State
   const [activeTab, setActiveTab] = useState<'my' | 'explore'>(isClient ? 'my' : 'explore');
   const [exploreProjects, setExploreProjects] = useState<Project[]>([]);
   const [exploreError, setExploreError] = useState(false);
@@ -117,22 +117,28 @@ export function Projects() {
   const [selectedCategory, setSelectedCategory] = useState(initial.category);
   const [sort, setSort] = useState<OpportunitySort>(initial.sort);
 
-  // Explore: which opportunity has its details open
-  const [detailsOpenId, setDetailsOpenId] = useState<string | null>(null);
-
-  // Modals
+  // Screens
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
-  const [selectedProjectForApply, setSelectedProjectForApply] = useState<Project | null>(null);
+  const [applyProject, setApplyProject] = useState<Project | null>(null);
+  const [detailsProject, setDetailsProject] = useState<Project | null>(null);
+  const [proposalsProject, setProposalsProject] = useState<Project | null>(null);
+  const [fundProject, setFundProject] = useState<Project | null>(null);
+  const [approveProject, setApproveProject] = useState<Project | null>(null);
+  const [submitProject, setSubmitProject] = useState<Project | null>(null);
+  const [result, setResult] = useState<{ tone: ResultTone; title: string; line?: string } | null>(null);
 
-  // Expanded project applications review state (for clients)
-  const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null);
+  // Proposals for the client's posts
   const [projectApplications, setProjectApplications] = useState<Record<string, ProjectApplication[]>>({});
   const [loadingApplicationsFor, setLoadingApplicationsFor] = useState<string | null>(null);
 
   // Action states
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [acceptingApplicationId, setAcceptingApplicationId] = useState<string | null>(null);
-  const [payingProjectId, setPayingProjectId] = useState<string | null>(null);
-  const [releasingProjectId, setReleasingProjectId] = useState<string | null>(null);
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [isLoadingWallet, setIsLoadingWallet] = useState(false);
+  const [workLink, setWorkLink] = useState('');
+  const [workNote, setWorkNote] = useState('');
 
   // Load all open opportunities once; search, category and sort run on this list.
   const fetchExploreProjects = useCallback(async () => {
@@ -146,7 +152,7 @@ export function Projects() {
     }
   }, []);
 
-  // Load user's posted projects or applications
+  // The client's posts; for creators, the projects they were hired for (my/posted returns both) and their proposals.
   const fetchUserData = useCallback(async () => {
     if (!user) return;
     try {
@@ -168,9 +174,7 @@ export function Projects() {
 
   useEffect(() => {
     setIsLoading(true);
-    Promise.all([fetchExploreProjects(), fetchUserData()]).finally(() => {
-      setIsLoading(false);
-    });
+    Promise.all([fetchExploreProjects(), fetchUserData()]).finally(() => setIsLoading(false));
   }, [fetchExploreProjects, fetchUserData]);
 
   const retryExplore = () => {
@@ -188,12 +192,19 @@ export function Projects() {
   );
   const hasFilters = !!searchQuery.trim() || !!selectedCategory;
 
-  /** The signed-in creator's application for each project, so cards show its state instead of Apply. */
+  /** The signed-in creator's proposal for each project, so cards show its state instead of Submit proposal. */
   const applicationByProject = useMemo(() => {
     const map = new Map<string, ProjectApplication>();
     myApplications.forEach((a) => map.set(projectIdOf(a), a));
     return map;
   }, [myApplications]);
+  /** Full project records (client populated) for projects this creator was hired for. */
+  const hiredById = useMemo(() => {
+    const map = new Map<string, Project>();
+    myProjects.forEach((p) => map.set(String(p._id), p));
+    return map;
+  }, [myProjects]);
+  const clientPosts = useMemo(() => myProjects.filter((p) => clientIdOf(p) === userId), [myProjects, userId]);
 
   // Keep the URL in step with the filters (replaceState: no extra history entries).
   useEffect(() => {
@@ -216,655 +227,737 @@ export function Projects() {
   };
 
   const showMyTab = () => {
+    setDetailsProject(null);
     setActiveTab('my');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Expand / collapse applications for an opportunity
-  const toggleViewApplications = async (projectId: string) => {
-    if (expandedProjectId === projectId) {
-      setExpandedProjectId(null);
-      return;
-    }
+  const done = (r: { tone: ResultTone; title: string; line?: string }) => {
+    setResult(r);
+    fetchUserData();
+    fetchExploreProjects();
+  };
 
-    setExpandedProjectId(projectId);
-    if (!projectApplications[projectId]) {
-      try {
-        setLoadingApplicationsFor(projectId);
-        const res = await projectService.getProjectApplications(projectId);
-        const apps = res.data?.data?.applications || [];
-        setProjectApplications((prev) => ({ ...prev, [projectId]: apps }));
-      } catch {
-        toast.error("Couldn't load proposals for this project.");
-      } finally {
-        setLoadingApplicationsFor(null);
-      }
+  const serverError = (err: unknown, fallback: string, offline: string) => {
+    const { message, reachedServer } = apiErrorMessage(err);
+    return reachedServer ? message || fallback : offline;
+  };
+
+  // ----- Client: proposals -----
+  const openProposals = async (project: Project) => {
+    setActionError('');
+    setProposalsProject(project);
+    try {
+      setLoadingApplicationsFor(project._id);
+      const res = await projectService.getProjectApplications(project._id);
+      setProjectApplications((prev) => ({ ...prev, [project._id]: res.data?.data?.applications || [] }));
+    } catch {
+      setActionError("Couldn't load proposals.");
+    } finally {
+      setLoadingApplicationsFor(null);
     }
   };
 
-  // Accept a creator's proposal
-  const handleAcceptProposal = async (applicationId: string, projectId: string) => {
+  const handleAcceptProposal = async (app: ProjectApplication) => {
     try {
-      setAcceptingApplicationId(applicationId);
-      const res = await projectService.updateApplicationStatus(applicationId, {
-        status: 'accepted',
-        reviewNotes: 'Accepted by client',
-      });
-      toast.success(res.data?.message || 'Proposal accepted! Next step: fund escrow to begin work.');
-      // Refresh applications and projects
-      const updatedApps = await projectService.getProjectApplications(projectId);
-      setProjectApplications((prev) => ({ ...prev, [projectId]: updatedApps.data?.data?.applications || [] }));
-      fetchUserData();
-    } catch (error) {
-      console.error('Error accepting proposal:', error);
-      toast.error(apiErrorMessage(error).message || 'Failed to accept proposal.');
+      setAcceptingApplicationId(app._id);
+      setActionError('');
+      await projectService.updateApplicationStatus(app._id, { status: 'accepted', reviewNotes: 'Accepted by client' });
+      setProposalsProject(null);
+      done({ tone: 'success', title: 'Proposal accepted', line: `Fund escrow so ${personName(app.creatorId).split(' ')[0] || 'the creator'} can start.` });
+    } catch (err) {
+      setActionError(serverError(err, 'The proposal was not accepted.', 'No connection. Nothing changed.'));
     } finally {
       setAcceptingApplicationId(null);
     }
   };
 
-  // Fund escrow for accepted project
-  const handlePayEscrow = async (projectId: string) => {
+  // ----- Client: fund escrow -----
+  // GET /wallet returns { data: { wallet: { availableBalance } } }. An unknown balance stays null (never shown as 0).
+  const openFunding = async (project: Project) => {
+    setActionError('');
+    setFundProject(project);
+    setIsLoadingWallet(true);
     try {
-      setPayingProjectId(projectId);
-      const res = await projectService.payProject(projectId);
-      toast.success(res.data?.message || 'Payment funded into escrow! Creator can now begin work.');
-      fetchUserData();
-    } catch (error) {
-      console.error('Error paying for project:', error);
-      toast.error(apiErrorMessage(error).message || 'Failed to fund escrow. Check your wallet balance.');
+      const res = await api.get('/wallet');
+      const avail = Number(res.data?.data?.wallet?.availableBalance);
+      setWalletBalance(Number.isFinite(avail) ? Math.floor(avail * 100) / 100 : null);
+    } catch {
+      setWalletBalance(null);
     } finally {
-      setPayingProjectId(null);
+      setIsLoadingWallet(false);
     }
   };
 
-  // Release escrow funds to creator upon satisfactory delivery
-  const handleReleaseFunds = async (projectId: string) => {
+  const handlePayEscrow = async () => {
+    if (!fundProject) return;
+    const amount = fundProject.acceptedAmount ?? fundProject.budget?.min;
     try {
-      setReleasingProjectId(projectId);
-      const res = await projectService.releaseProjectFunds(projectId);
-      toast.success(res.data?.message || 'Escrow funds successfully released to creator!');
-      fetchUserData();
-    } catch (error) {
-      console.error('Error releasing funds:', error);
-      toast.error(apiErrorMessage(error).message || 'Failed to release funds.');
+      setBusy(true);
+      setActionError('');
+      await projectService.payProject(fundProject._id);
+      setFundProject(null);
+      done({ tone: 'escrow', title: 'Payment held in escrow', line: `${formatMoney(amount, 'USDC')} is released when you approve the work.` });
+    } catch (err) {
+      setActionError(serverError(err, 'The payment was not made.', 'No connection. Nothing was paid.'));
     } finally {
-      setReleasingProjectId(null);
+      setBusy(false);
     }
   };
 
-  const tabClass = (active: boolean) =>
-    cn(
-      'flex-1 sm:flex-none min-h-[44px] px-4 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
-      active
-        ? 'bg-[#9747FF] text-white'
-        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
-    );
+  // ----- Client: approve and release -----
+  const handleRelease = async () => {
+    if (!approveProject) return;
+    const creatorFirst = personName(approveProject.selectedCreatorId).split(' ')[0] || 'The creator';
+    try {
+      setBusy(true);
+      setActionError('');
+      await projectService.releaseProjectFunds(approveProject._id);
+      setApproveProject(null);
+      done({ tone: 'success', title: 'Payment released', line: `${creatorFirst} has been paid.` });
+    } catch (err) {
+      setActionError(serverError(err, 'The payment was not released.', 'No connection. Nothing was released.'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  /** The one next action for an opportunity card, depending on who is looking. */
-  const renderCardAction = (project: Project) => {
-    const application = applicationByProject.get(String(project._id));
-    if (application) {
-      const state = applicationState(application.status, project.status);
+  // ----- Creator: send the work as a share link -----
+  const handleSubmitWork = async () => {
+    if (!submitProject) return;
+    const link = workLink.trim();
+    if (!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(link)) {
+      setActionError('Paste a link that starts with https://');
+      return;
+    }
+    try {
+      setBusy(true);
+      setActionError('');
+      await projectService.submitDeliverable(submitProject._id, { url: link, message: workNote.trim() || undefined });
+      const client = clientName(submitProject).split(' ')[0] || 'The client';
+      setSubmitProject(null);
+      setWorkLink('');
+      setWorkNote('');
+      done({ tone: 'success', title: 'Work sent', line: `${client} reviews it next.` });
+    } catch (err) {
+      setActionError(serverError(err, 'Your work was not sent.', 'No connection. Your work was not sent.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ----- Cards -----
+
+  /** The next step for an open opportunity, depending on who is looking. */
+  const exploreAction = (project: Project, full = false) => {
+    const btn = full ? PRIMARY_BUTTON : CARD_PRIMARY;
+    const sec = full ? PRIMARY_BUTTON : CARD_SECONDARY;
+    if (applicationByProject.get(String(project._id))) {
       return (
-        <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
-          <span className="sr-only">Your proposal:</span>
-          <StatePill state={state} />
-          <button type="button" onClick={showMyTab} className={cn(SECONDARY_BUTTON, 'flex-1 sm:flex-none')}>
-            View proposal
-          </button>
-        </div>
+        <button type="button" onClick={showMyTab} className={sec}>
+          View proposal
+        </button>
       );
     }
     if (user && clientIdOf(project) === userId) {
       return (
-        <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
-          <span className="text-[14px] text-gray-500 dark:text-gray-400">You posted this</span>
-          <button type="button" onClick={showMyTab} className={cn(SECONDARY_BUTTON, 'flex-1 sm:flex-none')}>
-            Manage
-          </button>
-        </div>
+        <button type="button" onClick={showMyTab} className={sec}>
+          Manage
+        </button>
       );
     }
     if (!user) {
       return (
-        <button type="button" onClick={goToLogin} className={cn(PRIMARY_BUTTON, 'flex-1 sm:flex-none')}>
+        <button type="button" onClick={goToLogin} className={btn}>
           Log in to apply
         </button>
       );
     }
+    if (isClient) return null;
     return (
       <button
         type="button"
-        onClick={() => setSelectedProjectForApply(project)}
-        className={cn(PRIMARY_BUTTON, 'flex-1 sm:flex-none')}
+        onClick={() => {
+          setDetailsProject(null);
+          setApplyProject(project);
+        }}
+        className={btn}
       >
         Submit proposal
       </button>
     );
   };
 
+  const factsFor = (project: Project, priceLabel = 'Budget', price?: string): Array<[string, React.ReactNode]> => {
+    const deadline = shortDeadline(project.deadline);
+    return [
+      [priceLabel, price ?? budgetLabel(project.budget)],
+      deadline ? ['Deadline', deadline] : ['Timing', timelineLabel(project.timeline) || 'Flexible'],
+    ];
+  };
+
+  const renderExplore = (project: Project) => {
+    const id = String(project._id);
+    const app = applicationByProject.get(id);
+    const mine = user && clientIdOf(project) === userId;
+    const [label, tone]: [string, StatusTone] = app ? proposalStatus(app, project.status) : mine ? ['Your post', 'waiting'] : ['Open', 'action'];
+    const action = exploreAction(project);
+    return (
+      <li key={id}>
+        <BookingCard
+          testId="opportunity-card"
+          label={formatCategory(project.category)}
+          tone={tone}
+          statusLabel={label}
+          title={project.title}
+          person={clientName(project)}
+          photo={project.clientId?.avatar ? getAvatarUrl(project.clientId.avatar) : undefined}
+          photoName={clientName(project)}
+          facts={factsFor(project)}
+          onOpen={() => setDetailsProject(project)}
+          footer={
+            <div className={cn('grid gap-3', action ? 'grid-cols-2' : 'grid-cols-1')}>
+              <button type="button" onClick={() => setDetailsProject(project)} className={CARD_SECONDARY}>
+                Details
+              </button>
+              {action}
+            </div>
+          }
+        />
+      </li>
+    );
+  };
+
+  const renderPost = (project: Project) => {
+    const [label, tone] = POST_STATUS[project.status] || [formatCategory(project.status), 'stopped' as StatusTone];
+    const creator = personName(project.selectedCreatorId);
+    const count = proposalCount(project);
+    const hired = !!project.acceptedAmount;
+    const proposalsBtn = (cls: string) => (
+      <button type="button" onClick={() => openProposals(project)} className={cls}>
+        Proposals ({count})
+      </button>
+    );
+    let footer: React.ReactNode;
+    if (project.status === 'awaiting_payment') {
+      footer = (
+        <div className="grid grid-cols-2 gap-3">
+          {proposalsBtn(CARD_SECONDARY)}
+          <button type="button" onClick={() => openFunding(project)} className={CARD_PRIMARY} data-testid="fund-escrow">
+            Fund escrow
+          </button>
+        </div>
+      );
+    } else if (project.status === 'delivered') {
+      footer = (
+        <div className="grid grid-cols-2 gap-3">
+          <a href={`/messages?user=${project.selectedCreatorId?._id || ''}`} className={CARD_SECONDARY}>
+            Message
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              setActionError('');
+              setApproveProject(project);
+            }}
+            className={CARD_PRIMARY}
+          >
+            Review work
+          </button>
+        </div>
+      );
+    } else if (project.status === 'open') {
+      footer = <div className="grid grid-cols-1">{proposalsBtn(CARD_PRIMARY)}</div>;
+    } else if (project.selectedCreatorId?._id) {
+      footer = (
+        <div className="flex justify-end">
+          <a href={`/messages?user=${project.selectedCreatorId._id}`} className={CARD_PRIMARY}>
+            Message {creator.split(' ')[0] || 'creator'}
+          </a>
+        </div>
+      );
+    }
+    return (
+      <li key={project._id}>
+        <BookingCard
+          testId="my-post"
+          label={formatCategory(project.category)}
+          tone={tone}
+          statusLabel={label}
+          title={project.title}
+          person={creator || `${count} ${count === 1 ? 'proposal' : 'proposals'}`}
+          photo={project.selectedCreatorId?.avatar ? getAvatarUrl(project.selectedCreatorId.avatar) : undefined}
+          photoName={creator || project.title}
+          facts={factsFor(project, hired ? 'You pay' : 'Budget', hired ? formatMoney(project.acceptedAmount, 'USDC') : undefined)}
+          onOpen={() => setDetailsProject(project)}
+          footer={footer}
+        />
+      </li>
+    );
+  };
+
+  const renderProposal = (app: ProjectApplication) => {
+    const ref = typeof app.projectId === 'object' ? app.projectId : null;
+    const proj = (ref && hiredById.get(String(ref._id))) || ref;
+    const [label, tone] = proposalStatus(app, proj?.status);
+    const clientId = proj ? clientIdOf(proj) : '';
+    const client = proj ? clientName(proj) : '';
+    const canSubmit = app.status === 'accepted' && proj?.status === 'in_progress';
+    const message = clientId ? (
+      <a href={`/messages?user=${clientId}`} className={canSubmit ? CARD_SECONDARY : CARD_PRIMARY}>
+        {canSubmit ? 'Message' : `Message ${client.split(' ')[0] || 'client'}`}
+      </a>
+    ) : null;
+    return (
+      <li key={app._id}>
+        <BookingCard
+          testId="my-proposal"
+          label={proj ? formatCategory(proj.category) : 'Proposal'}
+          tone={tone}
+          statusLabel={label}
+          title={proj?.title || 'Opportunity no longer available'}
+          person={client || (app.createdAt ? `Sent ${timeAgo(app.createdAt)}` : 'Client')}
+          photo={proj && typeof proj.clientId === 'object' && proj.clientId?.avatar ? getAvatarUrl(proj.clientId.avatar) : undefined}
+          photoName={client || proj?.title}
+          facts={[
+            ['Your quote', formatMoney(app.proposedBudget?.amount, app.proposedBudget?.currency || 'USDC')],
+            ['Turnaround', app.proposedTimeline],
+          ]}
+          onOpen={proj ? () => setDetailsProject(proj as Project) : undefined}
+          footer={
+            canSubmit ? (
+              <div className="grid grid-cols-2 gap-3">
+                {message}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionError('');
+                    setSubmitProject(proj as Project);
+                  }}
+                  className={CARD_PRIMARY}
+                >
+                  Submit work
+                </button>
+              </div>
+            ) : message ? (
+              <div className="flex justify-end">{message}</div>
+            ) : undefined
+          }
+        />
+      </li>
+    );
+  };
+
+  const empty = (title: string, action?: React.ReactNode) => (
+    <div className="py-20 text-center">
+      <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">{title}</p>
+      {action && <div className="mt-5 max-w-[260px] mx-auto">{action}</div>}
+    </div>
+  );
+
+  const LIST = 'flex flex-col divide-y divide-[#e5e7eb] dark:divide-[#2a2b2d]';
+  const tabBtn = (active: boolean) =>
+    cn(
+      'h-[40px] px-4 rounded-full text-[15px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
+      active ? 'bg-[#9747FF] text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
+    );
+
+  const d = detailsProject;
+  const dApp = d ? applicationByProject.get(String(d._id)) : undefined;
+  const fundAmount = fundProject ? fundProject.acceptedAmount ?? fundProject.budget?.min : 0;
+  const short = walletBalance !== null && fundAmount !== undefined && walletBalance < fundAmount;
+  const deliveredLink = approveProject?.attachments?.length ? approveProject.attachments[approveProject.attachments.length - 1].url : '';
+  const proposals = proposalsProject ? projectApplications[proposalsProject._id] || [] : [];
+
   return (
     <div className="w-full relative">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT: profile summary & primary navigation */}
         <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
           <AppSidebar />
         </aside>
 
-        {/* CENTRE: tabs, filters, opportunity list and proposal reviews */}
-        <section aria-label="Opportunities" className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-[680px] mx-auto flex flex-col pb-16">
-          {/* Header */}
-          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-t-xl px-4 pt-4 pb-3">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h1 className="text-[22px] sm:text-[24px] font-bold text-gray-900 dark:text-gray-100">Opportunities</h1>
-                <p className="text-[15px] text-gray-500 dark:text-gray-400 mt-0.5">
-                  {isClient
-                    ? 'Post a project, compare proposals and hire with escrow.'
-                    : 'Paid projects from clients. Send a proposal to the ones that fit your work.'}
-                </p>
-              </div>
+        <section aria-label="Opportunities" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto px-1 lg:px-0 pb-16 flex flex-col">
+          {/* Title + post */}
+          <div className="flex items-center justify-between gap-3 pt-2">
+            <h1 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50 lg:text-[30px] lg:font-normal">Opportunities</h1>
+            {!isCreator && (
               <button
                 type="button"
                 onClick={() => (user ? setIsPostModalOpen(true) : goToLogin())}
-                className={cn(isClient ? PRIMARY_BUTTON : SECONDARY_BUTTON, 'shrink-0')}
+                className="h-[40px] px-4 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
               >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-                Post opportunity
+                Post
               </button>
-            </div>
-
-            {/* Tabs */}
-            <div role="group" aria-label="Opportunities view" className="flex items-center gap-2 mt-4 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
-              <button
-                type="button"
-                aria-pressed={activeTab === 'explore'}
-                onClick={() => setActiveTab('explore')}
-                className={tabClass(activeTab === 'explore')}
-              >
-                Open opportunities
-              </button>
-              {user && (
-                <button type="button" aria-pressed={activeTab === 'my'} onClick={() => setActiveTab('my')} className={tabClass(activeTab === 'my')}>
-                  {isClient ? `My posts (${myProjects.length})` : `My proposals (${myApplications.length})`}
-                </button>
-              )}
-            </div>
-
-            {/* Search, sort and category filters: only offered when there are opportunities to filter */}
-            {activeTab === 'explore' && !isLoading && !exploreError && exploreProjects.length > 0 && (
-              <div className="mt-3">
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <label className="relative flex-1 min-w-0">
-                    <span className="sr-only">Search opportunities</span>
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" aria-hidden="true" />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search by title, skill or client"
-                      className={cn(FIELD_CLASS, 'pl-11 pr-11 placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden')}
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        aria-label="Clear search"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
-                  </label>
-                  {sortOptions.length > 1 && (
-                    <label className="sm:w-[190px] shrink-0">
-                      <span className="sr-only">Sort opportunities</span>
-                      <select
-                        value={effectiveSort}
-                        onChange={(e) => setSort(e.target.value as OpportunitySort)}
-                        className={cn(FIELD_CLASS, 'px-4 cursor-pointer')}
-                      >
-                        {sortOptions.map((o) => (
-                          <option key={o.key} value={o.key}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
-
-                {categoryChips.length > 1 && (
-                  <div
-                    role="group"
-                    aria-label="Filter by category"
-                    className="mt-3 -mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar"
-                    style={{ scrollbarWidth: 'none' }}
-                  >
-                    {[{ slug: '', label: 'All', count: exploreProjects.length }, ...categoryChips].map((c) => {
-                      const active = selectedCategory === c.slug;
-                      return (
-                        <button
-                          key={c.slug || 'all'}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setSelectedCategory(active && c.slug ? '' : c.slug)}
-                          className={cn(
-                            'shrink-0 min-h-[40px] px-3.5 rounded-[10px] text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
-                            active
-                              ? 'bg-[#9747FF] text-white'
-                              : 'bg-gray-100 dark:bg-white/[0.06] text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
-                          )}
-                        >
-                          {c.label}{' '}
-                          <span className={cn('ml-0.5 tabular-nums', active ? 'text-white/80' : 'text-gray-500 dark:text-gray-400')}>{c.count}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="mt-2 flex items-center justify-between gap-3 min-h-[36px]">
-                  <p className="text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
-                    {results.length === exploreProjects.length
-                      ? `${exploreProjects.length} open ${exploreProjects.length === 1 ? 'opportunity' : 'opportunities'}`
-                      : `${results.length} of ${exploreProjects.length}`}
-                  </p>
-                  {hasFilters && (
-                    <button type="button" onClick={clearFilters} className="min-h-[36px] text-[14px] font-medium text-[#9747FF] hover:underline cursor-pointer">
-                      Clear filters
-                    </button>
-                  )}
-                </div>
-              </div>
             )}
           </div>
 
-          {/* List container */}
-          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-b sm:border-x border-[#DADDE1] dark:border-[#2f3032] sm:rounded-b-xl">
+          {/* Tabs */}
+          {user && (
+            <div role="group" aria-label="Opportunities view" className="mt-4 flex items-center gap-2">
+              <button type="button" aria-pressed={activeTab === 'explore'} onClick={() => setActiveTab('explore')} className={tabBtn(activeTab === 'explore')}>
+                Open
+              </button>
+              <button type="button" aria-pressed={activeTab === 'my'} onClick={() => setActiveTab('my')} className={tabBtn(activeTab === 'my')}>
+                {isClient ? 'My posts' : 'My proposals'}
+              </button>
+            </div>
+          )}
+
+          {/* Search and category: only when there are opportunities to filter */}
+          {activeTab === 'explore' && !isLoading && !exploreError && exploreProjects.length > 0 && (
+            <div className="mt-4">
+              <div className="flex items-center gap-3">
+                <label className="relative flex-1 min-w-0">
+                  <span className="sr-only">Search opportunities</span>
+                  <Search className="absolute left-0 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-gray-400 pointer-events-none" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search"
+                    className="w-full h-[48px] pl-7 pr-9 bg-transparent border-0 border-b border-gray-200 dark:border-[#2f3032] text-[16px] text-[#111827] dark:text-gray-100 placeholder:text-gray-400 outline-none focus:border-[#9747FF] [&::-webkit-search-cancel-button]:hidden"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                      className="absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </label>
+                {sortOptions.length > 1 && (
+                  <label className="shrink-0">
+                    <span className="sr-only">Sort opportunities</span>
+                    <select
+                      value={effectiveSort}
+                      onChange={(e) => setSort(e.target.value as OpportunitySort)}
+                      className="h-[48px] bg-transparent border-0 border-b border-gray-200 dark:border-[#2f3032] text-[15px] text-[#111827] dark:text-gray-100 outline-none cursor-pointer"
+                    >
+                      {sortOptions.map((o) => (
+                        <option key={o.key} value={o.key}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              {categoryChips.length > 1 && (
+                <div role="group" aria-label="Filter by category" className="mt-3 -mx-1 px-1 flex gap-2 overflow-x-auto no-scrollbar" style={{ scrollbarWidth: 'none' }}>
+                  {[{ slug: '', label: 'All' }, ...categoryChips].map((c) => {
+                    const active = selectedCategory === c.slug;
+                    return (
+                      <button
+                        key={c.slug || 'all'}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedCategory(active && c.slug ? '' : c.slug)}
+                        className={cn(
+                          'shrink-0 h-[36px] px-3.5 rounded-full text-[14px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
+                          active ? 'bg-[#9747FF] text-white' : 'border border-[#d5d8dd] dark:border-[#2f3032] text-gray-700 dark:text-gray-300'
+                        )}
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {hasFilters && (
+                <div className="mt-2 flex items-center justify-between min-h-[36px] text-[14px]">
+                  <span className="text-gray-500 dark:text-gray-400" aria-live="polite">
+                    {results.length} of {exploreProjects.length}
+                  </span>
+                  <button type="button" onClick={clearFilters} className="font-medium text-[#9747FF] cursor-pointer">
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* List */}
+          <div className="mt-2">
             {isLoading ? (
               <div className="flex items-center justify-center py-24">
                 <Spinner size="md" variant="primary" />
               </div>
             ) : activeTab === 'my' ? (
-              /* TAB: My posts (client) or My proposals (creator) */
               isClient ? (
-                myProjects.length === 0 ? (
-                  <div className="py-16 px-6 text-center">
-                    <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">You haven't posted an opportunity yet</p>
-                    <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
-                      Describe the work, your budget and timing. Creators send proposals and you choose who to hire.
-                    </p>
-                    <button type="button" onClick={() => setIsPostModalOpen(true)} className={cn(PRIMARY_BUTTON, 'mt-4')}>
-                      Post your first opportunity
+                clientPosts.length === 0 ? (
+                  empty(
+                    'No posts yet',
+                    <button type="button" onClick={() => setIsPostModalOpen(true)} className={PRIMARY_BUTTON}>
+                      Post an opportunity
                     </button>
-                  </div>
+                  )
                 ) : (
-                  <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-                    {myProjects.map((project) => {
-                      const isExpanded = expandedProjectId === project._id;
-                      const apps = projectApplications[project._id] || [];
-                      const isLoadingApps = loadingApplicationsFor === project._id;
-                      const deadline = deadlineInfo(project.deadline);
-
-                      return (
-                        <article key={project._id} className="p-4 sm:p-5">
-                          <div className="flex items-center gap-2 flex-wrap text-[14px] text-gray-500 dark:text-gray-400">
-                            <span className={STATUS_PILL}>{projectStatusLabel(project.status)}</span>
-                            <span>{formatCategory(project.category)}</span>
-                          </div>
-                          <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-[17px] mt-2 line-clamp-2">{project.title}</h3>
-                          <p className="text-[15px] text-gray-600 dark:text-gray-300 mt-1 line-clamp-2 leading-relaxed">{project.description}</p>
-
-                          <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-gray-600 dark:text-gray-400">
-                            <div>
-                              <dt className="sr-only">Budget</dt>
-                              <dd className="font-semibold text-gray-900 dark:text-gray-100">{budgetLabel(project.budget)}</dd>
-                            </div>
-                            <div>
-                              <dt className="sr-only">Timing</dt>
-                              <dd>{timelineLabel(project.timeline)}</dd>
-                            </div>
-                            {deadline && (
-                              <div>
-                                <dt className="sr-only">Deadline</dt>
-                                <dd>{deadline.text}</dd>
-                              </div>
-                            )}
-                          </dl>
-
-                          {/* Lifecycle actions (unchanged workflow) */}
-                          <div className="mt-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032] flex items-center justify-end flex-wrap gap-2">
-                            {project.status === 'awaiting_payment' && (
-                              <button
-                                type="button"
-                                disabled={payingProjectId === project._id}
-                                onClick={() => handlePayEscrow(project._id)}
-                                className={PRIMARY_BUTTON}
-                              >
-                                {payingProjectId === project._id ? (
-                                  <Spinner size="xs" variant="white" />
-                                ) : (
-                                  <span>Deposit Escrow ({project.acceptedAmount || project.budget?.min} USDC)</span>
-                                )}
-                              </button>
-                            )}
-
-                            {project.status === 'delivered' && (
-                              <button
-                                type="button"
-                                disabled={releasingProjectId === project._id}
-                                onClick={() => handleReleaseFunds(project._id)}
-                                className={PRIMARY_BUTTON}
-                              >
-                                {releasingProjectId === project._id ? <Spinner size="xs" variant="white" /> : <span>Approve &amp; Release Funds</span>}
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              aria-expanded={isExpanded}
-                              aria-controls={`proposals-${project._id}`}
-                              onClick={() => toggleViewApplications(project._id)}
-                              className={SECONDARY_BUTTON}
-                            >
-                              <Users className="w-4 h-4" aria-hidden="true" />
-                              <span>Proposals ({proposalCount(project)})</span>
-                              {isExpanded ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
-                            </button>
-                          </div>
-
-                          {/* Collapsible proposals */}
-                          {isExpanded && (
-                            <div id={`proposals-${project._id}`} className="mt-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032]">
-                              <h4 className="text-[14px] font-semibold text-gray-700 dark:text-gray-300 mb-1">Proposals</h4>
-
-                              {isLoadingApps ? (
-                                <div className="py-6 flex justify-center">
-                                  <Spinner size="sm" variant="primary" />
-                                </div>
-                              ) : apps.length === 0 ? (
-                                <p className="text-[14px] text-gray-500 py-3">
-                                  No proposals yet. Creators can see this opportunity while it is open.
-                                </p>
-                              ) : (
-                                <div className="divide-y divide-[#DADDE1]/60 dark:divide-[#2f3032]">
-                                  {apps.map((app) => {
-                                    const name =
-                                      app.creatorId?.name || `${app.creatorId?.firstName || ''} ${app.creatorId?.lastName || ''}`.trim() || 'Creator';
-                                    return (
-                                      <div key={app._id} className="py-3.5 space-y-2">
-                                        <div className="flex items-start justify-between gap-3">
-                                          <div className="flex items-center gap-2.5 min-w-0">
-                                            <ClientAvatar src={app.creatorId?.avatar} name={name} />
-                                            <div className="min-w-0">
-                                              <div className="flex items-center gap-1 text-[15px] font-semibold text-gray-900 dark:text-gray-100">
-                                                <span className="truncate">{name}</span>
-                                                {app.creatorId?.isVerified && <VerifiedBadge size="sm" />}
-                                              </div>
-                                              <span className="text-[14px] text-gray-500 dark:text-gray-400">
-                                                Quote{' '}
-                                                <strong className="text-gray-900 dark:text-gray-100 font-semibold">
-                                                  {app.proposedBudget?.amount} {app.proposedBudget?.currency}
-                                                </strong>{' '}
-                                                · {app.proposedTimeline}
-                                              </span>
-                                            </div>
-                                          </div>
-                                          <StatePill state={applicationState(app.status, project.status)} />
-                                        </div>
-
-                                        <p className="text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line">{app.coverLetter}</p>
-
-                                        {app.portfolioLinks && app.portfolioLinks.length > 0 && (
-                                          <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[14px]">
-                                            <span className="text-gray-500">Portfolio:</span>
-                                            {app.portfolioLinks.map((link, lIdx) => (
-                                              <a
-                                                key={lIdx}
-                                                href={link.url}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="text-[#9747FF] hover:underline font-medium inline-flex items-center gap-1 min-h-[32px]"
-                                              >
-                                                <span>Sample {lIdx + 1}</span>
-                                                <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                                              </a>
-                                            ))}
-                                          </div>
-                                        )}
-
-                                        <div className="flex items-center justify-end gap-2 pt-1">
-                                          <button
-                                            type="button"
-                                            onClick={() => (window.location.href = `/messages?user=${app.creatorId?._id || app.creatorId?.id}`)}
-                                            className={SECONDARY_BUTTON}
-                                          >
-                                            <MessageSquare className="w-4 h-4" aria-hidden="true" />
-                                            Message
-                                          </button>
-
-                                          {app.status === 'pending' && project.status === 'open' && (
-                                            <button
-                                              type="button"
-                                              disabled={acceptingApplicationId === app._id}
-                                              onClick={() => handleAcceptProposal(app._id, project._id)}
-                                              className={PRIMARY_BUTTON}
-                                            >
-                                              {acceptingApplicationId === app._id ? <Spinner size="xs" variant="white" /> : <span>Accept proposal</span>}
-                                            </button>
-                                          )}
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </article>
-                      );
-                    })}
-                  </div>
+                  <ul className={LIST}>{clientPosts.map(renderPost)}</ul>
                 )
-              ) : /* Creator proposals list */
-              myApplications.length === 0 ? (
-                <div className="py-16 px-6 text-center">
-                  <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">You haven't sent any proposals yet</p>
-                  <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
-                    When you apply to an opportunity, it appears here with its status and what happens next.
-                  </p>
-                  <button type="button" onClick={() => setActiveTab('explore')} className={cn(PRIMARY_BUTTON, 'mt-4')}>
-                    Browse open opportunities
+              ) : myApplications.length === 0 ? (
+                empty(
+                  'No proposals yet',
+                  <button type="button" onClick={() => setActiveTab('explore')} className={PRIMARY_BUTTON}>
+                    Browse opportunities
                   </button>
-                </div>
+                )
               ) : (
-                <div className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-                  {myApplications.map((app) => {
-                    const proj = typeof app.projectId === 'object' ? app.projectId : null;
-                    const state = applicationState(app.status, proj?.status);
-                    return (
-                      <article key={app._id} className="p-4 sm:p-5" data-testid="my-proposal">
-                        <div className="flex items-center gap-2 flex-wrap text-[14px] text-gray-500 dark:text-gray-400">
-                          <StatePill state={state} />
-                          {app.createdAt && <span>Sent {timeAgo(app.createdAt)}</span>}
-                        </div>
-                        <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-[17px] mt-2">
-                          {proj?.title || 'Opportunity no longer available'}
-                        </h3>
-                        <p className="text-[14px] text-gray-500 dark:text-gray-400 mt-0.5">
-                          Your quote: <strong className="font-semibold text-gray-900 dark:text-gray-100">{app.proposedBudget?.amount} {app.proposedBudget?.currency}</strong> · {app.proposedTimeline}
-                        </p>
-                        <p className="mt-2 text-[15px] text-gray-800 dark:text-gray-200">{applicationNextStep(state, proj?.status)}</p>
-                        <p className="mt-2 text-[14px] text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-3 whitespace-pre-line">{app.coverLetter}</p>
-                      </article>
-                    );
-                  })}
-                </div>
+                <ul className={LIST}>{myApplications.map(renderProposal)}</ul>
               )
-            ) : /* TAB: Open opportunities */
-            exploreError ? (
-              <div className="py-16 px-6 text-center" role="alert">
-                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">Opportunities could not be loaded</p>
-                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">Check your connection and try again.</p>
-                <button type="button" onClick={retryExplore} className={cn(PRIMARY_BUTTON, 'mt-4')}>
-                  Try again
-                </button>
+            ) : exploreError ? (
+              <div role="alert">
+                {empty(
+                  "Couldn't load opportunities",
+                  <button type="button" onClick={retryExplore} className={PRIMARY_BUTTON}>
+                    Try again
+                  </button>
+                )}
               </div>
             ) : results.length === 0 ? (
-              <div className="py-16 px-6 text-center">
-                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">
-                  {exploreProjects.length === 0 ? 'No open opportunities right now' : 'No opportunities match your search'}
-                </p>
-                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
-                  {exploreProjects.length > 0
-                    ? `Try fewer or different words${selectedCategory ? `, or look beyond ${formatCategory(selectedCategory)}` : ''}.`
-                    : isCreator
-                      ? 'New projects from clients appear here. A complete profile with recent work helps your proposals stand out when they do.'
-                      : 'Have a project in mind? Post it and creators will send you proposals.'}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  {exploreProjects.length > 0 ? (
-                    <button type="button" onClick={clearFilters} className={PRIMARY_BUTTON}>
-                      Clear filters
-                    </button>
-                  ) : isCreator ? (
-                    <a href="/settings" className={PRIMARY_BUTTON}>
-                      Update your profile
-                    </a>
-                  ) : (
+              exploreProjects.length > 0 ? (
+                empty(
+                  'Nothing matches',
+                  <button type="button" onClick={clearFilters} className={PRIMARY_BUTTON}>
+                    Clear filters
+                  </button>
+                )
+              ) : (
+                empty(
+                  'No open opportunities right now',
+                  !isCreator ? (
                     <button type="button" onClick={() => (user ? setIsPostModalOpen(true) : goToLogin())} className={PRIMARY_BUTTON}>
                       Post an opportunity
                     </button>
-                  )}
-                </div>
-              </div>
+                  ) : undefined
+                )
+              )
             ) : (
-              <ul className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">
-                {results.map((project) => {
-                  const id = String(project._id);
-                  const open = detailsOpenId === id;
-                  const deadline = deadlineInfo(project.deadline);
-                  const name = clientName(project);
-                  const count = proposalCount(project);
-                  const location = project.clientId?.formattedLocation;
-                  return (
-                    <li key={id}>
-                      <article aria-labelledby={`opp-title-${id}`} className="p-4 sm:p-5" data-testid="opportunity-card">
-                        {/* Category + posted */}
-                        <p className="text-[14px] text-gray-500 dark:text-gray-400">
-                          <span className="font-medium text-gray-700 dark:text-gray-300">{formatCategory(project.category)}</span>
-                          {project.createdAt && <> · Posted {timeAgo(project.createdAt)}</>}
-                        </p>
-
-                        <h3 id={`opp-title-${id}`} className="mt-1 font-semibold text-gray-900 dark:text-gray-100 text-[17px] sm:text-[18px] leading-snug">
-                          {project.title}
-                        </h3>
-
-                        {/* Client */}
-                        <div className="mt-2 flex items-center gap-2.5 min-w-0">
-                          <ClientAvatar src={project.clientId?.avatar} name={name} />
-                          <p className="text-[15px] text-gray-700 dark:text-gray-300 truncate">
-                            <span className="sr-only">Client: </span>
-                            {name}
-                            {location && <span className="text-gray-500 dark:text-gray-400"> · {location}</span>}
-                          </p>
-                        </div>
-
-                        <p className={cn('mt-2 text-[15px] text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line', !open && 'line-clamp-2')}>
-                          {project.description}
-                        </p>
-
-                        {/* Key facts */}
-                        <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-gray-600 dark:text-gray-400">
-                          <div>
-                            <dt className="sr-only">Budget</dt>
-                            <dd className="font-semibold text-gray-900 dark:text-gray-100">
-                              {budgetLabel(project.budget)}
-                              {project.budget?.negotiable && <span className="font-normal text-gray-500 dark:text-gray-400"> · negotiable</span>}
-                            </dd>
-                          </div>
-                          {project.timeline && (
-                            <div>
-                              <dt className="sr-only">Timing</dt>
-                              <dd>{timelineLabel(project.timeline)}</dd>
-                            </div>
-                          )}
-                          {deadline && (
-                            <div>
-                              <dt className="sr-only">Deadline</dt>
-                              <dd className={cn(deadline.passed && 'text-gray-500 dark:text-gray-500')}>{deadline.text}</dd>
-                            </div>
-                          )}
-                          <div>
-                            <dt className="sr-only">Proposals</dt>
-                            <dd>
-                              {count} {count === 1 ? 'proposal' : 'proposals'}
-                            </dd>
-                          </div>
-                        </dl>
-
-                        {/* Details (only fields the client filled in) */}
-                        {open && (
-                          <div id={`opp-details-${id}`} className="mt-3 space-y-2 text-[15px] text-gray-700 dark:text-gray-300">
-                            {project.deliverables && project.deliverables.length > 0 && (
-                              <div>
-                                <p className="text-[14px] font-semibold text-gray-900 dark:text-gray-100">Deliverables</p>
-                                <ul className="mt-1 list-disc pl-5 space-y-0.5">
-                                  {project.deliverables.map((d, i) => (
-                                    <li key={i}>{d}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                            {project.skillsRequired && project.skillsRequired.length > 0 && (
-                              <p>
-                                <span className="font-semibold text-gray-900 dark:text-gray-100">Skills: </span>
-                                {project.skillsRequired.join(', ')}
-                              </p>
-                            )}
-                            {project.projectType && (
-                              <p>
-                                <span className="font-semibold text-gray-900 dark:text-gray-100">Type: </span>
-                                {formatCategory(project.projectType)}
-                              </p>
-                            )}
-                            <p className="text-[14px] text-gray-500 dark:text-gray-400">Payment is held in escrow and released when the client approves the work.</p>
-                          </div>
-                        )}
-
-                        {/* Actions: details (secondary) vs. the one next step (primary) */}
-                        <div className="mt-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032] flex items-center justify-between gap-2 flex-wrap">
-                          <button
-                            type="button"
-                            aria-expanded={open}
-                            aria-controls={`opp-details-${id}`}
-                            onClick={() => setDetailsOpenId(open ? null : id)}
-                            className={cn(
-                              BUTTON_BASE,
-                              'px-2 -ml-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
-                            )}
-                          >
-                            {open ? 'Hide details' : 'View details'}
-                            {open ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
-                          </button>
-                          {renderCardAction(project)}
-                        </div>
-                      </article>
-                    </li>
-                  );
-                })}
-              </ul>
+              <ul className={LIST}>{results.map(renderExplore)}</ul>
             )}
           </div>
         </section>
 
-        {/* RIGHT: how it works, for the viewer's role */}
-        <div className="hidden xl:block xl:col-span-3" aria-hidden="true" />
+        <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
       </div>
 
-      {/* Post Opportunity Modal */}
+      {/* Opportunity details */}
+      <ActionScreen open={!!d} onClose={() => setDetailsProject(null)} title="Opportunity" testId="opportunity-details" footer={d && d.status === 'open' ? exploreAction(d, true) : undefined}>
+        {d && (
+          <>
+            <p className="text-[14px] text-gray-500 dark:text-gray-400">
+              {formatCategory(d.category)}
+              {d.createdAt && <> · Posted {timeAgo(d.createdAt)}</>}
+            </p>
+            <h2 className="mt-1 text-[22px] leading-snug font-semibold text-[#111827] dark:text-gray-50 break-words">{d.title}</h2>
+            <div className="mt-4 flex items-center gap-3 min-w-0">
+              <Avatar src={typeof d.clientId === 'object' && d.clientId?.avatar ? getAvatarUrl(d.clientId.avatar) : undefined} name={clientName(d)} size={40} />
+              <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">{clientName(d)}</span>
+            </div>
+            <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-line text-[#111827] dark:text-gray-200">{d.description}</p>
+            <div className="mt-5">
+              <Row label="Budget">
+                {budgetLabel(d.budget)}
+                {d.budget?.negotiable && <span className="font-normal text-gray-500"> · negotiable</span>}
+              </Row>
+              {d.timeline && <Row label="Timing">{timelineLabel(d.timeline)}</Row>}
+              {deadlineInfo(d.deadline) && <Row label="Deadline">{deadlineInfo(d.deadline)!.text.replace(/^Due /, '')}</Row>}
+              <Row label="Proposals">{proposalCount(d)}</Row>
+              {dApp && <Row label="Your quote">{formatMoney(dApp.proposedBudget?.amount, dApp.proposedBudget?.currency || 'USDC')}</Row>}
+            </div>
+            {d.deliverables && d.deliverables.length > 0 && (
+              <div className="mt-5">
+                <p className="text-[13px] text-gray-500 dark:text-gray-400">Deliverables</p>
+                <ul className="mt-1 list-disc pl-5 text-[15px] text-[#111827] dark:text-gray-200 space-y-0.5">
+                  {d.deliverables.map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {d.skillsRequired && d.skillsRequired.length > 0 && (
+              <p className="mt-4 text-[15px] text-[#111827] dark:text-gray-200">
+                <span className="text-gray-500 dark:text-gray-400">Skills: </span>
+                {d.skillsRequired.join(', ')}
+              </p>
+            )}
+          </>
+        )}
+      </ActionScreen>
+
+      {/* Client: proposals for a post */}
+      <ActionScreen open={!!proposalsProject} onClose={() => setProposalsProject(null)} title="Proposals" testId="proposals-screen">
+        {proposalsProject && loadingApplicationsFor === proposalsProject._id ? (
+          <div className="py-12 flex justify-center">
+            <Spinner size="sm" variant="primary" />
+          </div>
+        ) : proposals.length === 0 ? (
+          <p className="py-10 text-center text-[15px] text-gray-500 dark:text-gray-400">No proposals yet.</p>
+        ) : (
+          <ul className={LIST}>
+            {proposals.map((app) => {
+              const name = personName(app.creatorId) || 'Creator';
+              const creatorId = app.creatorId?._id || app.creatorId?.id;
+              const canAccept = app.status === 'pending' && proposalsProject?.status === 'open';
+              const [label] = proposalStatus(app, proposalsProject?.status);
+              return (
+                <li key={app._id} className="py-4" data-testid="proposal">
+                  <div className="flex items-center gap-3">
+                    <Avatar src={app.creatorId?.avatar ? getAvatarUrl(app.creatorId.avatar) : undefined} name={name} size={44} />
+                    <div className="flex-1 min-w-0">
+                      <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-gray-100 min-w-0">
+                        <span className="truncate">{name}</span>
+                        {app.creatorId?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
+                      </p>
+                      <p className="text-[14px] text-gray-500 dark:text-gray-400 truncate">
+                        {formatMoney(app.proposedBudget?.amount, app.proposedBudget?.currency || 'USDC')} · {app.proposedTimeline}
+                      </p>
+                    </div>
+                    {!canAccept && <span className="text-[13px] text-gray-500 dark:text-gray-400 shrink-0">{label}</span>}
+                  </div>
+                  <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line text-[#111827] dark:text-gray-200">{app.coverLetter}</p>
+                  {(app.portfolioLinks || []).map((l, i) => (
+                    <MenuRow key={i} icon={Link21} label={l.url.replace(/^https?:\/\//, '').split('/')[0]} href={l.url} />
+                  ))}
+                  <div className={cn('mt-3 grid gap-3', canAccept ? 'grid-cols-2' : 'grid-cols-1')}>
+                    {creatorId && (
+                      <a href={`/messages?user=${creatorId}`} className={CARD_SECONDARY}>
+                        <Messages2 size={18} color="currentColor" variant="Linear" className="mr-1.5" />
+                        Message
+                      </a>
+                    )}
+                    {canAccept && (
+                      <button
+                        type="button"
+                        disabled={!!acceptingApplicationId}
+                        onClick={() => handleAcceptProposal(app)}
+                        className={CARD_PRIMARY}
+                      >
+                        {acceptingApplicationId === app._id ? <Spinner size="sm" variant="white" /> : 'Accept'}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {actionError && <ErrorLine>{actionError}</ErrorLine>}
+      </ActionScreen>
+
+      {/* Client: fund escrow (no fee for clients; the platform's share comes out of the creator's payout) */}
+      <ActionScreen
+        open={!!fundProject}
+        onClose={() => setFundProject(null)}
+        title="Fund escrow"
+        busy={busy}
+        testId="funding-screen"
+        footer={
+          <button type="button" onClick={handlePayEscrow} disabled={busy || isLoadingWallet || short} className={PRIMARY_BUTTON}>
+            {busy && <Spinner size="sm" variant="white" />}
+            Pay {formatMoney(fundAmount, 'USDC')}
+          </button>
+        }
+      >
+        <div className="flex flex-col items-center text-center pt-4 pb-6">
+          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(fundAmount, 'USDC')}</p>
+          <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">Held until you approve the work.</p>
+        </div>
+        <Row label="Your balance">
+          <span aria-live="polite">{isLoadingWallet ? 'Checking…' : walletBalance !== null ? formatMoney(walletBalance, 'USDC') : 'Unavailable'}</span>
+        </Row>
+        {short && (
+          <p className="mt-4 text-[14px] text-amber-700 dark:text-amber-400">
+            You need {formatMoney(Math.round(((fundAmount || 0) - (walletBalance || 0)) * 100) / 100, 'USDC')} more.{' '}
+            <a href="/wallet" className="font-medium text-[#9747FF] underline">
+              Add funds
+            </a>
+          </p>
+        )}
+        {actionError && <ErrorLine>{actionError}</ErrorLine>}
+      </ActionScreen>
+
+      {/* Client: review delivered work and release */}
+      <ActionScreen
+        open={!!approveProject}
+        onClose={() => setApproveProject(null)}
+        title="Review work"
+        busy={busy}
+        testId="approve-screen"
+        footer={
+          <button type="button" onClick={handleRelease} disabled={busy} className={PRIMARY_BUTTON}>
+            {busy && <Spinner size="sm" variant="white" />}
+            Approve and release {formatMoney(approveProject?.acceptedAmount, 'USDC')}
+          </button>
+        }
+      >
+        {deliveredLink ? (
+          <MenuRow icon={Link21} label={deliveredLink.replace(/^https?:\/\//, '').split('/')[0]} href={deliveredLink} testId="delivered-link" />
+        ) : (
+          <p className="text-[15px] text-gray-500 dark:text-gray-400">The work was delivered. Ask the creator for the link if you can’t find it.</p>
+        )}
+        <p className="mt-4 text-[15px] text-gray-500 dark:text-gray-400">
+          Approving pays {personName(approveProject?.selectedCreatorId).split(' ')[0] || 'the creator'}. This can’t be undone.
+        </p>
+        {actionError && <ErrorLine>{actionError}</ErrorLine>}
+      </ActionScreen>
+
+      {/* Creator: send the work */}
+      <ActionScreen
+        open={!!submitProject}
+        onClose={() => setSubmitProject(null)}
+        title="Send work"
+        busy={busy}
+        testId="submit-screen"
+        footer={
+          <button type="button" onClick={handleSubmitWork} disabled={busy} className={PRIMARY_BUTTON}>
+            {busy && <Spinner size="sm" variant="white" />}
+            Send work
+          </button>
+        }
+      >
+        <p className="text-[15px] text-gray-500 dark:text-gray-400">Upload your files to Google Drive or Dropbox, then paste the share link.</p>
+        <div className="mt-6 flex flex-col gap-6">
+          <Input
+            variant="line"
+            type="url"
+            inputMode="url"
+            placeholder="https://drive.google.com/…"
+            value={workLink}
+            onChange={(e) => setWorkLink(e.target.value)}
+            className="h-[52px] text-[16px]"
+            aria-label="Link"
+          />
+          <Textarea
+            variant="line"
+            rows={3}
+            placeholder="Short note (optional)"
+            value={workNote}
+            onChange={(e) => setWorkNote(e.target.value)}
+            className="text-[16px] resize-none"
+            aria-label="Note"
+          />
+        </div>
+        {actionError && <ErrorLine>{actionError}</ErrorLine>}
+      </ActionScreen>
+
+      {/* Result (after the server confirms) */}
+      <ActionScreen
+        open={!!result}
+        onClose={() => setResult(null)}
+        title=""
+        center
+        footer={
+          <button type="button" onClick={() => setResult(null)} className={PRIMARY_BUTTON} data-testid="result-done">
+            Done
+          </button>
+        }
+      >
+        {result && <ResultView tone={result.tone} title={result.title} line={result.line} />}
+      </ActionScreen>
+
       <PostOpportunityModal
         isOpen={isPostModalOpen}
         onClose={() => setIsPostModalOpen(false)}
@@ -875,12 +968,11 @@ export function Projects() {
         }}
       />
 
-      {/* Apply to Opportunity Modal */}
-      {selectedProjectForApply && (
+      {applyProject && (
         <ApplyOpportunityModal
-          isOpen={!!selectedProjectForApply}
-          onClose={() => setSelectedProjectForApply(null)}
-          project={selectedProjectForApply}
+          isOpen={!!applyProject}
+          onClose={() => setApplyProject(null)}
+          project={applyProject}
           onSuccess={() => {
             fetchExploreProjects();
             fetchUserData();

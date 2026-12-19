@@ -50,6 +50,9 @@ const FundingTransaction = require(path.join(SRC, 'models/FundingTransaction'));
 const WebhookEvent = require(path.join(SRC, 'models/WebhookEvent'));
 const ledgerService = require(path.join(SRC, 'services/ledgerService'));
 const bookingService = require(path.join(SRC, 'services/bookingService'));
+const projectService = require(path.join(SRC, 'services/projectService'));
+const Project = require(path.join(SRC, 'models/Project'));
+const Application = require(path.join(SRC, 'models/Application'));
 const withdrawalService = require(path.join(SRC, 'services/withdrawalService'));
 const switchService = require(path.join(SRC, 'services/switchService'));
 const solanaDepositService = require(path.join(SRC, 'services/solanaDepositService'));
@@ -311,6 +314,30 @@ describe('Escrow release, refund and disputes', () => {
     await bookingService.releaseFundsWithTransaction(b._id, client._id);
     await assert.rejects(bookingService.releaseFundsWithTransaction(b._id, client._id));
     assert.equal((await wallet(creator._id)).balance, 90);
+    assert.equal(await Transaction.countDocuments({ user: creator._id, type: 'earning' }), 1);
+  });
+
+  it('project release is exactly-once and completes the project', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 0, escrow: 150 });
+    const project = await Project.create({
+      title: 'Launch video', description: 'A two minute launch highlight video.', category: 'videography',
+      budget: { min: 100, max: 200, currency: 'USDC' }, timeline: '1-month', clientId: client._id,
+      selectedCreatorId: creator._id, status: 'delivered', paymentStatus: 'paid', acceptedAmount: 150,
+    });
+    // As processProjectPayment leaves it: the split is taken from the accepted quote, not the budget cap.
+    await Project.updateOne({ _id: project._id }, { $set: { platformFee: 15, creatorAmount: 135 } });
+    await Application.create({
+      projectId: project._id, creatorId: creator._id, coverLetter: 'I edit launch videos every month.',
+      proposedBudget: { amount: 150, currency: 'USDC' }, proposedTimeline: '10 days', status: 'accepted',
+    });
+    await projectService.releaseFundsWithTransaction(project._id, client._id);
+    const after = await Project.findById(project._id);
+    assert.equal(after.status, 'completed');
+    assert.equal(after.paymentStatus, 'released');
+    await assert.rejects(projectService.releaseFundsWithTransaction(project._id, client._id), /already released/);
+    assert.equal((await wallet(creator._id)).balance, 135);
+    assert.equal((await wallet(client._id)).escrow, 0);
     assert.equal(await Transaction.countDocuments({ user: creator._id, type: 'earning' }), 1);
   });
 
