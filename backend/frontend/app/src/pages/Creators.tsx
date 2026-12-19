@@ -6,8 +6,7 @@ import { isSameAccount } from '@/lib/ownership';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn, getCreatorProfileUrl } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
-import type { StatusTone } from '@/lib/bookingStatus';
-import { Fact, StatusPill, Thumb } from '@/components/booking/BookingScreen';
+import { Fact, Thumb } from '@/components/booking/BookingScreen';
 import { CARD_PRIMARY, CARD_SECONDARY, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 import { Location, SearchNormal1 } from 'iconsax-reactjs';
 import { useSEO } from '@/hooks/useSEO';
@@ -35,12 +34,6 @@ interface BookingTarget {
   category?: string | string[];
   isVerified?: boolean;
 }
-
-const AVAILABILITY: Record<string, [string, StatusTone]> = {
-  available: ['Available', 'done'],
-  busy: ['Busy', 'waiting'],
-  unavailable: ['Away', 'stopped'],
-};
 
 const creatorId = (c: DirectoryCreator) => String(c.id || c._id || '');
 
@@ -266,22 +259,17 @@ export function Creators() {
                 const name = displayName(creator);
                 const specialtyText = creatorSpecialties(creator).slice(0, 2).map(specialtyLabel).join(', ') || 'Creator';
                 const location = locationText(creator);
-                const works = Array.isArray(creator.services) ? creator.services.length : 0;
                 const rating = typeof creator.rating === 'object' && creator.rating ? creator.rating : null;
                 const activity = activityLabel(creator);
-                const [availLabel, availTone] = AVAILABILITY[creator.availability || 'available'] || AVAILABILITY.available;
                 const facts: Array<[string, string]> = [
-                  ['Works', String(works)],
-                  rating?.count ? ['Rating', `${(rating.average || 0).toFixed(1)} (${rating.count})`] : activity ? ['Active', activity.replace(/^Active /, '')] : ['Joined', creator.createdAt ? new Date(creator.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '—'],
+                  ['Rating', rating?.count ? `${(rating.average || 0).toFixed(1)} (${rating.count})` : 'New'],
+                  activity ? ['Active', activity.replace(/^Active /, '')] : ['Joined', creator.createdAt ? new Date(creator.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '—'],
                 ];
 
                 return (
                   <li key={creatorId(creator)}>
                     <article className="relative" data-testid="creator-row">
-                      <div className="flex items-center justify-between gap-3 pb-3">
-                        <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">{specialtyText}</span>
-                        <StatusPill tone={availTone} label={availLabel} />
-                      </div>
+                      <p className="pb-3 text-[15px] text-[#111827] dark:text-gray-100 truncate">{specialtyText}</p>
                       <div className="flex items-start gap-4">
                         <span className="relative shrink-0">
                           <Thumb name={name} />
