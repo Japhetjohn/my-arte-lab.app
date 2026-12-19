@@ -236,7 +236,7 @@ export function Bookings() {
             </div>
           ) : (
             <div>
-              <ul className="flex flex-col gap-4">{visible.map(renderBooking)}</ul>
+              <ul className="flex flex-col divide-y divide-[#e5e7eb] dark:divide-[#2a2b2d]">{visible.map(renderBooking)}</ul>
               {filtered.length > PREVIEW_COUNT && (
                 <div className="pt-5">
                   <button type="button" data-testid="bookings-more" onClick={() => setShowAll((v) => !v)} className={END_BUTTON}>

@@ -172,7 +172,7 @@ export function escrowView(b: BookingLike, role: BookingRole): { label: string; 
         detail:
           role === 'creator'
             ? `${formatMoney(p.net, cur)} was paid into your wallet (${formatMoney(p.fee, cur)} platform fee).`
-            : `${formatMoney(p.net, cur)} was paid to the creator and ${formatMoney(p.fee, cur)} to MyArteLab.`,
+            : `${formatMoney(p.total, cur)} was released to the creator.`,
       };
     case 'refunded':
       return { label: 'Refunded', detail: `${formatMoney(p.total, cur)} was returned to the client's wallet.` };

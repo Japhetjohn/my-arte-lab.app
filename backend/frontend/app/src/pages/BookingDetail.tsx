@@ -375,7 +375,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         done({
           tone: 'success',
           title: 'Payment released',
-          line: `${formatMoney(updated.creatorAmount ?? priceBreakdown(booking).net, booking.currency)} sent to ${otherFirst}.`,
+          line: `${otherFirst} has been paid.`,
         });
       } else {
         done({ tone: 'success', title: 'Approved' });
@@ -420,7 +420,8 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
   const price = priceForRole(booking, role);
   const breakdown = priceBreakdown(booking);
   const escrow = escrowView(booking, role);
-  const transactions = booking.transactions || [];
+  // Clients don't see the platform's share; it comes out of the creator's payout.
+  const transactions = (booking.transactions || []).filter((t) => role === 'creator' || t.type !== 'platform_fee');
   const deliverables = booking.expectedDeliverables || [];
   const submissions = booking.submissions || [];
   const referenceImages = booking.attachments || [];
@@ -721,11 +722,15 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <p className="mt-2 text-[15px] font-medium text-gray-600 dark:text-gray-300">{escrow.label}</p>
         </div>
         <div className="text-[15px]">
-          {[
-            ['Price', formatMoney(breakdown.total, cur)],
-            [`Fee (${breakdown.rate}%)`, formatMoney(breakdown.fee, cur)],
-            [role === 'creator' ? 'You receive' : 'Creator receives', formatMoney(breakdown.net, cur)],
-          ].map(([k, v]) => (
+          {/* Clients pay the price only. The platform's share comes out of the creator's payout when the booking completes. */}
+          {(role === 'creator'
+            ? [
+                ['Price', formatMoney(breakdown.total, cur)],
+                [`Platform fee (${breakdown.rate}%)`, formatMoney(breakdown.fee, cur)],
+                ['You receive', formatMoney(breakdown.net, cur)],
+              ]
+            : [['You pay', formatMoney(breakdown.total, cur)]]
+          ).map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3 min-h-[48px]">
               <span className="text-gray-500 dark:text-gray-400">{k}</span>
               <span className="font-medium text-[#111827] dark:text-gray-100">{v}</span>
@@ -797,14 +802,6 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">Held until you approve the work.</p>
         </div>
         <div className="text-[15px]">
-          <div className="flex items-center justify-between gap-3 min-h-[48px]">
-            <span className="text-gray-500 dark:text-gray-400">{otherFirst} receives</span>
-            <span className="font-medium">{formatMoney(breakdown.net, cur)}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3 min-h-[48px]">
-            <span className="text-gray-500 dark:text-gray-400">Fee ({breakdown.rate}%)</span>
-            <span className="font-medium">{formatMoney(breakdown.fee, cur)}</span>
-          </div>
           <div className="flex items-center justify-between gap-3 min-h-[48px]">
             <span className="text-gray-500 dark:text-gray-400">Your balance</span>
             <span className="font-medium" aria-live="polite">
@@ -882,13 +879,13 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         footer={
           <button type="button" onClick={handleApproveProject} disabled={isSubmittingApproval} className={PRIMARY_BUTTON}>
             {isSubmittingApproval && <Spinner size="sm" variant="white" />}
-            {booking.status === 'delivered' ? `Release ${formatMoney(breakdown.net, cur)}` : 'Submit review'}
+            {booking.status === 'delivered' ? `Release ${formatMoney(breakdown.total, cur)}` : 'Submit review'}
           </button>
         }
       >
         {booking.status === 'delivered' && (
           <div className="flex flex-col items-center text-center pt-2 pb-6" data-testid="release-breakdown">
-            <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.net, cur)}</p>
+            <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.total, cur)}</p>
             <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">
               To {otherFirst}. This can't be undone.
             </p>

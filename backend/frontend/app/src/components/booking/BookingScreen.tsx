@@ -9,7 +9,7 @@ import { TONE_DOT, TONE_PILL, TONE_TEXT } from './bookingStyles';
 
 /*
  * Building blocks for the bookings pages (reference: a clean booking-card UI kit):
- * white cards on the page background, a hairline between the header, the booking and the buttons,
+ * bookings sit on the page background (no box), a hairline between the header, the booking and the buttons,
  * an outlined status pill, Inter, a few words.
  */
 
@@ -68,7 +68,7 @@ export function Fact({ label, value, className }: { label: string; value: React.
 }
 
 export const CARD = 'bg-white dark:bg-[#18191a] rounded-[24px]';
-const HAIRLINE = 'border-t border-[#eef0f3] dark:border-[#2a2b2d]';
+const HAIRLINE = 'border-t border-[#e5e7eb] dark:border-[#2a2b2d]';
 
 /**
  * One booking as a card: ID + status, a hairline, photo + title + person + two facts,
@@ -102,7 +102,7 @@ export function BookingCard({
 }) {
   const H = headingLevel === 1 ? 'h1' : 'h2';
   return (
-    <article className={cn(CARD, 'relative px-5')} data-testid="booking-card">
+    <article className="relative" data-testid="booking-card">
       <div className="flex items-center justify-between gap-3 h-[60px]">
         <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">ID {refId}</span>
         <StatusPill tone={tone} label={statusLabel} />
@@ -114,7 +114,7 @@ export function BookingCard({
             {titleHref ? (
               <a
                 href={titleHref}
-                className="outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[24px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40"
+                className="outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[12px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40"
               >
                 {title}
               </a>

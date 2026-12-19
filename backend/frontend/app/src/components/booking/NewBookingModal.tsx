@@ -193,8 +193,6 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
 
   // Financial calculations
   const parsedAmount = parseFloat(form.amount) || 0;
-  const platformFee = Math.round(parsedAmount * 0.1 * 100) / 100;
-  const creatorEarnings = Math.max(0, parsedAmount - platformFee);
 
   // Validations per step
   const handleNextStep = () => {
@@ -503,22 +501,6 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                 />
               </div>
 
-              {parsedAmount > 0 && (
-                <div className="py-2.5 border-t border-b border-[#DADDE1]/60 dark:border-[#2f3032]/60 text-xs space-y-1.5 mt-2">
-                  <div className="flex justify-between text-gray-600 dark:text-gray-300">
-                    <span>Proposed budget:</span>
-                    <span className="font-semibold text-gray-900 dark:text-gray-100">{parsedAmount} USDC</span>
-                  </div>
-                  <div className="flex justify-between text-gray-500 dark:text-gray-400 text-[11px]">
-                    <span>Platform fee (10%):</span>
-                    <span>{platformFee} USDC</span>
-                  </div>
-                  <div className="flex justify-between text-[#9747FF] font-semibold pt-1 border-t border-[#DADDE1]/40 dark:border-[#2f3032]/40">
-                    <span>Creator earnings:</span>
-                    <span>{creatorEarnings} USDC</span>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Reference Images & Moodboard Upload */}
@@ -639,7 +621,6 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                   <p className="text-sm font-bold text-gray-900 dark:text-gray-100 mt-0.5">
                     {parsedAmount} USDC
                   </p>
-                  <p className="text-[10px] text-gray-400">Creator receives: {creatorEarnings} USDC</p>
                 </div>
 
                 <div>
