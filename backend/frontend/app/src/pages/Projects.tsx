@@ -31,7 +31,7 @@ import {
 import type { Project, ProjectApplication } from '@/types';
 import { Plus, Search, X, Users, MessageSquare, ExternalLink, ChevronDown, ChevronUp } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { AppSidebar, RailSection, EscrowNote } from '@/components/layout/Rail';
+import { AppSidebar } from '@/components/layout/Rail';
 
 const BUTTON_BASE =
   'inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-60 disabled:cursor-not-allowed';
@@ -861,27 +861,7 @@ export function Projects() {
         </section>
 
         {/* RIGHT: how it works, for the viewer's role */}
-        <aside className="hidden xl:flex flex-col gap-6 xl:col-span-3 sticky top-20">
-          <RailSection title="How opportunities work">
-            <ol className="space-y-2 text-sm leading-snug text-gray-600 dark:text-gray-400 list-decimal pl-4 marker:text-gray-400">
-              {isCreator ? (
-                <>
-                  <li>Send a proposal with your quote and timing</li>
-                  <li>If the client accepts, they fund escrow</li>
-                  <li>Deliver the work and get paid when it is approved</li>
-                </>
-              ) : (
-                <>
-                  <li>Post a project and receive proposals from creators</li>
-                  <li>Pick a proposal and fund it into escrow</li>
-                  <li>Review the work, request revisions or approve</li>
-                </>
-              )}
-            </ol>
-          </RailSection>
-
-          <EscrowNote />
-        </aside>
+        <div className="hidden xl:block xl:col-span-3" aria-hidden="true" />
       </div>
 
       {/* Post Opportunity Modal */}

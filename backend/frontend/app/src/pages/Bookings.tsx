@@ -1,13 +1,13 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import { NewBookingModal } from '@/components/booking/NewBookingModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/contexts/AuthContext';
 import { isSameAccount } from '@/lib/ownership';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { mergeBookingWithWorkflow, type BookingWorkflowItem } from '@/lib/bookingWorkflow';
-import { Avatar, Fact, StatusDot } from '@/components/booking/BookingScreen';
+import { BookingCard } from '@/components/booking/BookingScreen';
+import { CARD_PRIMARY, CARD_SECONDARY } from '@/components/booking/bookingStyles';
 import { actionHref, bookingRole, formatDate, sortBookings, statusView } from '@/lib/bookingStatus';
-import { formatCategory } from '@/lib/formatCategory';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
@@ -128,51 +128,66 @@ export function Bookings() {
   const visible = showAll ? filtered : filtered.slice(0, PREVIEW_COUNT);
   const shortDate = (v?: string) => (v ? formatDate(v).replace(` ${new Date().getFullYear()}`, '') : '—');
 
-  /** One booking: ID and status, who and what, Start / Due, and the next step if there is one. No box around it. */
+  /**
+   * One booking as a card. Footer buttons are only what this person can do:
+   * the due action, Leave a review / Book again for finished client bookings, otherwise Message.
+   */
   const renderBooking = (b: BookingWorkflowItem) => {
     const role = roleOf(b);
     const other = role === 'client' ? b.creator : b.client;
     const otherName = other?.name || (role === 'client' ? 'Creator' : 'Client');
+    const otherFirst = otherName.split(' ')[0];
     const view = statusView(b, role);
     const ref = b.bookingId || b._id.slice(-8).toUpperCase();
-    const href = `/bookings/${b._id}`;
     const completed = b.status === 'completed' && b.completedAt;
+    const message = other?._id ? `/messages?user=${other._id}` : null;
+    const bookAgain = role === 'client' && b.creator?._id && ['completed', 'cancelled'].includes(b.status) ? `/bookings?creator=${b.creator._id}` : null;
+
+    let footer: ReactNode = null;
+    if (view.action === 'leave-review') {
+      footer = (
+        <div className="grid grid-cols-2 gap-3">
+          <a href={actionHref(b, view.action)} className={CARD_SECONDARY}>Leave a review</a>
+          {bookAgain ? <a href={bookAgain} className={CARD_PRIMARY}>Book again</a> : message && <a href={message} className={CARD_PRIMARY}>Message</a>}
+        </div>
+      );
+    } else if (view.action) {
+      footer = (
+        <div className="grid grid-cols-2 gap-3">
+          {message ? <a href={message} className={CARD_SECONDARY}>Message</a> : <span />}
+          <a href={actionHref(b, view.action)} className={CARD_PRIMARY}>{view.actionLabel}</a>
+        </div>
+      );
+    } else if (bookAgain) {
+      footer = (
+        <div className="flex justify-end">
+          <a href={bookAgain} className={CARD_PRIMARY}>Book again</a>
+        </div>
+      );
+    } else if (message) {
+      footer = (
+        <div className="flex justify-end">
+          <a href={message} className={CARD_PRIMARY}>Message {otherFirst}</a>
+        </div>
+      );
+    }
 
     return (
-      <li key={b._id} className="relative" data-testid="booking-card">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[13px] text-gray-500 dark:text-gray-400 truncate">#{ref}</span>
-          <StatusDot tone={view.tone} label={view.label} />
-        </div>
-        <div className="mt-3 flex items-start gap-4">
-          <Avatar src={other?.avatar ? getAvatarUrl(other.avatar) : undefined} name={otherName} size={64} />
-          <div className="flex-1 min-w-0">
-            <h2 className="text-[17px] leading-snug font-semibold text-[#111827] dark:text-gray-50 truncate">
-              {/* The whole block opens the booking page */}
-              <a href={href} className="outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[12px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40">
-                {b.serviceTitle || 'Booking'}
-              </a>
-            </h2>
-            <p className="mt-0.5 text-[14px] text-gray-500 dark:text-gray-400 truncate">
-              {b.category ? `${formatCategory(b.category)} · ` : ''}
-              {otherName}
-            </p>
-            <dl className="mt-3 grid grid-cols-2 gap-x-4">
-              <Fact label="Start" value={shortDate(b.startDate)} />
-              <Fact label={completed ? 'Completed' : 'Due'} value={shortDate(completed ? b.completedAt : b.endDate)} />
-            </dl>
-          </div>
-        </div>
-        {view.action && (
-          <div className="mt-4 flex justify-end">
-            <a
-              href={actionHref(b, view.action)}
-              className="relative z-10 h-[44px] px-5 rounded-[12px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold inline-flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
-            >
-              {view.actionLabel}
-            </a>
-          </div>
-        )}
+      <li key={b._id}>
+        <BookingCard
+          refId={ref}
+          tone={view.tone}
+          statusLabel={view.label}
+          title={b.serviceTitle || 'Booking'}
+          person={otherName}
+          photo={other?.avatar ? getAvatarUrl(other.avatar) : undefined}
+          facts={[
+            ['Start', shortDate(b.startDate)],
+            [completed ? 'Completed' : 'Due', shortDate(completed ? b.completedAt : b.endDate)],
+          ]}
+          titleHref={`/bookings/${b._id}`}
+          footer={footer}
+        />
       </li>
     );
   };
@@ -221,7 +236,7 @@ export function Bookings() {
             </div>
           ) : (
             <div>
-              <ul className="flex flex-col gap-10">{visible.map(renderBooking)}</ul>
+              <ul className="flex flex-col gap-4">{visible.map(renderBooking)}</ul>
               {filtered.length > PREVIEW_COUNT && (
                 <div className="pt-5">
                   <button type="button" data-testid="bookings-more" onClick={() => setShowAll((v) => !v)} className={END_BUTTON}>

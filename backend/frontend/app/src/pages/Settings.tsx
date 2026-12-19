@@ -49,7 +49,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { PwaDiagnosticsModal } from '@/components/pwa/PwaDiagnosticsModal';
 import { cn } from '@/lib/utils';
-import { AppSidebar, RailSection, RailText, RailLink } from '@/components/layout/Rail';
+import { AppSidebar } from '@/components/layout/Rail';
 
 // Reusable responsive settings popup component
 // Adapts between a mobile bottom drawer and a desktop centered modal
@@ -925,12 +925,7 @@ export function Settings() {
             RIGHT COLUMN (lg:col-span-3, hidden on mobile)
             Account Status & Support Information (Quiet, borderless, ash-gray dividers)
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <RailSection title="Help">
-            <RailText>Questions about your account, verification or payouts?</RailText>
-            <RailLink href="mailto:support@myartelab.com">Contact support</RailLink>
-          </RailSection>
-        </aside>
+        <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
       </div>
 
       {/* =========================================================================

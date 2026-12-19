@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { isSameAccount } from '@/lib/ownership';
 import {
   Sparkles,
   RefreshCw,
@@ -22,18 +21,14 @@ import {
   DrawerTitle,
   DrawerDescription,
 } from '@/components/ui/drawer';
-import { socialService, creatorService } from '@/lib/api';
+import { socialService } from '@/lib/api';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
-import type { Creator } from '@/types';
-import { AppSidebar, RailSection, RailText } from '@/components/layout/Rail';
-import { OpenOpportunities, FeaturedCreators, RecentWork } from '@/components/home/HomeRail';
-import { rotateFeatured } from '@/lib/homeFeed';
+import { AppSidebar } from '@/components/layout/Rail';
 
 export function Home() {
   const { user } = useAuth();
   const isClient = user?.role === 'client';
-  const isCreatorAccount = user?.role === 'creator';
   const { isStandalone, openInstallFlow } = usePwaInstall();
   const [isClientPostModalOpen, setIsClientPostModalOpen] = useState(false);
 
@@ -47,13 +42,8 @@ export function Home() {
   });
   const activeTab = 'for-you';
   const [posts, setPosts] = useState<FeedPost[]>([]);
-  const [suggestedCreators, setSuggestedCreators] = useState<Creator[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Invariant: Exclude current user from suggested creators
-  const displayedSuggestedCreators = useMemo(() => {
-    return rotateFeatured(suggestedCreators.filter((c) => !isSameAccount(user, c)), 5, 2);
-  }, [suggestedCreators, user]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -186,21 +176,6 @@ export function Home() {
     setPendingNewPosts([]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  // Fetch suggested creators for right sidebar
-  useEffect(() => {
-    const fetchSuggested = async () => {
-      try {
-        // Activity-ranked pool; rotateFeatured() picks 5 from it so the module isn't always the same accounts.
-        const res = await creatorService.getCreators({ limit: 20 });
-        const list = res.data?.data?.results || res.data?.data || [];
-        setSuggestedCreators(Array.isArray(list) ? list.slice(0, 20) : []);
-      } catch (err) {
-        console.error('Error fetching suggested creators:', err);
-      }
-    };
-    fetchSuggested();
-  }, []);
 
   // Scroll to targeted post if arriving from notification or direct link
   useEffect(() => {
@@ -651,25 +626,7 @@ export function Home() {
             RIGHT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Top Creators
            ========================================================================= */}
-        <aside className="hidden xl:flex flex-col gap-6 xl:col-span-3 sticky top-20">
-          {isCreatorAccount && <OpenOpportunities />}
-          <FeaturedCreators creators={displayedSuggestedCreators} actionLabel={isCreatorAccount ? 'View' : 'Book'} />
-          {!isCreatorAccount && <RecentWork posts={posts} />}
-
-          {/* Install the app (hidden when already installed) */}
-          {!isStandalone && (
-            <RailSection title="Get the app">
-              <RailText>Add MyArteLab to your home screen for faster, full-screen access.</RailText>
-              <button
-                type="button"
-                onClick={openInstallFlow}
-                className="mt-3 w-full h-[48px] rounded-[10px] border border-gray-300 dark:border-gray-700 text-[16px] font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
-              >
-                Install app
-              </button>
-            </RailSection>
-          )}
-        </aside>
+        <div className="hidden xl:block xl:col-span-3" aria-hidden="true" />
       </div>
 
       {/* =========================================================================

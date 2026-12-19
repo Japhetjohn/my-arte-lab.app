@@ -22,7 +22,7 @@ import {
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import { cn } from '@/lib/utils';
-import { AppSidebar, RailSection, RailStat } from '@/components/layout/Rail';
+import { AppSidebar } from '@/components/layout/Rail';
 
 interface Notification {
   _id: string;
@@ -466,14 +466,7 @@ export function Notifications() {
             RIGHT COLUMN (lg:col-span-3, hidden on mobile)
             Notification Info & Community Highlights
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <RailSection title="Overview">
-            <RailStat label="Unread" value={unreadCount} emphasis />
-            <RailStat label="All notifications" value={notifications.length} />
-            <RailStat label="Posts & comments" value={artworkCount} />
-            <RailStat label="Bookings" value={bookingsCount} />
-          </RailSection>
-        </aside>
+        <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
 
       </div>
 

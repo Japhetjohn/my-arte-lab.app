@@ -40,7 +40,6 @@ import { getCreatorProfileUrl } from '@/lib/utils';
 import { verificationService } from '@/lib/verificationApi';
 import { useSEO } from '@/hooks/useSEO';
 import { SidebarNav } from '@/components/layout/Sidebar';
-import { RailSection, RailStat, RailText } from '@/components/layout/Rail';
 
 interface CreatorProfileProps {
   creatorId?: string;
@@ -69,9 +68,9 @@ interface Review {
 export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: CreatorProfileProps) {
   const { user: currentUser } = useAuth();
   const [creator, setCreator] = useState<Creator | null>(null);
-  const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
+  const [, setPortfolio] = useState<PortfolioItem[]>([]);
   const [selectedItem, setSelectedItem] = useState<PortfolioItem | null>(null);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [, setReviews] = useState<Review[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isFavorited, setIsFavorited] = useState(false);
@@ -700,55 +699,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
             RIGHT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Creator Services & Supporting Sidebar (Quiet, borderless, ash-gray dividers)
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          <RailSection title={isOwner ? 'Your rate card' : 'Services & pricing'}>
-            <RailStat label="Starting price" value={`$${creator.startingPrice || 50} USDC`} emphasis />
-            <RailStat label="Category" value={<span className="capitalize">{categoryLabel || 'General'}</span>} />
-            <RailStat label="Completed bookings" value={(creator as any).completedBookings || 0} />
-          </RailSection>
-
-          {portfolio.length > 0 && (
-            <RailSection title={`Portfolio · ${portfolio.length}`}>
-              <div className="grid grid-cols-3 gap-2">
-                {portfolio.slice(0, 6).map((item, idx) => (
-                  <button
-                    key={item._id || idx}
-                    type="button"
-                    onClick={() => setSelectedItem(item)}
-                    aria-label={item.title ? `Open ${item.title}` : 'Open portfolio item'}
-                    className="min-h-[44px] aspect-square rounded-[10px] overflow-hidden bg-gray-100 dark:bg-gray-800 hover:opacity-90 transition-opacity cursor-pointer"
-                  >
-                    <img src={getImageUrl(item.image)} alt={item.title} className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            </RailSection>
-          )}
-
-          {reviews.length > 0 && (
-            <RailSection title="Recent reviews">
-              <p className="text-sm text-gray-900 dark:text-gray-100 mb-3">
-                <span className="font-semibold">{ratingAverage.toFixed(1)}</span>
-                <span className="text-gray-500 dark:text-gray-400"> average from {ratingCount} reviews</span>
-              </p>
-              <ul className="space-y-3">
-                {reviews.slice(0, 3).map((rev) => (
-                  <li key={rev._id}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-                        {rev.reviewer?.name || 'Client'}
-                      </span>
-                      <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums shrink-0">
-                        {rev.rating || 5}/5
-                      </span>
-                    </div>
-                    {rev.comment && <RailText className="mt-0.5 line-clamp-2">{rev.comment}</RailText>}
-                  </li>
-                ))}
-              </ul>
-            </RailSection>
-          )}
-        </aside>
+        <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
       </div>
 
       {/* =========================================================================

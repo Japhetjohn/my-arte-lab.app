@@ -1,30 +1,34 @@
 import type React from 'react';
 import { ArrowLeft, Check, Clock, Lock, X } from 'lucide-react';
-import { ArrowRight2, type Icon } from 'iconsax-reactjs';
+import { ArrowRight2, Profile, type Icon } from 'iconsax-reactjs';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import type { StatusTone } from '@/lib/bookingStatus';
-import { TONE_DOT, TONE_TEXT } from './bookingStyles';
+import { TONE_PILL } from './bookingStyles';
 
 /*
- * Building blocks for the bookings pages, in the wallet's style:
- * content sits on the page background, no boxes or divider lines, Inter, a few words.
+ * Building blocks for the bookings pages (reference: a clean booking-card UI kit):
+ * white cards on the page background, a hairline between the header, the booking and the buttons,
+ * an outlined status pill, Inter, a few words.
  */
 
-export function StatusDot({ tone, label, className }: { tone: StatusTone; label: string; className?: string }) {
+export function StatusPill({ tone, label, className }: { tone: StatusTone; label: string; className?: string }) {
   return (
-    <span data-testid="booking-status" className={cn('inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap', TONE_TEXT[tone], className)}>
-      <span aria-hidden="true" className={cn('w-1.5 h-1.5 rounded-full', TONE_DOT[tone])} />
+    <span
+      data-testid="booking-status"
+      className={cn('inline-flex items-center h-[30px] px-3 rounded-full border text-[13px] font-medium whitespace-nowrap', TONE_PILL[tone], className)}
+    >
       {label}
     </span>
   );
 }
 
-export function Avatar({ src, name, size = 64 }: { src?: string; name?: string; size?: number }) {
+/** Photo of the other person as a rounded square, like the reference's property photo. */
+export function Thumb({ src, name, size = 76 }: { src?: string; name?: string; size?: number }) {
   return (
     <span
-      className="rounded-full overflow-hidden bg-gray-200/70 dark:bg-gray-800 shrink-0 flex items-center justify-center font-semibold text-gray-600 dark:text-gray-300"
+      className="rounded-[16px] overflow-hidden bg-[#9747FF]/[0.08] shrink-0 flex items-center justify-center font-semibold text-[#9747FF]"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
     >
       {src ? <img src={src} alt="" className="w-full h-full object-cover" /> : (name || '?').trim().charAt(0).toUpperCase()}
@@ -37,12 +41,88 @@ export function Fact({ label, value, className }: { label: string; value: React.
   return (
     <div className={cn('min-w-0', className)}>
       <dt className="text-[13px] text-gray-500 dark:text-gray-400">{label}</dt>
-      <dd className="mt-0.5 text-[15px] font-medium text-[#111827] dark:text-gray-100 truncate">{value}</dd>
+      <dd className="mt-0.5 text-[15px] leading-snug font-medium text-[#111827] dark:text-gray-100 break-words">{value}</dd>
     </div>
   );
 }
 
-/** One tappable row: icon, label, optional value, chevron. No lines between rows. */
+export const CARD = 'bg-white dark:bg-[#18191a] rounded-[24px]';
+const HAIRLINE = 'border-t border-[#eef0f3] dark:border-[#2a2b2d]';
+
+/**
+ * One booking as a card: ID + status, a hairline, photo + title + person + two facts,
+ * a hairline, then the buttons. `titleHref` makes the whole card open that page.
+ */
+export function BookingCard({
+  refId,
+  tone,
+  statusLabel,
+  title,
+  person,
+  photo,
+  photoName,
+  facts,
+  titleHref,
+  footer,
+  headingLevel = 2,
+}: {
+  refId: string;
+  tone: StatusTone;
+  statusLabel: string;
+  title: string;
+  person: React.ReactNode;
+  photo?: string;
+  /** Name used for the photo's initial when there is no photo. */
+  photoName?: string;
+  facts: Array<[string, React.ReactNode]>;
+  titleHref?: string;
+  footer?: React.ReactNode;
+  headingLevel?: 1 | 2;
+}) {
+  const H = headingLevel === 1 ? 'h1' : 'h2';
+  return (
+    <article className={cn(CARD, 'relative px-5')} data-testid="booking-card">
+      <div className="flex items-center justify-between gap-3 h-[60px]">
+        <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">ID {refId}</span>
+        <StatusPill tone={tone} label={statusLabel} />
+      </div>
+      <div className={cn(HAIRLINE, 'py-4 flex items-start gap-4')}>
+        <Thumb src={photo} name={photoName || (typeof person === 'string' ? person : title)} />
+        <div className="flex-1 min-w-0">
+          <H className="text-[18px] leading-snug font-semibold text-[#111827] dark:text-gray-50 line-clamp-2 break-words">
+            {titleHref ? (
+              <a
+                href={titleHref}
+                className="outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[24px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40"
+              >
+                {title}
+              </a>
+            ) : (
+              title
+            )}
+          </H>
+          <p className="mt-1 flex items-center gap-1.5 text-[14px] text-gray-500 dark:text-gray-400 min-w-0">
+            <Profile size={16} color="currentColor" variant="Linear" className="shrink-0" />
+            <span className="truncate flex items-center gap-1">{person}</span>
+          </p>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+            {facts.map(([k, v]) => (
+              <Fact key={k} label={k} value={v} />
+            ))}
+          </dl>
+        </div>
+      </div>
+      {footer && <div className={cn(HAIRLINE, 'relative z-10 py-4')}>{footer}</div>}
+    </article>
+  );
+}
+
+/** A white card of rows with hairlines between them (the reference's settings list). */
+export function RowCard({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn(CARD, 'px-5 flex flex-col divide-y divide-[#eef0f3] dark:divide-[#2a2b2d]', className)}>{children}</div>;
+}
+
+/** One row: icon, label, optional value, chevron. */
 export function MenuRow({
   icon: I,
   label,
@@ -66,31 +146,30 @@ export function MenuRow({
 }) {
   const inner = (
     <>
-      <I size={22} color="currentColor" variant="Linear" className={cn('shrink-0', danger ? 'text-red-600' : 'text-[#414651] dark:text-gray-300')} />
+      <I size={22} color="currentColor" variant="Linear" className={cn('shrink-0', danger ? 'text-red-600' : 'text-[#111827] dark:text-gray-200')} />
       <span className={cn('flex-1 min-w-0 truncate text-[16px]', danger ? 'text-red-600' : 'text-[#111827] dark:text-gray-100')}>{label}</span>
       {value != null && <span className="min-w-0 max-w-[55%] truncate text-[15px] text-gray-500 dark:text-gray-400">{value}</span>}
       {trailing}
-      {chevron && !danger && <ArrowRight2 size={18} color="currentColor" variant="Linear" className="shrink-0 text-gray-400" />}
+      {chevron && !danger && <ArrowRight2 size={18} color="currentColor" variant="Linear" className="shrink-0 text-[#111827] dark:text-gray-300" />}
     </>
   );
-  const cls =
-    'w-full min-h-[56px] -mx-2 px-2 flex items-center gap-4 text-left rounded-[12px] hover:bg-white dark:hover:bg-white/[0.04] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
+  const cls = 'w-full min-h-[60px] flex items-center gap-4 text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-[8px]';
   if (href) {
     return (
-      <a href={href} className={cls} style={{ width: 'calc(100% + 16px)' }} data-testid={testId}>
+      <a href={href} className={cls} data-testid={testId} target={/^https?:/.test(href) ? '_blank' : undefined} rel={/^https?:/.test(href) ? 'noopener noreferrer' : undefined}>
         {inner}
       </a>
     );
   }
   if (!onClick) {
     return (
-      <div className={cn(cls, 'cursor-default hover:bg-transparent')} style={{ width: 'calc(100% + 16px)' }} data-testid={testId}>
+      <div className={cn(cls, 'cursor-default')} data-testid={testId}>
         {inner}
       </div>
     );
   }
   return (
-    <button type="button" onClick={onClick} className={cls} style={{ width: 'calc(100% + 16px)' }} data-testid={testId}>
+    <button type="button" onClick={onClick} className={cls} data-testid={testId}>
       {inner}
     </button>
   );
@@ -98,7 +177,8 @@ export function MenuRow({
 
 /**
  * A step of a booking (pay, submit work, review, read the brief...):
- * a popup on desktop, a full screen on phones.
+ * a popup on desktop, a full screen on phones. On phones the buttons follow the content
+ * (no empty gap), and `center` puts the whole group in the middle of the screen.
  */
 export function ActionScreen({
   open,
@@ -107,6 +187,7 @@ export function ActionScreen({
   children,
   footer,
   busy = false,
+  center = false,
   testId,
 }: {
   open: boolean;
@@ -115,6 +196,7 @@ export function ActionScreen({
   children: React.ReactNode;
   footer?: React.ReactNode;
   busy?: boolean;
+  center?: boolean;
   testId?: string;
 }) {
   const isMobile = useIsMobile();
@@ -150,22 +232,31 @@ export function ActionScreen({
             </div>
           </div>
         ) : (
-          <div className="shrink-0 flex items-center justify-between pb-1">
-            <h2 className="text-[20px] font-semibold text-[#111827] dark:text-gray-50 truncate pr-2">{title}</h2>
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Close"
-              className="w-11 h-11 -mr-2 shrink-0 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          (title || !center) && (
+            <div className="shrink-0 flex items-center justify-between pb-1">
+              <h2 className="text-[20px] font-semibold text-[#111827] dark:text-gray-50 truncate pr-2">{title}</h2>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Close"
+                className="w-11 h-11 -mr-2 shrink-0 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          )
         )}
-        <div className={cn('flex-1 min-h-0 overflow-y-auto overscroll-contain', isMobile ? 'px-5 pt-2 pb-6' : 'pt-3 pb-4')}>{children}</div>
-        {footer && (
-          <div className={cn('shrink-0 flex flex-col gap-2', isMobile ? 'px-5 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]' : 'pt-2 pb-6')}>{footer}</div>
-        )}
+        <div
+          className={cn(
+            'flex-1 min-h-0 overflow-y-auto overscroll-contain',
+            isMobile ? 'px-5 pt-2 pb-[max(24px,env(safe-area-inset-bottom))]' : 'pt-3 pb-4',
+            isMobile && center && 'flex flex-col justify-center pb-24'
+          )}
+        >
+          <div>{children}</div>
+          {footer && isMobile && <div className="mt-6 flex flex-col gap-2">{footer}</div>}
+        </div>
+        {footer && !isMobile && <div className="shrink-0 flex flex-col gap-2 pt-2 pb-6">{footer}</div>}
         {!footer && !isMobile && <div className="shrink-0 pb-6" />}
       </DialogContent>
     </Dialog>
@@ -180,18 +271,18 @@ const RESULT_BADGE: Record<ResultTone, { outer: string; inner: string; Icon: typ
   waiting: { outer: 'bg-amber-100 dark:bg-amber-500/15', inner: 'bg-amber-400', Icon: Clock },
 };
 
-/** Result screen body: big two-ring badge, bold title, one short line. */
+/** Result body (reference: "Booking Success!"): round badge, bold title, one centred line. */
 export function ResultView({ tone, title, line }: { tone: ResultTone; title: string; line?: string }) {
   const { outer, inner, Icon } = RESULT_BADGE[tone];
   return (
-    <div className="flex flex-col items-center text-center pt-8 pb-4" data-testid="booking-result">
-      <span aria-hidden="true" className={cn('w-[112px] h-[112px] rounded-full flex items-center justify-center', outer)}>
-        <span className={cn('w-[76px] h-[76px] rounded-full flex items-center justify-center text-white', inner)}>
-          <Icon className="w-9 h-9" strokeWidth={3} />
+    <div className="flex flex-col items-center text-center pt-2" data-testid="booking-result">
+      <span aria-hidden="true" className={cn('w-[104px] h-[104px] rounded-full flex items-center justify-center', outer)}>
+        <span className={cn('w-[70px] h-[70px] rounded-full flex items-center justify-center text-white', inner)}>
+          <Icon className="w-8 h-8" strokeWidth={3} />
         </span>
       </span>
       <p className="mt-6 text-[24px] leading-8 font-bold text-[#111827] dark:text-gray-50">{title}</p>
-      {line && <p className="mt-2 px-4 text-[15px] text-gray-500 dark:text-gray-400">{line}</p>}
+      {line && <p className="mt-2 max-w-[320px] text-[15px] leading-relaxed text-gray-500 dark:text-gray-400">{line}</p>}
     </div>
   );
 }

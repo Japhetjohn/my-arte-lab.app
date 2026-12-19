@@ -6,7 +6,6 @@ import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { useAuth, api } from '@/contexts/AuthContext';
 import { getAvatarUrl, getImageUrl } from '@/lib/imageUrl';
 import { bookingWorkflowService, type BookingWorkflowItem } from '@/lib/bookingWorkflow';
-import { uploadService } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
@@ -24,7 +23,6 @@ import {
   Copy,
   DocumentDownload,
   Link21,
-  DocumentUpload,
 } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
 import { AppSidebar } from '@/components/layout/Rail';
@@ -41,8 +39,8 @@ import {
   statusView,
   TRANSACTION_LABEL,
 } from '@/lib/bookingStatus';
-import { ActionScreen, Avatar, ErrorLine, Fact, MenuRow, ResultView, StatusDot, type ResultTone } from '@/components/booking/BookingScreen';
-import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, TEXT_BUTTON } from '@/components/booking/bookingStyles';
+import { ActionScreen, BookingCard, ErrorLine, MenuRow, ResultView, RowCard, type ResultTone } from '@/components/booking/BookingScreen';
+import { CARD_PRIMARY, CARD_SECONDARY, DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, TEXT_BUTTON } from '@/components/booking/bookingStyles';
 
 interface BookingDetailProps {
   bookingId?: string;
@@ -89,11 +87,8 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
   // Submit work
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
-  const [submissionTitle, setSubmissionTitle] = useState('');
   const [submissionDesc, setSubmissionDesc] = useState('');
-  const [submissionLinks, setSubmissionLinks] = useState('');
-  const [submissionFiles, setSubmissionFiles] = useState<string[]>([]);
-  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [submissionLink, setSubmissionLink] = useState('');
   const [isSubmittingWork, setIsSubmittingWork] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -315,49 +310,27 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    setIsUploadingFile(true);
-    try {
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        try {
-          const res = await uploadService.uploadImage(file);
-          const url = res.data?.data?.url || res.data?.url;
-          if (url) setSubmissionFiles((prev) => [...prev, url]);
-        } catch {
-          toast.error(`Couldn't upload ${file.name}.`);
-        }
-      }
-    } finally {
-      setIsUploadingFile(false);
-      e.target.value = '';
-    }
-  };
-
+  // Work is delivered as a share link (Google Drive, Dropbox, WeTransfer...) plus a short note.
   const handleSubmitWork = async () => {
     if (!booking) return;
-    if (!submissionTitle.trim()) {
-      setSubmitError('Add a title.');
+    const link = submissionLink.trim();
+    if (!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(link)) {
+      setSubmitError('Paste a link that starts with https://');
       return;
     }
-    const linksArray = submissionLinks.split('\n').map((l) => l.trim()).filter(Boolean);
     try {
       setIsSubmittingWork(true);
       setSubmitError('');
       await bookingWorkflowService.submitDeliverables(booking._id, {
-        title: submissionTitle.trim(),
+        title: 'Delivery',
         description: submissionDesc.trim(),
-        files: submissionFiles,
-        fileUrl: submissionFiles[0] || '',
-        links: linksArray,
+        files: [],
+        fileUrl: '',
+        links: [link],
       });
       setIsSubmitModalOpen(false);
-      setSubmissionTitle('');
       setSubmissionDesc('');
-      setSubmissionLinks('');
-      setSubmissionFiles([]);
+      setSubmissionLink('');
       done({ tone: 'success', title: 'Work sent', line: `${otherFirst} reviews it next.` });
     } catch (err) {
       setSubmitError(serverError(err) || "Couldn't send your work.");
@@ -460,27 +433,28 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
   // Creators decline a new request instead of cancelling it.
   const showCancel = canCancel(booking) && (isClient || (isCreator && booking.status !== 'pending'));
 
-  /** The one next step for this person, as full-width buttons. */
+  /** The next step for this person, as the card's footer buttons (only what they can do now). */
   const renderActions = () => {
     if (isCreator && booking.status === 'pending') {
       return (
-        <>
-          <button type="button" onClick={handleAcceptRequest} disabled={isProcessingAction} className={PRIMARY_BUTTON}>
-            {isProcessingAction && <Spinner size="sm" variant="white" />}
-            Accept booking
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCounterAmount(String(booking.amount));
-              setCounterError('');
-              setIsCounterModalOpen(true);
-            }}
-            disabled={isProcessingAction}
-            className={SECONDARY_BUTTON}
-          >
-            Suggest a price
-          </button>
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setCounterAmount(String(booking.amount));
+                setCounterError('');
+                setIsCounterModalOpen(true);
+              }}
+              disabled={isProcessingAction}
+              className={CARD_SECONDARY}
+            >
+              Suggest a price
+            </button>
+            <button type="button" onClick={handleAcceptRequest} disabled={isProcessingAction} className={CARD_PRIMARY}>
+              {isProcessingAction ? <Spinner size="sm" variant="white" /> : 'Accept'}
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -493,60 +467,73 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           >
             Decline
           </button>
-        </>
+        </div>
       );
     }
     if (isClient && hasActiveCounterOffer) {
       return (
-        <>
-          <button type="button" onClick={handleAcceptCounter} disabled={isProcessingAction} className={PRIMARY_BUTTON}>
-            {isProcessingAction && <Spinner size="sm" variant="white" />}
-            Accept {formatMoney(booking.counterProposal?.amount, cur)}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={handleRejectCounter} disabled={isProcessingAction} className={CARD_SECONDARY}>
+            Decline
           </button>
-          <button type="button" onClick={handleRejectCounter} disabled={isProcessingAction} className={SECONDARY_BUTTON}>
-            Decline offer
+          <button type="button" onClick={handleAcceptCounter} disabled={isProcessingAction} className={CARD_PRIMARY}>
+            {isProcessingAction ? <Spinner size="sm" variant="white" /> : `Accept ${formatMoney(booking.counterProposal?.amount, cur)}`}
           </button>
-        </>
+        </div>
       );
     }
     if (isClient && booking.status === 'awaiting_payment') {
       return (
-        <button type="button" onClick={openFunding} className={PRIMARY_BUTTON} data-testid="fund-escrow">
+        <button type="button" onClick={openFunding} className={cn(CARD_PRIMARY, 'w-full')} data-testid="fund-escrow">
           Fund escrow
         </button>
       );
     }
     if (isCreator && ['confirmed', 'in_progress'].includes(booking.status)) {
       return (
-        <button type="button" onClick={openSubmit} className={PRIMARY_BUTTON}>
+        <button type="button" onClick={openSubmit} className={cn(CARD_PRIMARY, 'w-full')}>
           {latestRevision && booking.status === 'in_progress' ? 'Submit revised work' : 'Submit work'}
         </button>
       );
     }
     if (isClient && booking.status === 'delivered') {
       return (
-        <>
-          <button type="button" onClick={openApproval} className={PRIMARY_BUTTON}>
-            Approve and release
-          </button>
+        <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => {
               setRevisionError('');
               setIsRevisionModalOpen(true);
             }}
-            className={SECONDARY_BUTTON}
+            className={CARD_SECONDARY}
           >
-            Request revision
+            Request changes
           </button>
-        </>
+          <button type="button" onClick={openApproval} className={CARD_PRIMARY}>
+            Approve
+          </button>
+        </div>
       );
     }
-    if (isClient && booking.status === 'completed' && !booking.review) {
+    if (isClient && booking.status === 'completed') {
       return (
-        <button type="button" onClick={openApproval} className={PRIMARY_BUTTON}>
-          Leave a review
-        </button>
+        <div className={cn('grid gap-3', booking.review ? 'grid-cols-1' : 'grid-cols-2')}>
+          {!booking.review && (
+            <button type="button" onClick={openApproval} className={CARD_SECONDARY}>
+              Leave a review
+            </button>
+          )}
+          <a href={`/bookings?creator=${booking.creator._id}`} className={CARD_PRIMARY}>
+            Book again
+          </a>
+        </div>
+      );
+    }
+    if (isClient && booking.status === 'cancelled') {
+      return (
+        <a href={`/bookings?creator=${booking.creator._id}`} className={cn(CARD_PRIMARY, 'w-full')}>
+          Book again
+        </a>
       );
     }
     return null;
@@ -567,53 +554,44 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <a
             href="/bookings"
             aria-label="Back to bookings"
-            className="w-[44px] h-[44px] -ml-[10px] flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06]"
+            className="w-[44px] h-[44px] -ml-[10px] mb-2 flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06]"
           >
             <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
           </a>
 
-          {/* ID and status */}
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-[14px] text-gray-500 dark:text-gray-400 truncate">#{ref}</span>
-            <StatusDot tone={view.tone} label={view.label} />
-          </div>
-
-          {/* Who and what */}
-          <div className="mt-5 flex items-center gap-4">
-            <Avatar src={other?.avatar ? getAvatarUrl(other.avatar) : undefined} name={other?.name} size={64} />
-            <div className="min-w-0">
-              <h1 className="text-[22px] leading-[1.25] font-semibold text-[#111827] dark:text-gray-50 break-words">{booking.serviceTitle}</h1>
-              <p className="mt-1 flex items-center gap-1 text-[14px] text-gray-500 dark:text-gray-400 min-w-0">
-                <span className="truncate">
-                  {booking.category ? `${formatCategory(booking.category)} · ` : ''}
-                  {other?.name || (role === 'creator' ? 'Client' : 'Creator')}
-                </span>
+          {/* The booking, as a card: ID + status | who and what + facts | the next step */}
+          <BookingCard
+            headingLevel={1}
+            refId={ref}
+            tone={view.tone}
+            statusLabel={view.label}
+            title={booking.serviceTitle}
+            person={
+              <>
+                <span className="truncate">{other?.name || (role === 'creator' ? 'Client' : 'Creator')}</span>
                 {other?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
-              </p>
-            </div>
-          </div>
+              </>
+            }
+            photo={other?.avatar ? getAvatarUrl(other.avatar) : undefined}
+            photoName={other?.name}
+            facts={[
+              ['Start', shortDate(booking.startDate)],
+              [booking.status === 'completed' && booking.completedAt ? 'Completed' : 'Due', shortDate(booking.status === 'completed' && booking.completedAt ? booking.completedAt : booking.endDate)],
+              [hasActiveCounterOffer ? 'New price' : price.label, hasActiveCounterOffer ? formatMoney(booking.counterProposal?.amount, cur) : price.value],
+              ['Payment', escrow.label],
+            ]}
+            footer={actions}
+          />
 
-          {/* Key facts, two columns */}
-          <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5">
-            <Fact label="Start" value={shortDate(booking.startDate)} />
-            <Fact label={booking.status === 'completed' && booking.completedAt ? 'Completed' : 'Due'} value={shortDate(booking.status === 'completed' && booking.completedAt ? booking.completedAt : booking.endDate)} />
-            <Fact label={price.label} value={price.value} />
-            <Fact label="Payment" value={escrow.label} />
-            {hasActiveCounterOffer && <Fact label="New price" value={formatMoney(booking.counterProposal?.amount, cur)} />}
-          </dl>
-
-          {/* Next step */}
-          {actions && <div className="mt-8 flex flex-col gap-3">{actions}</div>}
-
-          {/* Everything else, as rows */}
-          <div className="mt-8 flex flex-col">
+          {/* Everything else, as a list card */}
+          <RowCard className="mt-4">
             <MenuRow
               icon={TickCircle}
               label="Booking ID"
               value={ref}
               chevron={false}
               onClick={() => copyId(ref)}
-              trailing={<Copy size={18} color="currentColor" variant="Linear" className="shrink-0 text-gray-400" />}
+              trailing={<Copy size={18} color="currentColor" variant="Linear" className="shrink-0 text-gray-500" />}
             />
             <MenuRow icon={DocumentText} label="Brief" onClick={() => setPanel('brief')} testId="row-brief" />
             {submissions.length > 0 && (
@@ -641,7 +619,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 testId="row-cancel"
               />
             )}
-          </div>
+          </RowCard>
         </section>
 
         <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
@@ -695,24 +673,31 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
       </ActionScreen>
 
       <ActionScreen open={panel === 'delivered'} onClose={() => setPanel(null)} title="Delivered work">
-        <div className="flex flex-col gap-8">
-          {[...submissions].reverse().map((sub, idx) => (
-            <div key={sub.id || idx}>
-              <p className="text-[13px] text-gray-500 dark:text-gray-400">
-                Version {sub.version || submissions.length - idx} · {shortDate(sub.uploadedAt)}
-              </p>
-              <p className="mt-1 text-[16px] font-semibold text-[#111827] dark:text-gray-100">{sub.title}</p>
-              {sub.description && <p className="mt-1 text-[15px] whitespace-pre-wrap text-gray-700 dark:text-gray-300">{sub.description}</p>}
-              <div className="mt-2 flex flex-col">
-                {(sub.files || []).map((file, f) => (
-                  <MenuRow key={`f${f}`} icon={DocumentDownload} label={`File ${f + 1}`} href={getImageUrl(file)} chevron={false} />
-                ))}
-                {(sub.links || []).map((link, l) => (
-                  <MenuRow key={`l${l}`} icon={Link21} label={link.replace(/^https?:\/\//, '').split('/')[0]} href={link} chevron={false} />
-                ))}
+        <div className="flex flex-col gap-6">
+          {[...submissions].reverse().map((sub, idx) => {
+            const files = sub.files || [];
+            const links = sub.links || [];
+            const named = sub.title && !['Delivery', 'Deliverable Submitted'].includes(sub.title);
+            return (
+              <div key={sub.id || idx}>
+                <p className="text-[13px] text-gray-500 dark:text-gray-400">
+                  Version {sub.version || submissions.length - idx} · {shortDate(sub.uploadedAt)}
+                </p>
+                {named && <p className="mt-1 text-[16px] font-semibold text-[#111827] dark:text-gray-100">{sub.title}</p>}
+                {sub.description && <p className="mt-1 text-[15px] whitespace-pre-wrap text-[#111827] dark:text-gray-200">{sub.description}</p>}
+                {(files.length > 0 || links.length > 0) && (
+                  <RowCard className="mt-3">
+                    {links.map((link, l) => (
+                      <MenuRow key={`l${l}`} icon={Link21} label={link.replace(/^https?:\/\//, '').split('/')[0]} href={link} />
+                    ))}
+                    {files.map((file, f) => (
+                      <MenuRow key={`f${f}`} icon={DocumentDownload} label={`File ${f + 1}`} href={getImageUrl(file)} />
+                    ))}
+                  </RowCard>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </ActionScreen>
 
@@ -726,24 +711,24 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <p className="text-[36px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.total, cur)}</p>
           <p className="mt-2 text-[15px] font-medium text-gray-600 dark:text-gray-300">{escrow.label}</p>
         </div>
-        <dl className="text-[15px]">
+        <RowCard className="text-[15px]">
           {[
             ['Price', formatMoney(breakdown.total, cur)],
             [`Fee (${breakdown.rate}%)`, formatMoney(breakdown.fee, cur)],
             [role === 'creator' ? 'You receive' : 'Creator receives', formatMoney(breakdown.net, cur)],
           ].map(([k, v]) => (
-            <div key={k} className="flex items-center justify-between gap-3 min-h-[48px]">
-              <dt className="text-gray-500 dark:text-gray-400">{k}</dt>
-              <dd className="font-medium text-[#111827] dark:text-gray-100">{v}</dd>
+            <div key={k} className="flex items-center justify-between gap-3 min-h-[56px]">
+              <span className="text-gray-500 dark:text-gray-400">{k}</span>
+              <span className="font-medium text-[#111827] dark:text-gray-100">{v}</span>
             </div>
           ))}
-        </dl>
+        </RowCard>
         {transactions.length > 0 && (
           <div className="mt-6">
             <p className="text-[13px] text-gray-500 dark:text-gray-400">Transactions</p>
-            <ul className="mt-1">
+            <RowCard className="mt-2">
               {transactions.map((t) => (
-                <li key={t.transactionId} className="flex items-center justify-between gap-3 min-h-[56px]">
+                <div key={t.transactionId} className="flex items-center justify-between gap-3 min-h-[60px]">
                   <span className="min-w-0">
                     <span className="block text-[15px] text-[#111827] dark:text-gray-100">{TRANSACTION_LABEL[t.type] || formatCategory(t.type)}</span>
                     <span className="block text-[13px] text-gray-500 dark:text-gray-400">
@@ -751,9 +736,9 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                     </span>
                   </span>
                   <span className="text-[15px] font-semibold tabular-nums text-[#111827] dark:text-gray-100 whitespace-nowrap">{formatMoney(t.amount, t.currency)}</span>
-                </li>
+                </div>
               ))}
-            </ul>
+            </RowCard>
           </div>
         )}
         <a href="/wallet" className={cn(SECONDARY_BUTTON, 'mt-6')}>
@@ -802,22 +787,22 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.total, cur)}</p>
           <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">Held until you approve the work.</p>
         </div>
-        <dl className="text-[15px]">
-          <div className="flex items-center justify-between gap-3 min-h-[48px]">
-            <dt className="text-gray-500 dark:text-gray-400">{otherFirst} receives</dt>
-            <dd className="font-medium">{formatMoney(breakdown.net, cur)}</dd>
+        <RowCard className="text-[15px]">
+          <div className="flex items-center justify-between gap-3 min-h-[56px]">
+            <span className="text-gray-500 dark:text-gray-400">{otherFirst} receives</span>
+            <span className="font-medium">{formatMoney(breakdown.net, cur)}</span>
           </div>
-          <div className="flex items-center justify-between gap-3 min-h-[48px]">
-            <dt className="text-gray-500 dark:text-gray-400">Fee ({breakdown.rate}%)</dt>
-            <dd className="font-medium">{formatMoney(breakdown.fee, cur)}</dd>
+          <div className="flex items-center justify-between gap-3 min-h-[56px]">
+            <span className="text-gray-500 dark:text-gray-400">Fee ({breakdown.rate}%)</span>
+            <span className="font-medium">{formatMoney(breakdown.fee, cur)}</span>
           </div>
-          <div className="flex items-center justify-between gap-3 min-h-[48px]">
-            <dt className="text-gray-500 dark:text-gray-400">Your balance</dt>
-            <dd className="font-medium" aria-live="polite">
+          <div className="flex items-center justify-between gap-3 min-h-[56px]">
+            <span className="text-gray-500 dark:text-gray-400">Your balance</span>
+            <span className="font-medium" aria-live="polite">
               {isLoadingWallet ? 'Checking…' : walletAvailableBalance !== null ? formatMoney(walletAvailableBalance, cur) : 'Unavailable'}
-            </dd>
+            </span>
           </div>
-        </dl>
+        </RowCard>
         {short && (
           <p className="mt-4 text-[14px] text-amber-700 dark:text-amber-400">
             You need {formatMoney(Math.round((booking.amount - (walletAvailableBalance || 0)) * 100) / 100, cur)} more.
@@ -830,24 +815,36 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
       <ActionScreen
         open={isSubmitModalOpen}
         onClose={() => setIsSubmitModalOpen(false)}
-        title={latestRevision && booking.status === 'in_progress' ? 'Submit revised work' : 'Submit work'}
+        title={latestRevision && booking.status === 'in_progress' ? 'Send revised work' : 'Send work'}
         busy={isSubmittingWork}
         footer={
-          <button type="button" onClick={handleSubmitWork} disabled={isSubmittingWork || isUploadingFile} className={PRIMARY_BUTTON}>
+          <button type="button" onClick={handleSubmitWork} disabled={isSubmittingWork} className={PRIMARY_BUTTON}>
             {isSubmittingWork && <Spinner size="sm" variant="white" />}
             Send work
           </button>
         }
       >
-        <div className="flex flex-col gap-6">
-          <Input variant="line" placeholder="Title" value={submissionTitle} onChange={(e) => setSubmissionTitle(e.target.value)} className={cn('h-[52px]', LINE_FIELD)} aria-label="Title" />
-          <Textarea variant="line" rows={3} placeholder="Notes (optional)" value={submissionDesc} onChange={(e) => setSubmissionDesc(e.target.value)} className={cn(LINE_FIELD, 'resize-none')} aria-label="Notes" />
-          <Textarea variant="line" rows={2} placeholder="Links, one per line (optional)" value={submissionLinks} onChange={(e) => setSubmissionLinks(e.target.value)} className={cn(LINE_FIELD, 'resize-none')} aria-label="Links" />
-          <label className={cn(SECONDARY_BUTTON, 'relative')}>
-            <input type="file" multiple onChange={handleFileUpload} className="sr-only" />
-            {isUploadingFile ? <Spinner size="sm" variant="primary" /> : <DocumentUpload size={20} color="currentColor" variant="Linear" />}
-            {submissionFiles.length > 0 ? `${submissionFiles.length} file${submissionFiles.length === 1 ? '' : 's'} added` : 'Add files'}
-          </label>
+        <p className="text-[15px] text-gray-500 dark:text-gray-400">Upload your files to Google Drive or Dropbox, then paste the share link.</p>
+        <div className="mt-6 flex flex-col gap-6">
+          <Input
+            variant="line"
+            type="url"
+            inputMode="url"
+            placeholder="https://drive.google.com/…"
+            value={submissionLink}
+            onChange={(e) => setSubmissionLink(e.target.value)}
+            className={cn('h-[52px]', LINE_FIELD)}
+            aria-label="Link"
+          />
+          <Textarea
+            variant="line"
+            rows={3}
+            placeholder="Short note (optional)"
+            value={submissionDesc}
+            onChange={(e) => setSubmissionDesc(e.target.value)}
+            className={cn(LINE_FIELD, 'resize-none')}
+            aria-label="Note"
+          />
         </div>
         {submitError && <ErrorLine>{submitError}</ErrorLine>}
       </ActionScreen>
@@ -981,6 +978,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         open={!!result}
         onClose={() => setResult(null)}
         title=""
+        center
         footer={
           <button type="button" onClick={() => setResult(null)} className={PRIMARY_BUTTON} data-testid="result-done">
             Done

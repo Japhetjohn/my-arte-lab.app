@@ -9,7 +9,7 @@ import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import { Search, X } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { AppSidebar, RailSection, RailText, RailLink } from '@/components/layout/Rail';
+import { AppSidebar } from '@/components/layout/Rail';
 import {
   SORT_OPTIONS,
   activityLabel,
@@ -148,20 +148,6 @@ export function Creators() {
     const match = creators.find((c) => creatorId(c) === targetId);
     if (match && !isSameAccount(user, match)) handleBook(match);
   }, [creators, user, handleBook]);
-
-  // Profile checklist for creator accounts: only fields creators can edit today, plus a first post.
-  const profileChecklist = useMemo(() => {
-    if (!user || user.role !== 'creator') return null;
-    const u = user as typeof user & { services?: unknown[] };
-    const items = [
-      { label: 'Profile photo', done: !!u.avatar },
-      { label: 'Short bio', done: !!(u.bio || '').trim() },
-      { label: 'Skills', done: Array.isArray(u.skills) && u.skills.length > 0 },
-      { label: 'Location', done: !!(u.location?.country || u.location?.state) },
-      { label: 'First portfolio post', done: Array.isArray(u.services) && u.services.length > 0 },
-    ];
-    return items.every((i) => i.done) ? null : items;
-  }, [user]);
 
   const isClientView = !user || user.role !== 'creator';
 
@@ -364,39 +350,7 @@ export function Creators() {
         </main>
 
         {/* RIGHT: supports discovery (xl and up) */}
-        <aside className="hidden xl:flex flex-col gap-6 xl:col-span-3 sticky top-20">
-          {profileChecklist && (
-            <RailSection title="Complete your profile">
-              <RailText className="mb-3">Clients choose creators whose profiles show what they offer.</RailText>
-              <ul className="space-y-2 mb-1">
-                {profileChecklist.map((item) => (
-                  <li key={item.label} className="flex items-center justify-between gap-3 text-[15px]">
-                    <span className={item.done ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}>{item.label}</span>
-                    <span className={cn('text-[13px]', item.done ? 'text-gray-500 dark:text-gray-400' : 'font-medium text-[#9747FF]')}>
-                      {item.done ? 'Done' : 'To do'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <RailLink href="/settings">Edit profile</RailLink>
-            </RailSection>
-          )}
-
-          <RailSection title="How booking works">
-            <ol className="space-y-2 text-[15px] leading-snug text-gray-600 dark:text-gray-400 list-decimal pl-4 marker:text-gray-400">
-              <li>Review a creator's profile and work</li>
-              <li>Send a booking with your brief and budget</li>
-              <li>Payment is held in escrow until you approve the delivery</li>
-            </ol>
-          </RailSection>
-
-          {isClientView && (
-            <RailSection title="Not sure who to pick?">
-              <RailText>Describe the project and let interested creators send you proposals.</RailText>
-              <RailLink href="/projects">Post an opportunity</RailLink>
-            </RailSection>
-          )}
-        </aside>
+        <div className="hidden xl:block xl:col-span-3" aria-hidden="true" />
       </div>
 
       {/* Reusable New Booking Modal (Responsive: Dialog on desktop, Drawer on mobile) */}

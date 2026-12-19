@@ -1,21 +1,17 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
 import { ArrowLeft } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
-import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { socialService } from '@/lib/api';
-import { isPostAuthor } from '@/lib/ownership';
 import { useSEO } from '@/hooks/useSEO';
-import { AppSidebar, RailSection, RailText, RailAvatar } from '@/components/layout/Rail';
+import { AppSidebar } from '@/components/layout/Rail';
 
 interface PostDetailProps {
   postId?: string;
 }
 
 export function PostDetail({ postId: propPostId }: PostDetailProps) {
-  const { user } = useAuth();
   const urlMatch = typeof window !== 'undefined' ? window.location.pathname.match(/\/posts?\/(.+)/) : null;
   const postId = propPostId || urlMatch?.[1];
 
@@ -124,52 +120,7 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
             RIGHT COLUMN (lg:col-span-3, hidden on mobile/tablet)
             Creator Profile Summary & Commission Actions
            ========================================================================= */}
-        <aside className="hidden lg:flex flex-col gap-6 lg:col-span-3 sticky top-20">
-          {post?.creator && (() => {
-            const isOwner = isPostAuthor(user, post);
-            const profileHref = `/creators/${post.creator._id}`;
-            const category =
-              (post.creator as any)?.category ||
-              (Array.isArray(post.creator.categories) ? post.creator.categories.join(', ') : 'Creator');
-            return (
-              <RailSection title={isOwner ? 'Your post' : 'About the creator'}>
-                <a href={profileHref} className="flex items-center gap-3 py-1.5 group">
-                  <RailAvatar src={post.creator.avatar} name={post.creator.name} size={44} />
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1 min-w-0">
-                      <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:underline">
-                        {post.creator.name}
-                      </span>
-                      {post.creator.isVerified && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" showTooltip={false} />}
-                    </span>
-                    <span className="block text-xs text-gray-500 dark:text-gray-400 truncate capitalize">
-                      {String(category).replace(/_/g, ' ')}
-                    </span>
-                  </span>
-                </a>
-
-                {post.creator.bio && <RailText className="mt-2 line-clamp-3">{post.creator.bio}</RailText>}
-
-                <div className="flex items-center gap-2 mt-4">
-                  <a
-                    href={profileHref}
-                    className="flex-1 inline-flex items-center justify-center h-[56px] rounded-[10px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold transition-colors"
-                  >
-                    {isOwner ? 'View your profile' : 'View profile'}
-                  </a>
-                  {!isOwner && (
-                    <a
-                      href={`/messages?user=${post.creator._id}`}
-                      className="inline-flex items-center justify-center h-[56px] px-4 rounded-[10px] border border-gray-300 dark:border-gray-700 text-[16px] font-medium text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-colors"
-                    >
-                      Message
-                    </a>
-                  )}
-                </div>
-              </RailSection>
-            );
-          })()}
-        </aside>
+        <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
       </div>
     </div>
   );
