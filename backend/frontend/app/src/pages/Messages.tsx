@@ -461,7 +461,7 @@ export function Messages() {
 
       <div className="mt-3 flex-1 min-h-0 lg:overflow-y-auto lg:pr-2">
         {visible.length > 0 ? (
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-2">
             {visible.map((c) => {
               const unread = c.unreadCount || 0;
               const active = selected && otherId(selected) === otherId(c);

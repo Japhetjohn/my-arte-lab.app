@@ -586,7 +586,7 @@ export function Projects() {
     </div>
   );
 
-  const LIST = 'flex flex-col divide-y divide-[#e5e7eb] dark:divide-[#2a2b2d]';
+  const LIST = 'flex flex-col gap-10 pt-2';
   const tabBtn = (active: boolean) =>
     cn(
       'h-[40px] px-4 rounded-full text-[15px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
@@ -844,14 +844,14 @@ export function Projects() {
         ) : proposals.length === 0 ? (
           <p className="py-10 text-center text-[15px] text-gray-500 dark:text-gray-400">No proposals yet.</p>
         ) : (
-          <ul className={LIST}>
+          <ul className="flex flex-col gap-4">
             {proposals.map((app) => {
               const name = personName(app.creatorId) || 'Creator';
               const creatorId = app.creatorId?._id || app.creatorId?.id;
               const canAccept = app.status === 'pending' && proposalsProject?.status === 'open';
               const [label] = proposalStatus(app, proposalsProject?.status);
               return (
-                <li key={app._id} className="py-4" data-testid="proposal">
+                <li key={app._id} className="py-2" data-testid="proposal">
                   <div className="flex items-center gap-3">
                     <Avatar src={app.creatorId?.avatar ? getAvatarUrl(app.creatorId.avatar) : undefined} name={name} size={44} />
                     <div className="flex-1 min-w-0">

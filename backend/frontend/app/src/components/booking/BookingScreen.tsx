@@ -68,7 +68,7 @@ export function Fact({ label, value, className }: { label: string; value: React.
 }
 
 export const CARD = 'bg-white dark:bg-[#18191a] rounded-[24px]';
-const HAIRLINE = 'border-t border-[#e5e7eb] dark:border-[#2a2b2d]';
+
 
 /**
  * One booking as a card: ID + status, a hairline, photo + title + person + two facts,
@@ -111,11 +111,11 @@ export function BookingCard({
   const H = headingLevel === 1 ? 'h1' : 'h2';
   return (
     <article className="relative" data-testid={testId}>
-      <div className="flex items-center justify-between gap-3 h-[60px]">
+      <div className="flex items-center justify-between gap-3 pb-3">
         <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">{label ?? `ID ${refId}`}</span>
         <StatusPill tone={tone} label={statusLabel} />
       </div>
-      <div className={cn(HAIRLINE, 'py-4 flex items-start gap-4')}>
+      <div className="flex items-start gap-4">
         <Thumb src={photo} name={photoName || (typeof person === 'string' ? person : title)} />
         <div className="flex-1 min-w-0">
           <H className="text-[18px] leading-snug font-semibold text-[#111827] dark:text-gray-50 line-clamp-2 break-words">
@@ -149,14 +149,14 @@ export function BookingCard({
           </dl>
         </div>
       </div>
-      {footer && <div className={cn(HAIRLINE, 'relative z-10 py-4')}>{footer}</div>}
+      {footer && <div className="relative z-10 pt-4">{footer}</div>}
     </article>
   );
 }
 
 /** A white card of rows with hairlines between them (the reference's settings list). */
 export function RowCard({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn(CARD, 'px-5 flex flex-col divide-y divide-[#eef0f3] dark:divide-[#2a2b2d]', className)}>{children}</div>;
+  return <div className={cn(CARD, 'px-5 flex flex-col', className)}>{children}</div>;
 }
 
 /** One row: icon, label, optional value, chevron. */
