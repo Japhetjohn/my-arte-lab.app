@@ -987,6 +987,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         open={!!result}
         onClose={() => setResult(null)}
         title=""
+        center
         footer={
           <button type="button" onClick={() => setResult(null)} className={PRIMARY_BUTTON} data-testid="result-done">
             Done

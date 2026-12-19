@@ -1,8 +1,7 @@
 import type React from 'react';
-import { Check, Clock, Lock, X } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Lock, X } from 'lucide-react';
 import { ArrowRight2, Profile, type Icon } from 'iconsax-reactjs';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import type { StatusTone } from '@/lib/bookingStatus';
@@ -198,9 +197,9 @@ export function MenuRow({
 }
 
 /**
- * A step of a booking (pay, submit work, review, read the brief, a result...), presented like the wallet's
- * sheets: a bottom sheet on phones, a popup on desktop. Title + close at the top, the content,
- * and the buttons pinned at the bottom.
+ * A step of a booking (pay, submit work, review, read the brief, a result...):
+ * a full page on phones (back arrow, content, buttons pinned at the bottom), a popup on desktop.
+ * `center` puts the content in the middle of the page (result screens).
  */
 export function ActionScreen({
   open,
@@ -209,6 +208,7 @@ export function ActionScreen({
   children,
   footer,
   busy = false,
+  center = false,
   testId,
 }: {
   open: boolean;
@@ -217,57 +217,70 @@ export function ActionScreen({
   children: React.ReactNode;
   footer?: React.ReactNode;
   busy?: boolean;
+  center?: boolean;
   testId?: string;
 }) {
   const isMobile = useIsMobile();
   const close = () => !busy && onClose();
-
-  const body = (
-    <div className="flex flex-col min-h-0 h-full max-h-[90dvh] sm:max-h-[85vh] overflow-hidden text-[#111827] dark:text-gray-100">
-      <div className={cn('shrink-0 flex items-center pb-1', title ? 'justify-between' : 'justify-end')}>
-        {title && <h2 className="text-[20px] font-semibold text-[#111827] dark:text-gray-50 truncate pr-2">{title}</h2>}
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close"
-          className="w-11 h-11 -mr-2 shrink-0 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pt-3 pb-4">{children}</div>
-      <div className="shrink-0 flex flex-col gap-2 pt-2 pb-[max(env(safe-area-inset-bottom,0px),16px)] sm:pb-6">{footer}</div>
-    </div>
-  );
-
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={(o) => !o && close()} repositionInputs={false}>
-        <DrawerContent
-          aria-describedby={undefined}
-          data-testid={testId}
-          // One step replaces another (e.g. Pay -> result): focus moving between them must not close the new one.
-          onFocusOutside={(e) => e.preventDefault()}
-          className="bg-white dark:bg-[#1a1b1c] rounded-t-[24px] max-h-[90dvh] flex flex-col px-5 pt-3 pb-0 border-0 shadow-2xl focus:outline-none z-[150]"
-        >
-          <DrawerTitle className="sr-only">{title || 'Done'}</DrawerTitle>
-          {body}
-        </DrawerContent>
-      </Drawer>
-    );
-  }
-
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
         data-testid={testId}
+        // One screen replaces another (e.g. Pay -> result): focus moving between them must not close the new one.
         onFocusOutside={(e) => e.preventDefault()}
-        className="bg-white dark:bg-[#1a1b1c] rounded-[24px] max-h-[85vh] sm:max-w-[440px] flex flex-col gap-0 p-6 pb-0 border-0 shadow-xl focus:outline-none z-[150]"
+        className={cn(
+          'flex flex-col gap-0 border-0 bg-white dark:bg-[#1a1b1c] focus:outline-none',
+          isMobile
+            ? 'top-0 left-0 translate-x-0 translate-y-0 w-full max-w-none sm:max-w-none h-[100dvh] rounded-none p-0 shadow-none bg-gray-50 dark:bg-[#121212] data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100'
+            : 'sm:max-w-[440px] max-h-[85vh] rounded-[24px] p-6 pb-0'
+        )}
       >
         <DialogTitle className="sr-only">{title || 'Done'}</DialogTitle>
-        {body}
+        {isMobile ? (
+          <div className="shrink-0 pt-[env(safe-area-inset-top)] px-3">
+            <div className="h-[56px] flex items-center gap-2">
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Back"
+                className="w-[44px] h-[44px] -ml-[6px] flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer"
+              >
+                <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
+              </button>
+              {title && <h2 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50 truncate">{title}</h2>}
+            </div>
+          </div>
+        ) : (
+          (title || !center) && (
+            <div className="shrink-0 flex items-center justify-between pb-1">
+              <h2 className="text-[20px] font-semibold text-[#111827] dark:text-gray-50 truncate pr-2">{title}</h2>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Close"
+                className="w-11 h-11 -mr-2 shrink-0 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          )
+        )}
+        <div
+          className={cn(
+            'flex-1 min-h-0 overflow-y-auto overscroll-contain',
+            isMobile ? 'px-5 pt-2 pb-4' : 'pt-3 pb-4',
+            isMobile && center && 'flex flex-col justify-center'
+          )}
+        >
+          {children}
+        </div>
+        {footer ? (
+          <div className={cn('shrink-0 flex flex-col gap-2', isMobile ? 'px-5 pt-2 pb-[max(20px,env(safe-area-inset-bottom))]' : 'pt-2 pb-6')}>{footer}</div>
+        ) : (
+          <div className={cn('shrink-0', isMobile ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-6')} />
+        )}
       </DialogContent>
     </Dialog>
   );
