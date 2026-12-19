@@ -1,5 +1,11 @@
+const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const User = require('../models/User');
+const Booking = require('../models/Booking');
+const { isUserVerified, isFounder } = require('../utils/verificationHelper');
+
+// Who a message shows as: never the email address.
+const PERSON_FIELDS = 'name avatar username firstName lastName role';
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 
 /**
@@ -13,33 +19,47 @@ exports.sendMessage = async (req, res) => {
 
     // Validate input: requires recipientId and at least one of content or imageUrl
     if (!recipientId || (!content?.trim() && !imageUrl?.trim())) {
-      return errorResponse(res, 'Recipient ID and message content or image are required', 400);
+      return errorResponse(res, 400, 'Recipient ID and message content or image are required');
     }
 
     if (content && content.trim().length > 2000) {
-      return errorResponse(res, 'Message too long. Maximum 2000 characters', 400);
+      return errorResponse(res, 400, 'Message too long. Maximum 2000 characters');
     }
 
     // Check if recipient exists
-    const recipient = await User.findById(recipientId).select('name avatar blockedUsers');
+    if (!mongoose.Types.ObjectId.isValid(recipientId)) {
+      return errorResponse(res, 404, 'Recipient not found');
+    }
+    const recipient = await User.findById(recipientId).select('name avatar blockedUsers privacy');
     if (!recipient) {
-      return errorResponse(res, 'Recipient not found', 404);
+      return errorResponse(res, 404, 'Recipient not found');
     }
 
     // Prevent messaging yourself
     if (recipientId === senderId) {
-      return errorResponse(res, 'You cannot message yourself', 400);
+      return errorResponse(res, 400, 'You cannot message yourself');
     }
 
     // Check if sender has blocked recipient
     const senderWithBlocks = await User.findById(senderId).select('blockedUsers name firstName lastName');
     if (senderWithBlocks.blockedUsers.includes(recipientId)) {
-      return errorResponse(res, 'You have blocked this user. Unblock them to send messages.', 403);
+      return errorResponse(res, 403, 'You have blocked this user. Unblock them to send messages.');
     }
 
     // Check if recipient has blocked sender
     if (recipient.blockedUsers.includes(senderId)) {
-      return errorResponse(res, 'You cannot message this user.', 403);
+      return errorResponse(res, 403, 'You cannot message this user.');
+    }
+
+    // "Allow messages" off: only people they already talk to or work with can write.
+    if (recipient.privacy && recipient.privacy.allowMessages === false) {
+      const [talked, worked] = await Promise.all([
+        Message.exists({ $or: [{ senderId, recipientId }, { senderId: recipientId, recipientId: senderId }] }),
+        Booking.exists({ $or: [{ client: senderId, creator: recipientId }, { client: recipientId, creator: senderId }] })
+      ]);
+      if (!talked && !worked) {
+        return errorResponse(res, 403, "This person isn't taking new messages.");
+      }
     }
 
     // Create message
@@ -56,14 +76,52 @@ exports.sendMessage = async (req, res) => {
     // This prevents message notifications from appearing in the notification bell
 
     // Populate sender info for response
-    await message.populate('senderId', 'name avatar email username firstName lastName');
-    await message.populate('recipientId', 'name avatar email username firstName lastName');
+    await message.populate('senderId', PERSON_FIELDS);
+    await message.populate('recipientId', PERSON_FIELDS);
 
     return successResponse(res, 201, 'Message sent successfully', { message });
 
   } catch (error) {
     console.error('Error sending message:', error);
-    return errorResponse(res, 'Failed to send message', 500);
+    return errorResponse(res, 500, 'Failed to send message');
+  }
+};
+
+/**
+ * The person a new chat is with (any active user, not only creators)
+ * GET /api/messages/contact/:userId
+ */
+exports.getContact = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return errorResponse(res, 404, 'User not found');
+    }
+    if (String(userId) === String(req.user.id)) {
+      return errorResponse(res, 400, 'You cannot message yourself');
+    }
+    const user = await User.findOne({ _id: userId, isActive: { $ne: false } })
+      .select(`${PERSON_FIELDS} isVerified isFounder verificationSubscription`)
+      .lean();
+    if (!user) {
+      return errorResponse(res, 404, 'User not found');
+    }
+    return successResponse(res, 200, 'Contact retrieved', {
+      user: {
+        _id: String(user._id),
+        name: user.name,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        avatar: user.avatar,
+        username: user.username,
+        role: user.role,
+        isVerified: isUserVerified(user),
+        isFounder: isFounder(user)
+      }
+    });
+  } catch (error) {
+    console.error('Error getting contact:', error);
+    return errorResponse(res, 500, 'Failed to get contact');
   }
 };
 
@@ -95,7 +153,7 @@ exports.getMessages = async (req, res) => {
 
   } catch (error) {
     console.error('Error getting messages:', error);
-    return errorResponse(res, 'Failed to get messages', 500);
+    return errorResponse(res, 500, 'Failed to get messages');
   }
 };
 
@@ -145,7 +203,7 @@ exports.markAsRead = async (req, res) => {
 
   } catch (error) {
     console.error('Error marking messages as read:', error);
-    return errorResponse(res, 'Failed to mark messages as read', 500);
+    return errorResponse(res, 500, 'Failed to mark messages as read');
   }
 };
 
@@ -163,7 +221,7 @@ exports.getUnreadCount = async (req, res) => {
 
   } catch (error) {
     console.error('Error getting unread count:', error);
-    return errorResponse(res, 'Failed to get unread count', 500);
+    return errorResponse(res, 500, 'Failed to get unread count');
   }
 };
 
@@ -179,12 +237,12 @@ exports.deleteMessage = async (req, res) => {
     const message = await Message.findById(messageId);
 
     if (!message) {
-      return errorResponse(res, 'Message not found', 404);
+      return errorResponse(res, 404, 'Message not found');
     }
 
     // Only sender can delete
     if (message.senderId.toString() !== userId) {
-      return errorResponse(res, 'You can only delete your own messages', 403);
+      return errorResponse(res, 403, 'You can only delete your own messages');
     }
 
     await Message.findByIdAndDelete(messageId);
@@ -193,7 +251,7 @@ exports.deleteMessage = async (req, res) => {
 
   } catch (error) {
     console.error('Error deleting message:', error);
-    return errorResponse(res, 'Failed to delete message', 500);
+    return errorResponse(res, 500, 'Failed to delete message');
   }
 };
 
@@ -208,17 +266,17 @@ exports.toggleReaction = async (req, res) => {
     const userId = req.user.id;
 
     if (!emoji || typeof emoji !== 'string' || emoji.trim().length === 0 || emoji.length > 10) {
-      return errorResponse(res, 'Valid emoji is required', 400);
+      return errorResponse(res, 400, 'Valid emoji is required');
     }
 
     const message = await Message.findById(messageId);
     if (!message) {
-      return errorResponse(res, 'Message not found', 404);
+      return errorResponse(res, 404, 'Message not found');
     }
 
     // Permission check: only conversation participants can react
     if (message.senderId.toString() !== userId && message.recipientId.toString() !== userId) {
-      return errorResponse(res, 'You are not authorized to react to this message', 403);
+      return errorResponse(res, 403, 'You are not authorized to react to this message');
     }
 
     if (!Array.isArray(message.reactions)) {
@@ -257,6 +315,6 @@ exports.toggleReaction = async (req, res) => {
 
   } catch (error) {
     console.error('Error toggling reaction:', error);
-    return errorResponse(res, 'Failed to update reaction', 500);
+    return errorResponse(res, 500, 'Failed to update reaction');
   }
 };

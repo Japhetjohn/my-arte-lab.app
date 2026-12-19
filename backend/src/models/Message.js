@@ -74,8 +74,8 @@ messageSchema.statics.getConversation = async function(userId1, userId2, options
   .sort({ createdAt: -1 })
   .skip(skip)
   .limit(limit)
-  .populate('senderId', 'name avatar email username firstName lastName')
-  .populate('recipientId', 'name avatar email username firstName lastName')
+  .populate('senderId', 'name avatar username firstName lastName')
+  .populate('recipientId', 'name avatar username firstName lastName')
   .lean();
 
   // Reverse to show oldest first
@@ -128,7 +128,7 @@ messageSchema.statics.getConversations = async function(userId) {
   const { isUserVerified, isFounder } = require('../utils/verificationHelper');
   const users = await mongoose.model('User').find({
     _id: { $in: userIds }
-  }).select('_id name firstName lastName avatar email username isVerified isFounder verificationSubscription').lean();
+  }).select('_id name firstName lastName avatar username role isVerified isFounder verificationSubscription').lean();
   
   // Build final conversations array
   const conversations = [];
@@ -143,8 +143,8 @@ messageSchema.statics.getConversations = async function(userId) {
           firstName: user.firstName,
           lastName: user.lastName,
           avatar: user.avatar,
-          email: user.email,
           username: user.username,
+          role: user.role,
           isVerified: isUserVerified(user),
           isFounder: isFounder(user)
         },

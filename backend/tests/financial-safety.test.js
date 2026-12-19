@@ -768,3 +768,63 @@ describe('Verification subscription charge uses the same spendable-balance rule'
     assert.equal(await Transaction.countDocuments({ user: user._id, type: 'verification' }), 0);
   });
 });
+
+// =====================================================================================
+describe('Messages: opening a chat with anyone, privacy, no email leak', () => {
+  const messagesApp = () => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api/messages', require(path.join(SRC, 'routes/messagesRoutes')));
+    return app;
+  };
+
+  it('a creator can open a chat with a client (not only creators)', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ role: 'client' });
+    currentUser = await User.findById(creator._id);
+    const res = await request(messagesApp()).get(`/api/messages/contact/${client._id}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.user._id, String(client._id));
+    assert.equal(res.body.data.user.role, 'client');
+    assert.equal(res.body.data.user.email, undefined);
+    assert.equal((await request(messagesApp()).get('/api/messages/contact/not-an-id')).status, 404);
+    assert.equal((await request(messagesApp()).get(`/api/messages/contact/${creator._id}`)).status, 400);
+  });
+
+  it('messages and conversations never include email addresses', async () => {
+    const a = await makeUser({ role: 'creator' });
+    const b = await makeUser({ role: 'client' });
+    currentUser = await User.findById(a._id);
+    const sent = await request(messagesApp()).post('/api/messages').send({ recipientId: String(b._id), content: 'Hello' });
+    assert.equal(sent.status, 201);
+    assert.equal(sent.body.data.message.recipientId.email, undefined);
+    currentUser = await User.findById(b._id);
+    const convs = await request(messagesApp()).get('/api/messages/conversations');
+    assert.equal(convs.body.data.conversations[0].otherUser.email, undefined);
+    assert.equal(convs.body.data.conversations[0].otherUser.role, 'creator');
+    const thread = await request(messagesApp()).get(`/api/messages/${a._id}`);
+    assert.equal(thread.body.data.messages[0].senderId.email, undefined);
+  });
+
+  it('"Allow messages" off blocks strangers but not people you work with or already talk to', async () => {
+    const closed = await makeUser({ role: 'creator' });
+    await User.updateOne({ _id: closed._id }, { $set: { 'privacy.allowMessages': false } });
+    const stranger = await makeUser({ role: 'client' });
+    const bookedClient = await makeUser({ role: 'client' });
+    await makeBooking({ client: bookedClient, creator: closed, amount: 10 });
+
+    currentUser = await User.findById(stranger._id);
+    const blocked = await request(messagesApp()).post('/api/messages').send({ recipientId: String(closed._id), content: 'Hi' });
+    assert.equal(blocked.status, 403);
+
+    currentUser = await User.findById(bookedClient._id);
+    const ok = await request(messagesApp()).post('/api/messages').send({ recipientId: String(closed._id), content: 'About the booking' });
+    assert.equal(ok.status, 201);
+
+    // The creator writes first to the stranger: the stranger can then reply.
+    currentUser = await User.findById(closed._id);
+    assert.equal((await request(messagesApp()).post('/api/messages').send({ recipientId: String(stranger._id), content: 'Hello' })).status, 201);
+    currentUser = await User.findById(stranger._id);
+    assert.equal((await request(messagesApp()).post('/api/messages').send({ recipientId: String(closed._id), content: 'Reply' })).status, 201);
+  });
+});

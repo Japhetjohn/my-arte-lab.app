@@ -15,6 +15,9 @@ router.get('/unread-count', messagesController.getUnreadCount);
 // Get all conversations
 router.get('/conversations', messagesController.getConversations);
 
+// The person a new chat is with
+router.get('/contact/:userId', messagesController.getContact);
+
 // Get messages with specific user
 router.get('/:userId', messagesController.getMessages);
 
