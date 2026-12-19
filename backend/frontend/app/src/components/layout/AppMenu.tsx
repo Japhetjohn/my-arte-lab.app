@@ -1,4 +1,4 @@
-import { Login, Logout, MessageQuestion, type Icon } from 'iconsax-reactjs';
+import { Login, Logout, type Icon } from 'iconsax-reactjs';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { NAV, PRIMARY_NAV, formatBadge, type NavDestination } from './navConfig';
@@ -57,7 +57,7 @@ function Row({
 
 /**
  * Signed in: Home, Creators, Opportunities, Bookings, Wallet, Messages, Notifications,
- * Help & Support, and Log out at the bottom. Profile & Settings is the header avatar.
+ * and Log out at the bottom (Help lives in Profile & Settings). Profile & Settings is the header avatar.
  * Guests: Home, Creators, Opportunities, and Log in (the sign-in page links to sign-up).
  *
  * `fill` stretches the menu to its container's height so Log out / Log in sits at the bottom.
@@ -79,11 +79,6 @@ export function MenuList({ onNavigate, className, fill = false }: { onNavigate?:
             <Row href={item.path} icon={item.icon} label={item.label} active={item.isActive(pathname)} badge={badgeFor(item)} onClick={onNavigate} />
           </li>
         ))}
-        {signedIn && (
-          <li>
-            <Row href="mailto:support@myartelab.com" icon={MessageQuestion} label="Help & Support" onClick={onNavigate} />
-          </li>
-        )}
       </ul>
 
       <div className={fill ? 'mt-auto pt-6' : 'mt-8'}>

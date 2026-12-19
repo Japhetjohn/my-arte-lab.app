@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Calendar, Chart, Copy, Global, Message, More, Profile, Share, Trash } from 'iconsax-reactjs';
+import { Calendar, Copy, Global, Message, More, Profile, Share, Trash } from 'iconsax-reactjs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/components/ui/sonner';
@@ -13,6 +13,15 @@ import { CommentsSection, LikeButton } from './CommentsSection';
 import { cn } from '@/lib/utils';
 import { formatCategory } from '@/lib/formatCategory';
 import { PostGallery } from './PostGallery';
+
+/** Views: three rounded bars rising (the familiar post-analytics mark), same weight as the other icons. */
+function ViewsIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M4.5 20.5v-8M9.5 20.5v-16M14.5 20.5v-6M19.5 20.5v-11" />
+    </svg>
+  );
+}
 
 const MENU_ITEM =
   'h-[46px] px-3 gap-3 rounded-[10px] text-[15px] text-[#111827] dark:text-gray-100 cursor-pointer outline-none focus:bg-gray-100 dark:focus:bg-white/10 focus:text-[#111827] dark:focus:text-gray-100 [&_svg]:shrink-0 [&_svg]:!size-5 [&_svg]:!text-current';
@@ -497,25 +506,25 @@ export function SocialFeedCard({
             <Message size={20} color="currentColor" variant="Linear" />
             {commentsCount > 0 && <span className="text-[14px] tabular-nums">{formatCount(commentsCount)}</span>}
           </button>
-          {viewsCount > 0 && (
-            <span
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-1 text-gray-500 dark:text-gray-400"
-              aria-label={`${viewsCount} ${viewsCount === 1 ? 'view' : 'views'}`}
-              title={`${viewsCount.toLocaleString()} ${viewsCount === 1 ? 'view' : 'views'}`}
-              data-testid="post-views"
-            >
-              <Chart size={20} color="currentColor" variant="Linear" />
-              <span className="text-[14px] tabular-nums" aria-hidden="true">{formatCount(viewsCount)}</span>
-            </span>
-          )}
           <button
             type="button"
             onClick={handleShare}
             aria-label="Share post"
-            className="ml-auto inline-flex items-center min-h-[36px] px-1 text-gray-500 dark:text-gray-400 hover:text-[#9747FF] cursor-pointer transition-colors"
+            className="inline-flex items-center min-h-[36px] px-1 text-gray-500 dark:text-gray-400 hover:text-[#9747FF] cursor-pointer transition-colors"
           >
             <Share size={20} color="currentColor" variant="Linear" />
           </button>
+          {viewsCount > 0 && (
+            <span
+              className="ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-1 text-gray-500 dark:text-gray-400"
+              aria-label={`${viewsCount} ${viewsCount === 1 ? 'view' : 'views'}`}
+              title={`${viewsCount.toLocaleString()} ${viewsCount === 1 ? 'view' : 'views'}`}
+              data-testid="post-views"
+            >
+              <ViewsIcon />
+              <span className="text-[14px] tabular-nums" aria-hidden="true">{formatCount(viewsCount)}</span>
+            </span>
+          )}
         </div>
 
         {showComments && (

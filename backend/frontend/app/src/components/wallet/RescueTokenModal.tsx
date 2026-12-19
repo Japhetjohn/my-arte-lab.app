@@ -165,7 +165,7 @@ export function RescueTokenModal({
       });
 
       setSuccessData(response.data?.data || { success: true });
-      toast.success('Token rescue initiated successfully');
+      toast.success('Token rescue submitted');
       if (onSuccess) {
         onSuccess();
       }

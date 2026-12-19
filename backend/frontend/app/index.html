@@ -163,19 +163,17 @@
       .dark #initial-loader {
         background-color: #121212;
       }
-      .initial-spinner {
-        width: 32px;
-        height: 32px;
-        border-radius: 9999px;
-        border: 2px solid #9747FF;
-        border-top-color: transparent;
-        animation: initial-spin 0.8s linear infinite;
-        box-sizing: border-box;
+      .initial-mark {
+        width: 56px;
+        height: 56px;
+        animation: initial-breathe 1.4s ease-in-out infinite;
       }
-      @keyframes initial-spin {
-        to {
-          transform: rotate(360deg);
-        }
+      @keyframes initial-breathe {
+        0%, 100% { opacity: 0.55; transform: scale(0.94); }
+        50% { opacity: 1; transform: scale(1); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .initial-mark { animation: none; }
       }
     </style>
 
@@ -185,7 +183,7 @@
   <body>
     <div id="root">
       <div id="initial-loader" aria-hidden="true">
-        <div class="initial-spinner" role="status" aria-label="Loading"></div>
+        <img class="initial-mark" src="/brand/logo-mark.png" alt="" role="presentation" />
       </div>
     </div>
     <noscript>

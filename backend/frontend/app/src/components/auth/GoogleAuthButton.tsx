@@ -166,7 +166,7 @@ export function GoogleAuthButton({
     } catch (error: any) {
       console.error('[GoogleAuth] Execution error:', error);
       setIsLoading(false);
-      toast.error('Unable to initiate Google sign-in. Please try again or use email.');
+      toast.error("Couldn't start Google sign-in. Try again");
     }
   };
 
@@ -188,7 +188,7 @@ export function GoogleAuthButton({
       throw new Error('Google OAuth URL not returned');
     } catch (err: any) {
       setIsLoading(false);
-      toast.error('Google sign-in is currently unavailable. Please use email and password.');
+      toast.error("Google sign-in isn't available. Use your email");
     }
   };
 

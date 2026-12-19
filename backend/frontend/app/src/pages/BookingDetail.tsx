@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { DetailSkeleton } from '@/components/ui/skeletons';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -398,9 +399,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-28">
-        <Spinner size="lg" variant="primary" />
-      </div>
+      <DetailSkeleton />
     );
   }
 

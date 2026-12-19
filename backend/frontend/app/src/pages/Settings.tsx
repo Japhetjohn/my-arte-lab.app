@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { PostSkeleton } from '@/components/ui/skeletons';
 import { useSearchParams } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -456,7 +457,7 @@ export function Settings() {
 
           <Section title="Security">
             <MenuRow icon={Lock1} label="Password" onClick={() => setIsPasswordOpen(true)} testId="row-password" />
-            <MenuRow icon={MessageQuestion} label="Help" value="support@myartelab.com" href="mailto:support@myartelab.com" />
+            <MenuRow icon={MessageQuestion} label="Help & support" value="support@myartelab.com" href="mailto:support@myartelab.com" />
             <MenuRow icon={Logout} label="Sign out" danger onClick={() => setIsLogoutOpen(true)} testId="row-sign-out" />
           </Section>
 
@@ -467,9 +468,7 @@ export function Settings() {
               {myPosts.length > 0 && <span className="text-[13px] text-gray-500 dark:text-gray-400">{myPosts.length}</span>}
             </div>
             {isLoadingPosts ? (
-              <div className="py-12 flex justify-center">
-                <Spinner size="md" variant="primary" />
-              </div>
+              <PostSkeleton count={2} className="mt-4" />
             ) : myPosts.length === 0 ? (
               <div className="py-10 flex flex-col items-center text-center">
                 <p className="text-[15px] text-gray-500 dark:text-gray-400">No posts yet</p>
@@ -480,7 +479,7 @@ export function Settings() {
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-[#e5e7eb] dark:divide-[#2a2b2d] -mx-3 sm:mx-0">
+              <div className="mt-4 flex flex-col gap-10">
                 {myPosts.map((post) => (
                   <SocialFeedCard
                     key={post._id}

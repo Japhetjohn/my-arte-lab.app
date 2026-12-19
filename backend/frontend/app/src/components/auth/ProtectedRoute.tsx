@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { Spinner } from '@/components/ui/spinner';
+import { SplashScreen } from '@/components/ui/spinner';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -13,9 +13,7 @@ export function ProtectedRoute({ children, requireVerified = true }: ProtectedRo
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fafafa] dark:bg-[#121212]">
-        <Spinner size="lg" />
-      </div>
+      <SplashScreen />
     );
   }
 
@@ -42,9 +40,7 @@ export function PublicRoute({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fafafa] dark:bg-[#121212]">
-        <Spinner size="lg" />
-      </div>
+      <SplashScreen />
     );
   }
 

@@ -456,7 +456,7 @@ export function AddFundsModal({
     setIsSubmittingPaid(true);
 
     toast.info(
-      'Payment confirmation pending. Your wallet will be credited once your deposit is confirmed.'
+      'Waiting for your deposit to confirm'
     );
 
     if (onSuccess) {

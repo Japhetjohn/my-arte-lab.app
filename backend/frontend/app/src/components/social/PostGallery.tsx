@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ArrowLeft2, ArrowRight2 } from 'iconsax-reactjs';
 import { getImageUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
+import { ImageViewer } from './ImageViewer';
 
 /**
  * A post's photos. One photo: shown whole, rounded. Several: one photo at a time, swiped with the
@@ -11,14 +12,22 @@ import { cn } from '@/lib/utils';
 export function PostGallery({ images, alt }: { images: string[]; alt: string }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const [viewing, setViewing] = useState<number | null>(null);
   const count = images.length;
 
   if (count === 0) return null;
 
+  const viewer = viewing !== null && (
+    <ImageViewer key={viewing} images={images} index={viewing} open onClose={() => setViewing(null)} alt={alt} />
+  );
+
   if (count === 1) {
     return (
       <div className="mt-3 rounded-[18px] overflow-hidden bg-gray-100 dark:bg-white/[0.04]">
-        <img src={getImageUrl(images[0])} alt={alt} className="w-full h-auto max-h-[560px] object-cover" loading="lazy" />
+        <button type="button" onClick={() => setViewing(0)} className="block w-full cursor-zoom-in" aria-label="Open photo">
+          <img src={getImageUrl(images[0])} alt={alt} className="w-full h-auto max-h-[560px] object-cover" loading="lazy" />
+        </button>
+        {viewer}
       </div>
     );
   }
@@ -52,7 +61,14 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
           aria-label={`${count} photos`}
         >
           {images.map((src, i) => (
-            <div key={i} className="w-full shrink-0 snap-center snap-always" aria-roledescription="slide" aria-label={`${i + 1} of ${count}`}>
+            <button
+              type="button"
+              key={i}
+              onClick={() => setViewing(i)}
+              className="block w-full shrink-0 snap-center snap-always cursor-zoom-in"
+              aria-roledescription="slide"
+              aria-label={`Open photo ${i + 1} of ${count}`}
+            >
               <img
                 src={getImageUrl(src)}
                 alt={`${alt} ${i + 1}`}
@@ -60,7 +76,7 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
                 draggable={false}
                 loading={i === 0 ? 'eager' : 'lazy'}
               />
-            </div>
+            </button>
           ))}
         </div>
 
@@ -88,6 +104,7 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
           />
         ))}
       </div>
+      {viewer}
     </div>
   );
 }

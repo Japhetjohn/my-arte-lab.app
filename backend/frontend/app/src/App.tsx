@@ -29,7 +29,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { usePwaInstall, PwaInstallProvider } from '@/hooks/usePwaInstall';
 import { useServiceWorker } from '@/hooks/useServiceWorker';
 import { PwaInstallModal } from '@/components/pwa/PwaInstallModal';
-import { Spinner } from '@/components/ui/spinner';
+import { SplashScreen } from '@/components/ui/spinner';
 import './App.css';
 
 // Main App Content Component
@@ -164,9 +164,7 @@ function AppContent() {
   // Show clean lightweight loading while auth state is initializing
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#fafafa] dark:bg-[#121212]">
-        <Spinner size="lg" />
-      </div>
+      <SplashScreen />
     );
   }
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { RowListSkeleton } from '@/components/ui/skeletons';
 import { api, useAuth } from '@/contexts/AuthContext';
 import { ArrowLeft, Check, CheckCheck, Download, X } from 'lucide-react';
 import { Gallery, Messages2, More, Profile, SearchNormal1, Send2, Slash } from 'iconsax-reactjs';
@@ -464,8 +465,9 @@ export function Messages() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Spinner size="lg" variant="primary" />
+      <div className="w-full max-w-xl mx-auto px-1 lg:px-0 pt-2">
+        <span className="block text-[18px] font-semibold text-[#111827] dark:text-gray-50 lg:text-[30px] lg:font-normal">Messages</span>
+        <RowListSkeleton className="mt-6" />
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { PostSkeleton, ProfileSkeleton } from '@/components/ui/skeletons';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { api, useAuth } from '@/contexts/AuthContext';
@@ -347,9 +348,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
 
   if (isLoading || !creator) {
     return (
-      <div className="flex items-center justify-center py-24">
-        <Spinner size="lg" variant="primary" />
-      </div>
+      <ProfileSkeleton />
     );
   }
 
@@ -496,9 +495,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               {posts.length > 0 && <span className="text-[13px] text-gray-500 dark:text-gray-400">{posts.length}</span>}
             </div>
             {isLoadingPosts ? (
-              <div className="py-16 flex justify-center">
-                <Spinner size="md" variant="primary" />
-              </div>
+              <PostSkeleton count={2} className="mt-4" />
             ) : posts.length === 0 ? (
               <div className="py-12 flex flex-col items-center text-center" data-testid="profile-empty">
                 <p className="text-[15px] text-gray-500 dark:text-gray-400">No posts yet</p>
@@ -509,7 +506,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-[#e5e7eb] dark:divide-[#2a2b2d] -mx-3 sm:mx-0">
+              <div className="mt-4 flex flex-col gap-10">
                 {posts.map((post) => (
                   <SocialFeedCard key={post._id} post={post} onPostUpdated={handlePostUpdated} onPostDeleted={() => removePost(post._id)} />
                 ))}

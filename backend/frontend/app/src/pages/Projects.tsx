@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { CardListSkeleton } from '@/components/ui/skeletons';
 import { useAuth, api } from '@/contexts/AuthContext';
 import { projectService } from '@/lib/api';
 import { PostOpportunityModal } from '@/components/opportunities/PostOpportunityModal';
@@ -730,9 +731,7 @@ export function Projects() {
           {/* List */}
           <div className="mt-2">
             {isLoading ? (
-              <div className="flex items-center justify-center py-24">
-                <Spinner size="md" variant="primary" />
-              </div>
+              <CardListSkeleton />
             ) : activeTab === 'my' ? (
               isClient ? (
                 clientPosts.length === 0 ? (

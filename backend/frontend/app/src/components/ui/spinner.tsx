@@ -7,45 +7,55 @@ export interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
   srLabel?: string;
 }
 
-const sizeClasses: Record<NonNullable<SpinnerProps['size']>, string> = {
-  xs: 'w-3 h-3 border-[1.5px]',
-  sm: 'w-4 h-4 border-2',
-  md: 'w-6 h-6 border-2',
-  lg: 'w-8 h-8 border-2',
-  xl: 'w-12 h-12 border-[2.5px]',
+const sizePx: Record<NonNullable<SpinnerProps['size']>, number> = {
+  xs: 12,
+  sm: 16,
+  md: 22,
+  lg: 28,
+  xl: 40,
 };
 
 const variantClasses: Record<NonNullable<SpinnerProps['variant']>, string> = {
-  primary: 'border-[#9747FF] border-t-transparent',
-  white: 'border-white border-t-transparent',
-  current: 'border-current border-t-transparent',
-  muted: 'border-gray-400 dark:border-gray-500 border-t-transparent',
+  primary: 'text-[#9747FF]',
+  white: 'text-white',
+  current: 'text-current',
+  muted: 'text-gray-400 dark:text-gray-500',
 };
 
 /**
- * Canonical rolling circle spinner for MyArteLab.
- * Implements the standard: rounded-full border-2 border-[#9747FF] border-t-transparent animate-spin
+ * The MyArteLab spinner: a soft ring with a rounded arc turning on it.
  */
 export function Spinner({
   size = 'sm',
   variant = 'primary',
-  srLabel = 'Loading...',
+  srLabel = 'Loading',
   className,
+  style,
   ...props
 }: SpinnerProps) {
+  const px = sizePx[size];
   return (
     <div
       role="status"
       aria-label={srLabel}
-      className={cn(
-        'rounded-full animate-spin motion-reduce:animate-none shrink-0 pointer-events-none',
-        sizeClasses[size],
-        variantClasses[variant],
-        className
-      )}
+      className={cn('inline-flex shrink-0 pointer-events-none', variantClasses[variant], className)}
+      style={{ width: px, height: px, ...style }}
       {...props}
     >
+      <svg viewBox="0 0 24 24" fill="none" className="w-full h-full animate-spin motion-reduce:animate-none" style={{ animationDuration: '0.7s' }} aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeOpacity="0.18" strokeWidth="2.5" />
+        <path d="M21.5 12a9.5 9.5 0 0 0-9.5-9.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
       {srLabel && <span className="sr-only">{srLabel}</span>}
+    </div>
+  );
+}
+
+/** While the app starts: the brand mark, gently breathing, on the page background. */
+export function SplashScreen() {
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#fafafa] dark:bg-[#121212]" role="status" aria-label="Loading">
+      <img src="/brand/logo-mark.png" alt="" className="w-14 h-14 select-none mal-breathe" draggable={false} />
     </div>
   );
 }

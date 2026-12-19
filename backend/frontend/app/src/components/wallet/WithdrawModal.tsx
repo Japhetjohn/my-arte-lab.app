@@ -787,7 +787,7 @@ export function WithdrawModal({
         });
 
         setStep('bank-status');
-        toast.info('Withdrawal submitted. The amount is reserved until the payout is confirmed.');
+        toast.info('Withdrawal submitted. Waiting for confirmation');
         if (onSuccess) onSuccess();
       }
     } catch (err: any) {
@@ -804,7 +804,7 @@ export function WithdrawModal({
   const handlePasteAddress = async () => {
     try {
       if (!navigator.clipboard || !navigator.clipboard.readText) {
-        toast.error('Clipboard access not supported. Please paste manually.');
+        toast.error("Couldn't paste. Paste it in manually");
         return;
       }
       const text = await navigator.clipboard.readText();
@@ -817,14 +817,14 @@ export function WithdrawModal({
       setErrorMessage(null);
 
       if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(clean)) {
-        toast.error('Pasted text is not a valid Solana address (32–44 Base58 characters).');
+        toast.error("That's not a valid Solana address");
       } else if (solanaAddress && clean.toLowerCase() === solanaAddress.toLowerCase()) {
-        toast.error('Cannot withdraw to your own deposit address.');
+        toast.error("You can't withdraw to your own deposit address");
       } else {
         toast.success('Address pasted');
       }
     } catch (_) {
-      toast.error('Clipboard permission denied. Please paste manually.');
+      toast.error("Couldn't paste. Paste it in manually");
     }
   };
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { RowListSkeleton } from '@/components/ui/skeletons';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/contexts/AuthContext';
 import { getAvatarUrl } from '@/lib/imageUrl';
@@ -220,9 +221,7 @@ export function Notifications() {
           {/* List */}
           <div className="mt-2">
             {isLoading ? (
-              <div className="flex items-center justify-center py-24">
-                <Spinner size="md" variant="primary" />
-              </div>
+              <RowListSkeleton className="mt-4" />
             ) : loadFailed && notifications.length === 0 ? (
               <div className="py-20 text-center" role="alert">
                 <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">Couldn't load notifications</p>

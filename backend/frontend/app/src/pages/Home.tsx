@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { PostSkeleton } from '@/components/ui/skeletons';
 import { useAuth } from '@/contexts/AuthContext';
 import { RefreshCw, Plus, ArrowUp } from 'lucide-react';
 import { Gallery } from 'iconsax-reactjs';
@@ -10,7 +11,6 @@ import { PostComposer } from '@/components/social/PostComposer';
 import { PostOpportunityModal } from '@/components/opportunities/PostOpportunityModal';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
 import { socialService } from '@/lib/api';
-import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import { AppSidebar } from '@/components/layout/Rail';
 
@@ -58,7 +58,8 @@ export function Home() {
   const loadFeed = useCallback(
     async (resetPage = false) => {
       try {
-        if (resetPage) {
+        // First load shows placeholders; a refresh keeps the posts on screen.
+        if (resetPage && posts.length === 0) {
           setIsLoading(true);
         }
 
@@ -120,7 +121,7 @@ export function Home() {
         setIsLoadingMore(false);
       }
     },
-    [activeTab, page]
+    [activeTab, page, posts.length]
   );
 
   // Background check for newly published posts (Part 6.3)
@@ -215,8 +216,11 @@ export function Home() {
 
   useEffect(() => {
     // Mobile Touch Pull-to-Refresh
+    // Gestures inside a popup or the photo viewer are not pull-to-refresh.
+    const inOverlay = (t: EventTarget | null) => t instanceof Element && !!t.closest('[role="dialog"], [data-testid="image-viewer"]');
+
     const handleTouchStart = (e: TouchEvent) => {
-      if (window.scrollY <= 2 && e.touches.length === 1) {
+      if (window.scrollY <= 2 && e.touches.length === 1 && !inOverlay(e.target)) {
         touchStartYRef.current = e.touches[0].clientY;
         isPullingRef.current = true;
       } else {
@@ -252,7 +256,7 @@ export function Home() {
 
     // Desktop Natural Overscroll Refresh on upward wheel at top of page
     const handleWheel = (e: WheelEvent) => {
-      if (window.scrollY > 2 || isRefreshing) {
+      if (window.scrollY > 2 || isRefreshing || inOverlay(e.target) || document.documentElement.style.overflow === 'hidden') {
         wheelDeltaAccumulatorRef.current = 0;
         return;
       }
@@ -317,7 +321,6 @@ export function Home() {
   }, [isLoading, hasMore]);
 
   const openCreate = () => (isClient ? setIsClientPostModalOpen(true) : handleOpenMobileComposer(false));
-  const myInitial = (user?.firstName || user?.name || 'U')[0].toUpperCase();
 
   return (
     <div className="w-full relative">
@@ -357,9 +360,6 @@ export function Home() {
 
           {/* Start a post: avatar and a prompt */}
           <div className="flex items-center gap-3 pt-1 lg:pt-0">
-            <span className="w-11 h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center shrink-0 font-semibold">
-              {user?.avatar ? <img src={getAvatarUrl(user.avatar)} alt="" className="w-full h-full object-cover" /> : myInitial}
-            </span>
             <button
               type="button"
               onClick={openCreate}
@@ -381,9 +381,7 @@ export function Home() {
           </div>
 
           {isLoading ? (
-            <div className="py-16 flex justify-center">
-              <Spinner size="md" variant="primary" />
-            </div>
+            <PostSkeleton className="mt-8" />
           ) : posts.length === 0 ? (
             <div className="py-16 text-center flex flex-col items-center gap-2">
               <h3 className="text-[18px] font-semibold text-[#111827] dark:text-gray-100">Nothing here yet</h3>

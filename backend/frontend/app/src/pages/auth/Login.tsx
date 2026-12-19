@@ -148,14 +148,14 @@ export function Login() {
   const handleVerify = async () => {
     const code = verifyCode.join('');
     if (code.length !== 6) {
-      toast.error('Enter all 6 digits of your verification code');
+      toast.error('Enter the 6-digit code');
       return;
     }
 
     setIsVerifying(true);
     try {
       await api.post('/auth/verify-email', { code, email: verifyEmail || undefined });
-      toast.success('Email verified. You can now sign in.');
+      toast.success('Email verified. Sign in');
       setShowVerifyModal(false);
       setVerifyCode(['', '', '', '', '', '']);
     } catch (error: any) {
@@ -170,7 +170,7 @@ export function Login() {
     setIsResending(true);
     try {
       await api.post('/auth/resend-verification', { email: verifyEmail });
-      toast.success('A new verification code has been sent.');
+      toast.success('New code sent');
     } catch (error: any) {
       toast.error(error.response?.data?.error || error.response?.data?.message || 'Could not resend code. Try again in a moment.');
     } finally {

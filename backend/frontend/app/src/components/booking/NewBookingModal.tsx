@@ -207,13 +207,13 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
       }
       const validDeliverables = deliverables.filter((d) => d.title.trim().length > 0);
       if (validDeliverables.length === 0) {
-        toast.error('Please add at least one deliverable.');
+        toast.error('Add at least one deliverable');
         return;
       }
       setCurrentStep(2);
     } else if (currentStep === 2) {
       if (!form.amount || parsedAmount < 1) {
-        toast.error('Please enter a budget of at least 1 USDC.');
+        toast.error('Budget must be at least 1 USDC');
         return;
       }
       if (!form.endDate) {
@@ -221,7 +221,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
         return;
       }
       if (new Date(form.endDate) < new Date(form.startDate)) {
-        toast.error('The completion date cannot be earlier than the start date.');
+        toast.error("End date can't be before the start date");
         return;
       }
       setCurrentStep(3);

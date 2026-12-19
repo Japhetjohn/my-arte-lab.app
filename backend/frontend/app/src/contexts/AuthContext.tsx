@@ -233,7 +233,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (!isPublicAuthEndpoint) {
             // Clear auth state on 401 (only for protected routes)
             logout();
-            toast.error('Session expired. Please login again.');
+            toast.error('Session expired. Sign in again');
             window.location.href = '/login';
           }
         }
@@ -354,7 +354,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const storage = localStorage.getItem('token') ? localStorage : sessionStorage;
       storage.setItem('user', JSON.stringify(updatedUser));
 
-      toast.success('Onboarding complete! Welcome to MyArteLab.');
+      toast.success('Welcome to MyArteLab');
       return updatedUser;
     } catch (error: any) {
       const message = error.response?.data?.error || error.response?.data?.message || 'Failed to complete onboarding';
@@ -392,7 +392,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await api.post('/auth/register', transformedData);
       
       // DON'T auto-login - let user verify email first
-      toast.success('Account created! Check your email for the verification code.');
+      toast.success('Account created. Check your email for the code');
     } catch (error: any) {
       const message = error.response?.data?.error || error.response?.data?.message || 'Registration failed';
       
@@ -475,7 +475,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const forgotPassword = useCallback(async (email: string) => {
     try {
       await api.post('/auth/forgot-password', { email });
-      toast.success('Verification code sent! Check your email.');
+      toast.success('Code sent. Check your email');
     } catch (error: any) {
       const message = error.response?.data?.error || error.response?.data?.message || 'Failed to send reset code';
       toast.error(message);

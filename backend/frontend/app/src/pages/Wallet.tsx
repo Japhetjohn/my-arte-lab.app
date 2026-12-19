@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { WalletSkeleton } from '@/components/ui/skeletons';
 import { AddFundsModal } from '@/components/wallet/AddFundsModal';
 import { WithdrawModal } from '@/components/wallet/WithdrawModal';
 import { TransactionDetailsModal } from '@/components/wallet/TransactionDetailsModal';
@@ -7,7 +8,6 @@ import { DesktopWallet } from '@/components/wallet/DesktopWallet';
 import { useWallet } from '@/hooks/useWallet';
 import { useAuth } from '@/contexts/AuthContext';
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import type { Transaction } from '@/types';
@@ -91,9 +91,7 @@ export function Wallet() {
   // Initial spinner only when there's zero cached data and initial request is in-flight
   if (isInitialLoad) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Spinner size="lg" variant="primary" />
-      </div>
+      <WalletSkeleton />
     );
   }
 

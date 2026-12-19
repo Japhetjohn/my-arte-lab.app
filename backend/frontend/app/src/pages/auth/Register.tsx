@@ -190,7 +190,7 @@ export function Register() {
   const handleVerify = async () => {
     const code = verifyCode.join('');
     if (code.length !== 6) {
-      toast.error('Enter all 6 digits of your verification code');
+      toast.error('Enter the 6-digit code');
       return;
     }
 
@@ -216,7 +216,7 @@ export function Register() {
     setIsResending(true);
     try {
       await api.post('/auth/resend-verification', { email: registeredEmail });
-      toast.success('A new verification code has been sent.');
+      toast.success('New code sent');
     } catch (error: any) {
       toast.error(error.response?.data?.error || error.response?.data?.message || 'Could not resend code. Try again in a moment.');
     } finally {

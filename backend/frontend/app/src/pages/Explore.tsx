@@ -113,7 +113,7 @@ export function Explore() {
 
       setCreators(all);
     } catch {
-      toast.error("We couldn't load creators right now.");
+      toast.error("Couldn't load creators");
     } finally {
       setIsLoading(false);
     }

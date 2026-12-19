@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { CardListSkeleton } from '@/components/ui/skeletons';
 import { useAuth, api } from '@/contexts/AuthContext';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { NewBookingModal } from '@/components/booking/NewBookingModal';
@@ -11,7 +12,6 @@ import { CARD_PRIMARY, CARD_SECONDARY, PRIMARY_BUTTON, SECONDARY_BUTTON } from '
 import { Location, SearchNormal1 } from 'iconsax-reactjs';
 import { useSEO } from '@/hooks/useSEO';
 import { X } from 'lucide-react';
-import { Spinner } from '@/components/ui/spinner';
 import { AppSidebar } from '@/components/layout/Rail';
 import {
   SORT_OPTIONS,
@@ -119,7 +119,7 @@ export function Creators() {
       }
       // Invariant: Never allow self-booking
       if (isSameAccount(user, creator)) {
-        toast.error('You cannot book your own account for a project.');
+        toast.error("You can't book yourself");
         return;
       }
       setBookingTarget({
@@ -197,9 +197,7 @@ export function Creators() {
 
           {/* List */}
           {isLoading ? (
-            <div className="flex items-center justify-center py-24">
-              <Spinner size="md" variant="primary" />
-            </div>
+            <CardListSkeleton className="mt-4" />
           ) : loadError ? (
             <div className="py-16 flex flex-col items-center text-center" role="alert">
               <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">Couldn't load creators</p>

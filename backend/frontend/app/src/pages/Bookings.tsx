@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
+import { CardListSkeleton } from '@/components/ui/skeletons';
 import { NewBookingModal } from '@/components/booking/NewBookingModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/contexts/AuthContext';
@@ -11,7 +12,6 @@ import { actionHref, bookingRole, formatDate, sortBookings, statusView } from '@
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
-import { Spinner } from '@/components/ui/spinner';
 import { AppSidebar } from '@/components/layout/Rail';
 
 interface CreatorInfo {
@@ -62,7 +62,7 @@ export function Bookings() {
       try {
         // Invariant: Never allow self-booking
         if (user && isSameAccount(user, { id: creatorId, _id: creatorId })) {
-          toast.error('You cannot book your own account for a creative project.');
+          toast.error("You can't book yourself");
           return;
         }
 
@@ -70,7 +70,7 @@ export function Bookings() {
         const creator = response.data.data?.creator;
         if (creator) {
           if (isSameAccount(user, creator)) {
-            toast.error('You cannot book your own account for a creative project.');
+            toast.error("You can't book yourself");
             return;
           }
 
@@ -84,7 +84,7 @@ export function Bookings() {
           setIsBookingModalOpen(true);
         }
       } catch {
-        toast.error("We couldn't load creator details right now.");
+        toast.error("Couldn't load this creator");
       }
     },
     [user]
@@ -213,9 +213,7 @@ export function Bookings() {
           </header>
 
           {isLoading ? (
-            <div className="py-16 flex items-center justify-center">
-              <Spinner size="md" variant="primary" />
-            </div>
+            <CardListSkeleton />
           ) : loadError ? (
             <div role="alert" className="p-3 rounded-[14px] bg-red-50 dark:bg-red-950/40 flex items-center justify-between gap-3 text-[14px] text-red-700 dark:text-red-300">
               <span>Couldn't load bookings.</span>

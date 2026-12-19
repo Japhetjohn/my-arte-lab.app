@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
-import { Check, X, Zap } from 'lucide-react';
+import { Danger, InfoCircle, TickCircle } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 
@@ -53,13 +53,13 @@ export interface ToasterProps {
 }
 
 export const TOAST_DURATIONS: Record<ToastType, number> = {
-  success: 4000,
-  info: 4500,
-  update: 5000,
-  warning: 5500,
-  error: 7000,
+  success: 3000,
+  info: 3500,
+  update: 4500,
+  warning: 4500,
+  error: 5000,
   loading: Infinity,
-  default: 4500,
+  default: 3500,
 };
 
 // ============================================================================
@@ -264,7 +264,7 @@ export const toast = Object.assign(
 );
 
 // ============================================================================
-// Toast Component Card (Matches Reference Image)
+// Toast card: a small white card, a coloured icon, one short line
 // ============================================================================
 
 interface ToastCardProps {
@@ -272,29 +272,29 @@ interface ToastCardProps {
   onDismiss: (id: string | number) => void;
 }
 
+const ICON_COLOR: Record<ToastType, string> = {
+  success: 'text-[#16a34a]',
+  error: 'text-[#dc2626]',
+  warning: 'text-[#d97706]',
+  info: 'text-[#9747FF]',
+  update: 'text-[#9747FF]',
+  loading: 'text-[#9747FF]',
+  default: 'text-[#9747FF]',
+};
+
 const ToastCard = React.memo(function ToastCard({ toast: item, onDismiss }: ToastCardProps) {
-  const [isPaused, setIsPaused] = useState(false);
-  const [isExiting, setIsExiting] = useState(item.isExiting ?? false);
+  const [closing, setIsExiting] = useState(false);
+  // Closing here, or closed from outside (toast.dismiss).
+  const isExiting = closing || !!item.isExiting;
   const [isMounted, setIsMounted] = useState(false);
-  
-  const startTimeRef = useRef<number>(Date.now());
+  const startTimeRef = useRef<number>(0);
   const remainingTimeRef = useRef<number>(item.duration);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Trigger smooth entrance animation on mount
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setIsMounted(true);
-    });
+    const frame = requestAnimationFrame(() => setIsMounted(true));
     return () => cancelAnimationFrame(frame);
   }, []);
-
-  // Sync external exit request
-  useEffect(() => {
-    if (item.isExiting && !isExiting) {
-      setIsExiting(true);
-    }
-  }, [item.isExiting, isExiting]);
 
   const handleDismiss = useCallback(() => {
     if (timerRef.current) {
@@ -306,224 +306,83 @@ const ToastCard = React.memo(function ToastCard({ toast: item, onDismiss }: Toas
     setTimeout(() => {
       onDismiss(item.id);
       item.onDismiss?.(item);
-    }, 220);
+    }, 200);
   }, [isExiting, item, onDismiss]);
 
-  // When the progress line reaches 0%, onAnimationEnd fires.
-  // We ensure the line visibly clears before the card disappears.
-  const handleAnimationEnd = (e: React.AnimationEvent) => {
-    if (e.animationName !== 'toast-shrink') return;
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    // Give a 150ms pause showing the line completely cleared before starting the exit slide
-    setTimeout(() => {
-      handleDismiss();
-    }, 150);
-  };
-
-  const startFallbackTimer = useCallback(
-    (durationMs: number) => {
-      if (durationMs === Infinity || durationMs <= 0) return;
+  const startTimer = useCallback(
+    (ms: number) => {
+      if (ms === Infinity || ms <= 0) return;
       startTimeRef.current = Date.now();
-      // Safety fallback in case animation events are suppressed
       timerRef.current = setTimeout(() => {
+        item.onAutoClose?.(item);
         handleDismiss();
-      }, durationMs + 800);
+      }, ms);
     },
-    [handleDismiss]
+    [handleDismiss, item]
   );
 
   useEffect(() => {
-    startFallbackTimer(item.duration);
+    remainingTimeRef.current = item.duration;
+    startTimer(item.duration);
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [item.duration, startFallbackTimer]);
+  }, [item.duration, startTimer]);
 
-  const handleMouseEnter = () => {
-    if (item.duration === Infinity) return;
-    setIsPaused(true);
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    const elapsed = Date.now() - startTimeRef.current;
-    remainingTimeRef.current = Math.max(remainingTimeRef.current - elapsed, 200);
+  // Hovering keeps it on screen; leaving resumes the countdown.
+  const pause = () => {
+    if (item.duration === Infinity || !timerRef.current) return;
+    clearTimeout(timerRef.current);
+    timerRef.current = null;
+    remainingTimeRef.current = Math.max(remainingTimeRef.current - (Date.now() - startTimeRef.current), 800);
+  };
+  const resume = () => {
+    if (item.duration === Infinity || timerRef.current) return;
+    startTimer(remainingTimeRef.current);
   };
 
-  const handleMouseLeave = () => {
-    if (item.duration === Infinity) return;
-    setIsPaused(false);
-    startFallbackTimer(remainingTimeRef.current);
-  };
-
-  // --------------------------------------------------------------------------
-  // Visual Theme Variations matching CreateUI reference
-  // --------------------------------------------------------------------------
-
-  const renderIcon = () => {
-    if (item.icon) {
-      return <div className="shrink-0">{item.icon}</div>;
-    }
-
-    switch (item.type) {
-      case 'error':
-        // Solid red circle with white exclamation mark
-        return (
-          <div className="w-5 h-5 rounded-full bg-[#EF4444] text-white flex items-center justify-center shrink-0 font-bold text-xs select-none shadow-2xs">
-            !
-          </div>
-        );
-      case 'success':
-        // Solid green circle with white checkmark
-        return (
-          <div className="w-5 h-5 rounded-full bg-[#10B981] text-white flex items-center justify-center shrink-0 shadow-2xs">
-            <Check className="w-3.5 h-3.5 stroke-[3] text-white" />
-          </div>
-        );
-      case 'update':
-        // Purple lightning bolt icon
-        return (
-          <div className="w-5 h-5 flex items-center justify-center shrink-0 text-[#9747FF]">
-            <Zap className="w-4 h-4 fill-[#9747FF] text-[#9747FF]" />
-          </div>
-        );
-      case 'loading':
-        return (
-          <div className="w-5 h-5 flex items-center justify-center shrink-0">
-            <Spinner size="sm" variant="primary" />
-          </div>
-        );
-      case 'warning':
-        return (
-          <div className="w-5 h-5 rounded-full bg-[#F59E0B] text-white flex items-center justify-center shrink-0 font-bold text-xs select-none shadow-2xs">
-            !
-          </div>
-        );
-      case 'info':
-      default:
-        // Solid purple circle with white 'i'
-        return (
-          <div className="w-5 h-5 rounded-full bg-[#9747FF] text-white flex items-center justify-center shrink-0 font-serif font-bold text-xs select-none shadow-2xs">
-            i
-          </div>
-        );
-    }
-  };
-
-  // Card background and border treatments
-  let cardStyles = 'bg-white dark:bg-[#1e1f20] border-gray-200/80 dark:border-[#2f3032] shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1),0_4px_10px_-2px_rgba(0,0,0,0.04)]';
-  let progressColor = 'bg-[#9747FF]';
-  let titleColor = 'text-gray-900 dark:text-gray-100';
-
-  if (item.type === 'error') {
-    // Subtle red surface per reference Card 1
-    cardStyles = 'bg-[#FEF2F2] dark:bg-[#2c1517] border-red-200/70 dark:border-red-900/60 shadow-[0_10px_25px_-5px_rgba(239,68,68,0.1),0_4px_10px_-2px_rgba(239,68,68,0.04)]';
-    progressColor = 'bg-[#EF4444]';
-    titleColor = 'text-gray-950 dark:text-red-100 font-bold';
-  } else if (item.type === 'success') {
-    // Clean light surface per reference Card 2
-    cardStyles = 'bg-white dark:bg-[#1e1f20] border-gray-200/80 dark:border-[#2f3032] shadow-[0_10px_25px_-5px_rgba(16,185,129,0.08),0_4px_10px_-2px_rgba(0,0,0,0.03)]';
-    progressColor = 'bg-[#10B981]';
-  } else if (item.type === 'update') {
-    // Subtle purple accent for update per reference Card 4
-    cardStyles = 'bg-white dark:bg-[#1e1f20] border-purple-200/70 dark:border-purple-900/40 shadow-[0_10px_25px_-5px_rgba(151,71,255,0.08),0_4px_10px_-2px_rgba(0,0,0,0.03)]';
-    progressColor = 'bg-[#9747FF]';
-    titleColor = 'text-[#6D28D9] dark:text-[#c084fc] sm:text-gray-950 sm:dark:text-gray-100';
-  } else if (item.type === 'info') {
-    cardStyles = 'bg-white dark:bg-[#1e1f20] border-purple-200/70 dark:border-purple-900/40 shadow-[0_10px_25px_-5px_rgba(151,71,255,0.08),0_4px_10px_-2px_rgba(0,0,0,0.03)]';
-    progressColor = 'bg-[#9747FF]';
-  } else if (item.type === 'warning') {
-    cardStyles = 'bg-[#FFFBEB] dark:bg-[#2d230e] border-amber-200/80 dark:border-amber-900/60 shadow-[0_10px_25px_-5px_rgba(245,158,11,0.08),0_4px_10px_-2px_rgba(0,0,0,0.03)]';
-    progressColor = 'bg-[#F59E0B]';
-    titleColor = 'text-amber-950 dark:text-amber-100';
-  }
-
-  const hasDescription = Boolean(item.description);
+  const icon = (() => {
+    if (item.icon) return item.icon;
+    if (item.type === 'loading') return <Spinner size="sm" variant="primary" />;
+    const I = item.type === 'success' ? TickCircle : item.type === 'error' || item.type === 'warning' ? Danger : InfoCircle;
+    return <I size={22} color="currentColor" variant="Bold" />;
+  })();
 
   return (
     <div
       role={item.type === 'error' ? 'alert' : 'status'}
       aria-live={item.type === 'error' ? 'assertive' : 'polite'}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseEnter={pause}
+      onMouseLeave={resume}
+      onClick={() => !item.action && item.dismissible !== false && handleDismiss()}
+      data-testid="toast"
+      data-type={item.type}
       className={cn(
-        'group relative w-full overflow-hidden rounded-2xl border transition-all duration-200 ease-out select-none',
-        cardStyles,
-        // Entry and Exit animations
-        !isMounted && '-translate-y-4 opacity-0 scale-95',
-        isMounted && !isExiting && 'translate-y-0 opacity-100 scale-100',
-        isExiting && '-translate-y-3 opacity-0 scale-95 pointer-events-none',
+        'mx-auto w-fit max-w-full flex items-center gap-3 pl-3.5 pr-4 py-3 rounded-[16px] bg-white dark:bg-[#242526] shadow-[0_10px_34px_rgba(17,24,39,0.14)] dark:shadow-[0_10px_34px_rgba(0,0,0,0.5)] select-none transition-all duration-200 ease-out',
+        item.action ? 'cursor-default' : 'cursor-pointer',
+        !isMounted && '-translate-y-3 opacity-0',
+        isMounted && !isExiting && 'translate-y-0 opacity-100',
+        isExiting && '-translate-y-2 opacity-0 pointer-events-none',
         item.className
       )}
     >
-      {/* Toast Content Row */}
-      <div className={cn('flex items-center gap-3 px-3.5', hasDescription ? 'py-3 items-start' : 'py-2.5')}>
-        {/* Status Icon */}
-        <div className={cn('flex items-center justify-center shrink-0', hasDescription && 'mt-0.5')}>
-          {renderIcon()}
-        </div>
-
-        {/* Text Container: Title & Description */}
-        <div className="flex-1 min-w-0 pr-1">
-          <div className={cn('text-[13px] sm:text-sm font-semibold tracking-tight leading-snug', titleColor)}>
-            {item.title}
-          </div>
-          {hasDescription && (
-            <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed break-words">
-              {item.description}
-            </div>
-          )}
-        </div>
-
-        {/* Action Controls: Action Button + Close Button */}
-        <div className={cn('flex items-center gap-1.5 shrink-0', hasDescription && 'mt-0.5')}>
-          {item.action && (
-            <button
-              type="button"
-              onClick={(e) => {
-                item.action?.onClick(e);
-                handleDismiss();
-              }}
-              className="px-2.5 py-1 text-xs font-semibold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 active:bg-gray-100 dark:active:bg-gray-600 border border-gray-200 dark:border-gray-700 rounded-lg shadow-2xs transition-colors shrink-0 cursor-pointer"
-            >
-              {item.action.label}
-            </button>
-          )}
-
-          {item.dismissible && (
-            <button
-              type="button"
-              onClick={handleDismiss}
-              aria-label="Dismiss notification"
-              className="w-6 h-6 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 transition-colors shrink-0 cursor-pointer -mr-1"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+      <span className={cn('shrink-0 inline-flex', ICON_COLOR[item.type])}>{icon}</span>
+      <div className="min-w-0">
+        <div className="text-[15px] font-medium leading-snug text-[#111827] dark:text-gray-100 break-words">{item.title}</div>
+        {item.description && <div className="mt-0.5 text-[14px] leading-snug text-gray-500 dark:text-gray-400 break-words">{item.description}</div>}
       </div>
-
-      {/* Progress Countdown Bar (Matches Reference Image Cards 2 & 3) */}
-      {item.duration !== Infinity && item.duration > 0 && (
-        <div className="w-full px-3 pb-1.5">
-          <div className="w-full h-[3px] bg-black/[0.04] rounded-full overflow-hidden">
-            <div
-              className={cn('h-full rounded-full', progressColor)}
-              style={{
-                width: '100%',
-                animationName: 'toast-shrink',
-                animationDuration: `${item.duration}ms`,
-                animationTimingFunction: 'linear',
-                animationFillMode: 'forwards',
-                animationPlayState: isPaused ? 'paused' : 'running',
-              }}
-              onAnimationEnd={handleAnimationEnd}
-            />
-          </div>
-        </div>
+      {item.action && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            item.action?.onClick(e);
+            handleDismiss();
+          }}
+          className="ml-1 shrink-0 text-[15px] font-semibold text-[#9747FF] cursor-pointer"
+        >
+          {item.action.label}
+        </button>
       )}
     </div>
   );
@@ -539,32 +398,6 @@ export function Toaster({
   className,
 }: ToasterProps) {
   const toasts = useSyncExternalStore(store.subscribe, store.getSnapshot);
-
-  // Inject CSS Keyframes for GPU-accelerated progress shrinking & responsive animation
-  useEffect(() => {
-    const styleId = 'myartelab-toast-keyframes';
-    if (!document.getElementById(styleId)) {
-      const style = document.createElement('style');
-      style.id = styleId;
-      style.textContent = `
-        @keyframes toast-shrink {
-          from {
-            width: 100%;
-          }
-          to {
-            width: 0%;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          @keyframes toast-shrink {
-            from { opacity: 1; }
-            to { opacity: 0; }
-          }
-        }
-      `;
-      document.head.appendChild(style);
-    }
-  }, []);
 
   const handleDismiss = useCallback((id: string | number) => {
     store.remove(id);
@@ -603,7 +436,7 @@ export function Toaster({
       style={{ gap: `${gap}px` }}
     >
       {toasts.map((item) => (
-        <div key={item.id} className="w-full max-w-sm sm:max-w-none pointer-events-auto">
+        <div key={item.id} className="w-full max-w-[420px] pointer-events-auto">
           <ToastCard toast={item} onDismiss={handleDismiss} />
         </div>
       ))}

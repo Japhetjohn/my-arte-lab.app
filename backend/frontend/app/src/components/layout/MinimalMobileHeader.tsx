@@ -36,8 +36,8 @@ export function AppHeader({ desktopSidebar = true }: { desktopSidebar?: boolean 
             <PanelLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
             {hasUnread && <span className="absolute top-[10px] right-[9px] w-2 h-2 rounded-full bg-[#9747FF] ring-2 ring-gray-50 dark:ring-[#121212]" aria-hidden="true" />}
           </button>
-          <a href="/home" aria-label="MyArteLab home" className={cn('outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded', desktopSidebar && 'lg:pl-3')}>
-            <Wordmark className="text-[20px] lg:text-[22px]" />
+          <a href="/home" aria-label="MyArteLab home" className={cn('h-[44px] inline-flex items-center outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded', desktopSidebar && 'lg:pl-3')}>
+            <Wordmark className="block text-[20px] lg:text-[22px]" />
           </a>
         </div>
 

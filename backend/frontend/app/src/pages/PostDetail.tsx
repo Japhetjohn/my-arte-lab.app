@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { Spinner } from '@/components/ui/spinner';
+import { PostSkeleton } from '@/components/ui/skeletons';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { socialService } from '@/lib/api';
@@ -79,22 +79,20 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
            ========================================================================= */}
         <main className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto flex flex-col gap-4 pb-16">
           {/* Top Bar with Back Button */}
-          <div className="flex items-center justify-between pb-3 border-b border-[#DADDE1] dark:border-[#2f3032]">
+          <div className="flex items-center gap-2 pb-2 px-1 lg:px-0">
             <button
               type="button"
               onClick={handleBack}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:text-[#9747FF] transition-colors cursor-pointer"
+              aria-label="Back"
+              className="w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#111827] dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Feed</span>
+              <ArrowLeft className="w-5 h-5" />
             </button>
-            <span className="text-xs text-gray-400">Artwork Details</span>
+            <h1 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50">Post</h1>
           </div>
 
           {isLoading ? (
-            <div className="py-24 flex items-center justify-center">
-              <Spinner size="lg" variant="primary" />
-            </div>
+            <PostSkeleton count={1} />
           ) : error || !post ? (
             <div className="py-12">
               <EmptyState
