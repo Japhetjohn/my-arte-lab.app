@@ -241,9 +241,9 @@ export function Notifications() {
               </div>
             ) : (
               groups.map(([group, items]) => (
-                <div key={group} className="mt-4 first:mt-2">
-                  <h2 className="text-[13px] font-medium text-gray-500 dark:text-gray-400">{group}</h2>
-                  <ul className="mt-1 flex flex-col divide-y divide-[#e5e7eb] dark:divide-[#2a2b2d]">
+                <div key={group} className="mt-7 first:mt-4">
+                  <h2 className="text-[15px] font-medium text-gray-500 dark:text-gray-400">{group}</h2>
+                  <ul className="mt-2 flex flex-col gap-3">
                     {items.map((n) => {
                       const [I, tone] = iconFor(n.type);
                       return (
@@ -252,26 +252,26 @@ export function Notifications() {
                             type="button"
                             onClick={() => open(n)}
                             data-testid="notification"
-                            className="w-full py-3.5 flex items-start gap-3.5 text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-[8px]"
+                            className="w-full py-2.5 flex items-start gap-4 text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-[8px]"
                           >
                             {n.sender?.avatar ? (
-                              <img src={getAvatarUrl(n.sender.avatar)} alt="" className="w-11 h-11 rounded-full object-cover shrink-0" />
+                              <img src={getAvatarUrl(n.sender.avatar)} alt="" className="w-12 h-12 rounded-full object-cover shrink-0" />
                             ) : (
-                              <span className={cn('w-11 h-11 rounded-full flex items-center justify-center shrink-0', TONE_CIRCLE[tone])} aria-hidden="true">
-                                <I size={22} color="currentColor" variant="Linear" />
+                              <span className={cn('w-12 h-12 rounded-full flex items-center justify-center shrink-0', TONE_CIRCLE[tone])} aria-hidden="true">
+                                <I size={24} color="currentColor" variant="Linear" />
                               </span>
                             )}
                             <span className="flex-1 min-w-0">
                               <span className="flex items-start justify-between gap-3">
-                                <span className={cn('text-[15px] leading-snug text-[#111827] dark:text-gray-100 line-clamp-2', n.read ? 'font-medium' : 'font-semibold')}>
+                                <span className={cn('text-[17px] leading-snug text-[#111827] dark:text-gray-100 line-clamp-2', n.read ? 'font-medium' : 'font-semibold')}>
                                   {n.title}
                                 </span>
                                 <span className="flex items-center gap-1.5 shrink-0 pt-0.5">
-                                  <span className="text-[13px] text-gray-500 dark:text-gray-400">{timeLabel(n.createdAt)}</span>
-                                  {!n.read && <span className="w-2 h-2 rounded-full bg-[#9747FF]" aria-label="Unread" />}
+                                  <span className="text-[14px] text-gray-500 dark:text-gray-400">{timeLabel(n.createdAt)}</span>
+                                  {!n.read && <span className="w-2.5 h-2.5 rounded-full bg-[#9747FF]" aria-label="Unread" />}
                                 </span>
                               </span>
-                              {n.message && <span className="mt-0.5 block text-[14px] leading-snug text-gray-500 dark:text-gray-400 line-clamp-1">{n.message}</span>}
+                              {n.message && <span className="mt-1 block text-[15px] leading-normal text-gray-500 dark:text-gray-400 line-clamp-2">{n.message}</span>}
                             </span>
                           </button>
                         </li>

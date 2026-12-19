@@ -491,7 +491,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
 
           {/* Work */}
           <section className="pt-8">
-            <div className="flex items-baseline justify-between pb-2 border-b border-[#e5e7eb] dark:border-[#2a2b2d]">
+            <div className="flex items-baseline justify-between pb-2">
               <h2 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50 pb-2">Work</h2>
               {posts.length > 0 && <span className="text-[13px] text-gray-500 dark:text-gray-400">{posts.length}</span>}
             </div>

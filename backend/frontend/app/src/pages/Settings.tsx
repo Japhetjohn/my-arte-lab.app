@@ -36,12 +36,12 @@ import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/bo
 
 const FIELD = 'h-[52px] text-[16px]';
 const LABEL = 'block text-[13px] text-gray-500 dark:text-gray-400';
-const LIST = 'flex flex-col divide-y divide-[#e5e7eb] dark:divide-[#2a2b2d]';
+const LIST = 'flex flex-col gap-1';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="pt-6">
-      <h2 className="text-[13px] font-medium text-gray-500 dark:text-gray-400">{title}</h2>
+    <section className="pt-8">
+      <h2 className="mb-1 text-[15px] font-medium text-gray-500 dark:text-gray-400">{title}</h2>
       <div className={LIST}>{children}</div>
     </section>
   );
