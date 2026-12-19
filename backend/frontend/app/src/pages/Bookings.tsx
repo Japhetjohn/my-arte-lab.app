@@ -1,11 +1,4 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { ConfirmationModal } from '@/components/modals/ConfirmationModal';
 import { NewBookingModal } from '@/components/booking/NewBookingModal';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,25 +6,13 @@ import { api } from '@/contexts/AuthContext';
 import { isSameAccount } from '@/lib/ownership';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { bookingWorkflowService, mergeBookingWithWorkflow, type BookingWorkflowItem } from '@/lib/bookingWorkflow';
-import { BookingStatusPill } from '@/components/booking/BookingStatusPill';
-import {
-  actionHref,
-  bookingRole,
-  bookingTiming,
-  canCancel,
-  escrowView,
-  formatMoney,
-  priceForRole,
-  sortBookings,
-  statusView,
-} from '@/lib/bookingStatus';
-import { formatCategory } from '@/lib/formatCategory';
+import { BookingDetailsSheet } from '@/components/booking/BookingDetailsSheet';
+import { bookingRole, priceForRole, sortBookings, statusView, type StatusTone } from '@/lib/bookingStatus';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
-import { MoreVertical, MessageSquare } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
-import { AppSidebar, RailSection, RailStat, RailText, RailLink } from '@/components/layout/Rail';
+import { AppSidebar } from '@/components/layout/Rail';
 
 interface CreatorInfo {
   id: string;
@@ -41,11 +22,20 @@ interface CreatorInfo {
   isVerified?: boolean;
 }
 
-const BUTTON_BASE =
-  'relative inline-flex items-center justify-center gap-1.5 h-[44px] px-4 rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
-const PRIMARY_BUTTON = `${BUTTON_BASE} bg-[#9747FF] hover:bg-[#8534f0] text-white`;
-const SECONDARY_BUTTON = `${BUTTON_BASE} border border-gray-300 dark:border-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.05]`;
+/** Status word colours, the same family as the wallet's activity list. */
+const TONE_TEXT: Record<StatusTone, string> = {
+  action: 'text-[#7a2fe0] dark:text-[#b17cff]',
+  waiting: 'text-amber-700 dark:text-amber-400',
+  done: 'text-emerald-700 dark:text-emerald-400',
+  stopped: 'text-gray-500 dark:text-gray-400',
+  alert: 'text-red-600 dark:text-red-400',
+};
 
+/** The wallet's page-ending button. */
+const END_BUTTON =
+  'w-full h-[48px] rounded-[12px] bg-white dark:bg-[#18191a] border border-[#e5e7eb] dark:border-[#2f3032] shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] text-[16px] text-[#111827] dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/[0.04] inline-flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
+
+const PREVIEW_COUNT = 10;
 const PAGE_SIZE = 100;
 
 export function Bookings() {
@@ -155,7 +145,7 @@ export function Bookings() {
   const [fundedOnly, setFundedOnly] = useState(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'active'
   );
-  const visible = useMemo(() => (fundedOnly ? sorted.filter((b) => b.paymentStatus === 'paid') : sorted), [sorted, fundedOnly]);
+  const filtered = useMemo(() => (fundedOnly ? sorted.filter((b) => b.paymentStatus === 'paid') : sorted), [sorted, fundedOnly]);
   const showAllBookings = () => {
     setFundedOnly(false);
     const url = new URL(window.location.href);
@@ -163,27 +153,10 @@ export function Bookings() {
     window.history.replaceState({}, '', url);
   };
 
-  // Overview: counts and escrow, using the same rule as the wallet (paid bookings that are confirmed,
-  // in progress or delivered).
-  const overview = useMemo(() => {
-    let needsAction = 0;
-    let active = 0;
-    let completed = 0;
-    let heldAsClient = 0;
-    let incomingAsCreator = 0;
-    bookings.forEach((b) => {
-      const role = roleOf(b);
-      const v = statusView(b, role);
-      if (v.tone === 'action' && v.action !== 'leave-review') needsAction++;
-      if (['confirmed', 'in_progress', 'delivered'].includes(b.status)) active++;
-      if (b.status === 'completed') completed++;
-      if (b.paymentStatus === 'paid' && ['confirmed', 'in_progress', 'delivered'].includes(b.status)) {
-        if (role === 'client') heldAsClient += b.amount || 0;
-        if (role === 'creator') incomingAsCreator += b.creatorAmount ?? b.amount ?? 0;
-      }
-    });
-    return { needsAction, active, completed, heldAsClient, incomingAsCreator };
-  }, [bookings, roleOf]);
+  // Same page ending as the wallet: a short list, then one full-width button.
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? filtered : filtered.slice(0, PREVIEW_COUNT);
+  const [selected, setSelected] = useState<BookingWorkflowItem | null>(null);
 
   const renderBooking = (b: BookingWorkflowItem) => {
     const role = roleOf(b);
@@ -191,128 +164,29 @@ export function Bookings() {
     const otherName = other?.name || (role === 'client' ? 'Creator' : 'Client');
     const view = statusView(b, role);
     const price = priceForRole(b, role);
-    const timing = bookingTiming(b);
-    const escrow = escrowView(b, role);
-    const titleId = `booking-title-${b._id}`;
-    const href = `/bookings/${b._id}`;
-    const showCancel = canCancel(b) && (role === 'client' || role === 'creator');
 
     return (
       <li key={b._id}>
-        <article aria-labelledby={titleId} className="p-4 sm:p-5" data-testid="booking-card">
-          {/* Who */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 shrink-0 flex items-center justify-center text-[15px] font-semibold text-gray-700 dark:text-gray-200">
-                {other?.avatar ? (
-                  <img src={getAvatarUrl(other.avatar)} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  otherName.charAt(0).toUpperCase()
-                )}
-              </span>
-              <div className="min-w-0">
-                <p className="flex items-center gap-1 text-[15px] font-semibold text-gray-900 dark:text-gray-100 min-w-0">
-                  <span className="truncate">{otherName}</span>
-                  {other?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
-                </p>
-                <p className="text-[14px] text-gray-500 dark:text-gray-400 truncate">
-                  {role === 'client' ? 'Creator' : role === 'creator' ? 'Client' : 'Booking'}
-                  {b.category ? ` · ${formatCategory(b.category)}` : ''}
-                </p>
-              </div>
-            </div>
-            <BookingStatusPill label={view.label} tone={view.tone} />
-          </div>
-
-          {/* What */}
-          <h2 id={titleId} className="mt-3 text-[17px] font-semibold text-gray-900 dark:text-gray-100 leading-snug">
-            <a href={href} className="hover:text-[#9747FF] outline-none focus-visible:underline focus-visible:decoration-2 focus-visible:decoration-[#9747FF]">
-              {b.serviceTitle}
-            </a>
-          </h2>
-
-          {/* Next step */}
-          {view.next && (
-            <p className={cn('mt-1 text-[15px] leading-snug', view.tone === 'action' ? 'text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400')}>
-              {view.next}
-            </p>
-          )}
-
-          {/* Key facts */}
-          <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-gray-600 dark:text-gray-400">
-            <div className="flex gap-1">
-              <dt>{price.label}</dt>
-              <dd className="font-semibold text-gray-900 dark:text-gray-100">{price.value}</dd>
-            </div>
-            {timing.text && (
-              <div>
-                <dt className="sr-only">Timing</dt>
-                <dd className={cn(timing.overdue && 'text-rose-700 dark:text-rose-300 font-medium')}>{timing.text}</dd>
-              </div>
-            )}
-            <div className="flex gap-1">
-              <dt className="sr-only">Payment</dt>
-              <dd>{escrow.label}</dd>
-            </div>
-          </dl>
-
-          {/* Actions */}
-          <div className="mt-3 pt-3 border-t border-[#DADDE1] dark:border-[#2f3032] flex items-center gap-2">
-            {view.action ? (
-              <a href={actionHref(b, view.action)} className={cn(PRIMARY_BUTTON, 'flex-1 sm:flex-none')}>
-                {view.actionLabel}
-              </a>
-            ) : (
-              <a href={href} className={cn(SECONDARY_BUTTON, 'flex-1 sm:flex-none')}>
-                View booking
-              </a>
-            )}
-            {other?._id && (
-              <a href={`/messages?user=${other._id}`} className={SECONDARY_BUTTON} aria-label={`Message ${otherName}`}>
-                <MessageSquare className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Message</span>
-              </a>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="ml-auto w-[44px] h-[44px] shrink-0 flex items-center justify-center rounded-[10px] text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
-                  aria-label={`More options for ${b.serviceTitle}`}
-                >
-                  <MoreVertical className="w-5 h-5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="bg-white dark:bg-[#18191a] border border-[#DADDE1] dark:border-[#2f3032] rounded-xl shadow-md p-1 min-w-[190px]"
-              >
-                <DropdownMenuItem onSelect={() => (window.location.href = href)} className="text-[15px] min-h-[40px] cursor-pointer">
-                  Open booking
-                </DropdownMenuItem>
-                {role === 'client' && b.creator?._id && (
-                  <DropdownMenuItem
-                    onSelect={() => (window.location.href = `/creators/${b.creator._id}`)}
-                    className="text-[15px] min-h-[40px] cursor-pointer"
-                  >
-                    View creator profile
-                  </DropdownMenuItem>
-                )}
-                {showCancel && (
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      setCancelReason('');
-                      setCancellingBooking(b);
-                    }}
-                    className="text-[15px] min-h-[40px] text-rose-600 cursor-pointer"
-                  >
-                    {role === 'creator' && b.status === 'pending' ? 'Cancel request' : 'Cancel booking'}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </article>
+        <button
+          type="button"
+          onClick={() => setSelected(b)}
+          data-testid="booking-card"
+          aria-haspopup="dialog"
+          aria-label={`${b.serviceTitle}, ${otherName}, ${price.value}, ${view.label}. View details`}
+          className="w-full min-h-[64px] py-2.5 px-2 flex items-center gap-3 text-left rounded-[14px] hover:bg-white dark:hover:bg-white/[0.04] active:bg-white transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+        >
+          <span className="w-11 h-11 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0 flex items-center justify-center text-[15px] font-semibold text-gray-600 dark:text-gray-300">
+            {other?.avatar ? <img src={getAvatarUrl(other.avatar)} alt="" className="w-full h-full object-cover" /> : otherName.charAt(0).toUpperCase()}
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-medium text-[#111827] dark:text-gray-100 leading-snug truncate">{b.serviceTitle || 'Booking'}</span>
+            <span className="block mt-0.5 text-[13px] text-gray-500 dark:text-gray-400 truncate">{otherName}</span>
+          </span>
+          <span className="shrink-0 text-right max-w-[50%]">
+            <span className="block text-[15px] font-semibold tabular-nums whitespace-nowrap text-[#111827] dark:text-gray-100">{price.value}</span>
+            <span data-testid="booking-status" className={cn('block mt-0.5 text-[12px] font-medium', TONE_TEXT[view.tone])}>{view.label}</span>
+          </span>
+        </button>
       </li>
     );
   };
@@ -320,113 +194,77 @@ export function Bookings() {
   return (
     <div className="w-full relative">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT: profile summary & primary navigation */}
         <aside className="hidden lg:flex flex-col gap-4 lg:col-span-3 sticky top-20">
           <AppSidebar />
         </aside>
 
-        {/* CENTRE: bookings */}
-        <section aria-label="Bookings" className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-[680px] mx-auto flex flex-col pb-16">
-          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-y sm:border border-[#DADDE1] dark:border-[#2f3032] sm:rounded-t-xl px-4 pt-4 pb-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <h1 className="text-[22px] sm:text-[24px] font-bold text-gray-900 dark:text-gray-100">Bookings</h1>
-              {!isLoading && !loadError && bookings.length > 0 && (
-                <p className="text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
-                  {overview.needsAction > 0
-                    ? `${overview.needsAction} ${overview.needsAction === 1 ? 'needs' : 'need'} your action`
-                    : `${total} ${total === 1 ? 'booking' : 'bookings'}`}
+        <section aria-label="Bookings" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto px-1 pt-4 lg:px-0 lg:pt-0 pb-10 flex flex-col gap-6 lg:gap-8">
+          {/* Same type as the wallet greeting */}
+          <header className="flex items-center justify-between gap-3">
+            <h1 className="text-[18px] leading-[135%] font-semibold text-[#181d27] dark:text-gray-50 lg:text-[30px] lg:leading-[38px] lg:font-normal">
+              Bookings
+            </h1>
+            {fundedOnly && (
+              <button type="button" onClick={showAllBookings} className="min-h-[40px] px-2 -mr-2 rounded-[10px] text-[14px] font-medium text-[#9747FF] hover:bg-[#9747FF]/10 cursor-pointer">
+                Show all
+              </button>
+            )}
+          </header>
+
+          {isLoading ? (
+            <div className="py-16 flex items-center justify-center">
+              <Spinner size="md" variant="primary" />
+            </div>
+          ) : loadError ? (
+            <div role="alert" className="p-3 rounded-[14px] bg-red-50 dark:bg-red-950/40 flex items-center justify-between gap-3 text-[14px] text-red-700 dark:text-red-300">
+              <span>Couldn't load bookings.</span>
+              <button type="button" onClick={fetchBookings} className="shrink-0 min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-gray-800 font-semibold cursor-pointer">
+                Try again
+              </button>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="py-12 text-center" data-testid="bookings-empty">
+              <p className="text-[15px] text-[#4b5563] dark:text-gray-300">{fundedOnly && sorted.length > 0 ? 'Nothing in escrow' : 'No bookings yet'}</p>
+              {fundedOnly && sorted.length > 0 ? (
+                <button type="button" onClick={showAllBookings} className={cn(END_BUTTON, 'mt-6')}>Show all bookings</button>
+              ) : (
+                <a href={user?.role === 'creator' ? '/projects' : '/creators'} className={cn(END_BUTTON, 'mt-6')}>
+                  {user?.role === 'creator' ? 'Browse opportunities' : 'Find a creator'}
+                </a>
+              )}
+            </div>
+          ) : (
+            <div>
+              <ul className="flex flex-col gap-1 -mx-2">{visible.map(renderBooking)}</ul>
+              {filtered.length > PREVIEW_COUNT && (
+                <div className="pt-5">
+                  <button type="button" data-testid="bookings-more" onClick={() => setShowAll((v) => !v)} className={END_BUTTON}>
+                    {showAll ? 'Show less' : 'View all'}
+                  </button>
+                </div>
+              )}
+              {showAll && total > bookings.length && (
+                <p className="pt-3 text-center text-[13px] text-gray-500 dark:text-gray-400">
+                  {bookings.length} of {total}
                 </p>
               )}
             </div>
-            {/* Escrow summary for small screens (the rail shows it on wide screens) */}
-            {!isLoading && !loadError && (overview.heldAsClient > 0 || overview.incomingAsCreator > 0) && (
-              <p className="xl:hidden mt-1 text-[14px] text-gray-600 dark:text-gray-400">
-                {overview.heldAsClient > 0 && <>Held in escrow: <strong className="font-semibold text-gray-900 dark:text-gray-100">{formatMoney(overview.heldAsClient)}</strong>. </>}
-                {overview.incomingAsCreator > 0 && <>Due to you on approval: <strong className="font-semibold text-gray-900 dark:text-gray-100">{formatMoney(overview.incomingAsCreator)}</strong>. </>}
-                <a href="/wallet" className="text-[#9747FF] font-medium hover:underline">View in wallet</a>
-              </p>
-            )}
-          </div>
-
-          <div className="-mx-3 sm:mx-0 bg-white dark:bg-[#18191a] border-b sm:border-x border-[#DADDE1] dark:border-[#2f3032] sm:rounded-b-xl">
-            {isLoading ? (
-              <div className="py-24 flex items-center justify-center">
-                <Spinner size="md" variant="primary" />
-              </div>
-            ) : loadError ? (
-              <div className="py-16 px-6 text-center" role="alert">
-                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">Bookings could not be loaded</p>
-                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">Check your connection and try again.</p>
-                <button type="button" onClick={fetchBookings} className={cn(PRIMARY_BUTTON, 'mt-4')}>
-                  Try again
-                </button>
-              </div>
-            ) : fundedOnly && sorted.length > 0 && visible.length === 0 ? (
-              <div className="py-12 px-6 text-center">
-                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">No funds are held in escrow right now</p>
-                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">None of your bookings has a payment waiting to be released or refunded.</p>
-                <button type="button" onClick={showAllBookings} className={cn(PRIMARY_BUTTON, 'mt-4')}>
-                  Show all bookings
-                </button>
-              </div>
-            ) : sorted.length === 0 ? (
-              <div className="py-16 px-6 text-center">
-                <p className="text-[16px] font-semibold text-gray-900 dark:text-gray-100">No bookings yet</p>
-                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
-                  {user?.role === 'creator'
-                    ? 'When a client books you, the request appears here for you to accept, decline or price.'
-                    : 'Book a creator and your request appears here. You only pay, into escrow, after they accept.'}
-                </p>
-                <a href={user?.role === 'creator' ? '/projects' : '/creators'} className={cn(PRIMARY_BUTTON, 'mt-4')}>
-                  {user?.role === 'creator' ? 'Browse opportunities' : 'Find a creator'}
-                </a>
-              </div>
-            ) : (
-              <>
-                {fundedOnly && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#DADDE1] dark:border-[#2f3032] bg-[#9747FF]/[0.04]">
-                    <p className="text-[14px] text-gray-700 dark:text-gray-300">
-                      Showing {visible.length} {visible.length === 1 ? 'booking' : 'bookings'} with funds held in escrow
-                    </p>
-                    <button
-                      type="button"
-                      onClick={showAllBookings}
-                      className="min-h-[40px] px-2 rounded-[8px] text-[14px] font-semibold text-[#9747FF] hover:bg-[#9747FF]/10 cursor-pointer"
-                    >
-                      Show all bookings
-                    </button>
-                  </div>
-                )}
-                <ul className="divide-y divide-[#DADDE1] dark:divide-[#2f3032]">{visible.map(renderBooking)}</ul>
-                {total > bookings.length && (
-                  <p className="px-4 py-3 text-[14px] text-gray-500 dark:text-gray-400 border-t border-[#DADDE1] dark:border-[#2f3032]">
-                    Showing your {bookings.length} most recent bookings of {total}.
-                  </p>
-                )}
-              </>
-            )}
-          </div>
+          )}
         </section>
 
-        {/* RIGHT: overview and where the money is */}
-        <aside className="hidden xl:flex flex-col gap-6 xl:col-span-3 sticky top-20">
-          <RailSection title="Overview">
-            <RailStat label="Need your action" value={overview.needsAction} emphasis={overview.needsAction > 0} />
-            <RailStat label="Active" value={overview.active} />
-            <RailStat label="Completed" value={overview.completed} />
-          </RailSection>
-
-          <RailSection title="Escrow">
-            {overview.heldAsClient > 0 && <RailStat label="Held for your bookings" value={formatMoney(overview.heldAsClient)} emphasis />}
-            {overview.incomingAsCreator > 0 && <RailStat label="Due to you on approval" value={formatMoney(overview.incomingAsCreator)} emphasis />}
-            <RailText className="mt-1">
-              Clients fund escrow after a creator accepts. The money stays reserved in the client's wallet and is released to the
-              creator only when the client approves the work. Funds in escrow are not part of your available balance.
-            </RailText>
-            <RailLink href="/wallet">See balances and transactions in Wallet</RailLink>
-          </RailSection>
-        </aside>
+        <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
       </div>
+
+      <BookingDetailsSheet
+        booking={selected}
+        role={selected ? roleOf(selected) : 'viewer'}
+        onClose={() => setSelected(null)}
+        onCancel={(b) => {
+          setSelected(null);
+          setCancelReason('');
+          setCancellingBooking(b);
+        }}
+      />
 
       {/* New Booking Modal (when navigating with ?creator=...) */}
       {selectedCreator && (
@@ -453,10 +291,7 @@ export function Bookings() {
         title="Cancel this booking?"
         description={
           <div className="space-y-3 pt-1 text-left">
-            <p className="text-[14px] text-gray-600 dark:text-gray-400">
-              {cancellingBooking?.serviceTitle ? <>"{cancellingBooking.serviceTitle}" will be marked as cancelled. </> : null}
-              No payment has been taken for this booking, so nothing is refunded. This cannot be undone.
-            </p>
+            <p className="text-[14px] text-gray-600 dark:text-gray-400">Nothing was charged. This can't be undone.</p>
             <label className="block">
               <span className="sr-only">Reason for cancelling (optional)</span>
               <input
