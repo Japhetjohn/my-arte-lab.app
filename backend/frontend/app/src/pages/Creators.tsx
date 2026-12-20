@@ -8,7 +8,7 @@ import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn, getCreatorProfileUrl } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { Fact, Thumb } from '@/components/booking/BookingScreen';
-import { CARD_PRIMARY, CARD_SECONDARY, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
+import { CARD_OUTLINE, CARD_PRIMARY, CARD_SECONDARY, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 import { Location, SearchNormal1 } from 'iconsax-reactjs';
 import { useSEO } from '@/hooks/useSEO';
 import { X } from 'lucide-react';
@@ -226,7 +226,7 @@ export function Creators() {
               )}
             </div>
           ) : (
-            <ul className="mt-4 flex flex-col gap-10">
+            <ul className="mt-4 flex flex-col gap-3">
               {results.map((creator) => {
                 const profileUrl = getCreatorProfileUrl(creator);
                 const name = displayName(creator);
@@ -241,7 +241,7 @@ export function Creators() {
 
                 return (
                   <li key={creatorId(creator)}>
-                    <article className="relative" data-testid="creator-row">
+                    <article className={cn('relative', CARD_OUTLINE)} data-testid="creator-row">
                       <p className="pb-3 text-[15px] text-[#111827] dark:text-gray-100 truncate">{specialtyText}</p>
                       <div className="flex items-start gap-4">
                         <span className="relative shrink-0">

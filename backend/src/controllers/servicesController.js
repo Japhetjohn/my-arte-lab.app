@@ -808,11 +808,9 @@ exports.addService = catchAsync(async (req, res, next) => {
   // Allow any authenticated creative member to publish artwork / social post
   if (user.role !== 'creator') {
     user.role = 'creator';
-    if (!user.categories || user.categories.length === 0) {
-      user.categories = ['Creative Member'];
-    }
-    if (!user.category) {
-      user.category = 'Creative Member';
+    // A creator needs at least one valid category; "other" until they pick theirs.
+    if (!user.category || user.category.length === 0) {
+      user.category = ['other'];
     }
   }
 

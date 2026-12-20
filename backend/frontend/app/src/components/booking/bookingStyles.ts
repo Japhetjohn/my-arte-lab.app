@@ -29,6 +29,9 @@ export const TONE_PILL: Record<StatusTone, string> = {
 };
 
 /** Smaller paired buttons for card footers. */
+/** X-style card edge: a hairline outline, same background inside and out. */
+export const CARD_OUTLINE = 'rounded-[16px] border border-black/[0.09] dark:border-white/[0.13] p-4';
+
 export const CARD_PRIMARY =
   'h-[48px] px-3 whitespace-nowrap rounded-[12px] bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold inline-flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-50 transition-colors';
 export const CARD_SECONDARY =

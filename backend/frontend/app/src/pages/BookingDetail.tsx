@@ -376,7 +376,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         done({
           tone: 'success',
           title: 'Payment released',
-          line: `${otherFirst} has been paid.`,
+          line: `Released to ${otherFirst}’s wallet. Track it in History.`,
         });
       } else {
         done({ tone: 'success', title: 'Approved' });

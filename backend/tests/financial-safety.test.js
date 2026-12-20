@@ -999,3 +999,22 @@ describe('Profile posts: a creator\'s posts load by id, slug and post id', () =>
     assert.ok(one.body.data.posts.some((p) => String(p._id) === String(fresh.services[1]._id)), 'single post');
   });
 });
+
+describe('Posting: a client who posts becomes a creator and the post shows on their profile', () => {
+  it('saves the post with a valid category', async () => {
+    const client = await makeUser({ role: 'client' });
+    currentUser = await User.findById(client._id);
+    const app = express();
+    app.use(express.json());
+    app.use('/api/services', require(path.join(SRC, 'routes/servicesRoutes')));
+    const res = await request(app).post('/api/services').send({ description: 'My first work', images: [] });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const fresh = await User.findById(client._id);
+    assert.equal(fresh.role, 'creator');
+    assert.deepEqual(Array.from(fresh.category), ['other']);
+    assert.equal(fresh.services.length, 1);
+    await assert.doesNotReject(fresh.validate(), 'converted user is valid');
+    const feed = await request(app).get(`/api/services/feed?creatorId=${client._id}`);
+    assert.equal(feed.body.data.posts.length, 1);
+  });
+});

@@ -1634,10 +1634,10 @@ export function WithdrawModal({
               </h3>
               <p className="text-xs sm:text-sm text-gray-500 max-w-sm mx-auto leading-relaxed">
                 {activeWithdrawal.status === 'completed'
-                  ? 'Sent to your bank.'
+                  ? 'The bank confirmed it. It can take a little while to show in your account.'
                   : activeWithdrawal.status === 'failed' || activeWithdrawal.status === 'reversed'
                   ? `${activeWithdrawal.failureReason || 'Not sent.'} The money is back in your balance.`
-                  : 'On its way. Held until the bank confirms.'}
+                  : 'Waiting for the bank to confirm. This can take a while. Track it in History.'}
               </p>
             </div>
 

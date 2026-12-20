@@ -16,7 +16,7 @@ import { ArrowLeft,
   Landmark,
   Wallet,
 } from 'lucide-react';
-import { FULL_PAGE_SHEET } from '@/components/booking/BookingScreen';
+import { FULL_PAGE_SHEET, ResultView } from '@/components/booking/BookingScreen';
 import { formatUsdcNumber } from '@/lib/walletDisplay';
 import { Spinner } from '@/components/ui/spinner';
 import { MethodRow } from './SheetParts';
@@ -116,7 +116,8 @@ type FundingStep =
   | 'bank-amount'
   | 'bank-quote'
   | 'bank-instructions'
-  | 'crypto-transfer';
+  | 'crypto-transfer'
+  | 'processing';
 
 export function AddFundsModal({
   isOpen,
@@ -143,7 +144,6 @@ export function AddFundsModal({
   const [isLoadingCorridors, setIsLoadingCorridors] = useState<boolean>(false);
   const [isLoadingQuote, setIsLoadingQuote] = useState<boolean>(false);
   const [isInitiating, setIsInitiating] = useState<boolean>(false);
-  const [isSubmittingPaid, setIsSubmittingPaid] = useState<boolean>(false);
   const [quote, setQuote] = useState<QuoteDetails | null>(null);
   // One idempotency key per reviewed quote: retries of the same review reuse it, a new quote gets a new one.
   const fundingKeyRef = useRef<string | null>(null);
@@ -304,7 +304,6 @@ export function AddFundsModal({
     setErrorMessage(null);
     setIsLoadingQuote(false);
     setIsInitiating(false);
-    setIsSubmittingPaid(false);
   };
 
   // Reset only when the sheet opens: a wallet refresh while it is open must not send the user back to step 1.
@@ -446,22 +445,10 @@ export function AddFundsModal({
 
   // Primary action for bank instructions: I Have Paid
   const handleIHavePaid = () => {
-    if (isSubmittingPaid) return;
-    setIsSubmittingPaid(true);
-
-    toast.info(
-      'Waiting for your deposit to confirm'
-    );
-
-    if (onSuccess) {
-      onSuccess();
-    }
-
-    handleModalClose();
-
-    setTimeout(() => {
-      setIsSubmittingPaid(false);
-    }, 600);
+    // The bank transfer is not confirmed yet: show it as processing. The provider
+    // confirms it later and the balance and History update then.
+    setStep('processing');
+    if (onSuccess) onSuccess();
   };
 
   // Back action navigation
@@ -494,6 +481,8 @@ export function AddFundsModal({
         return 'Make the transfer';
       case 'crypto-transfer':
         return 'Add USDC';
+      case 'processing':
+        return '';
       default:
         return 'Add funds';
     }
@@ -548,21 +537,14 @@ export function AddFundsModal({
           <button
             type="button"
             onClick={handleIHavePaid}
-            disabled={isSubmittingPaid}
-            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
+            className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
-            {isSubmittingPaid ? (
-              <>
-                <Spinner size="sm" variant="white" />
-                <span>Processing...</span>
-              </>
-            ) : (
-              <span>I have sent the payment</span>
-            )}
+            I have sent the payment
           </button>
         );
 
       case 'crypto-transfer':
+      case 'processing':
         return (
           <button
             type="button"
@@ -584,7 +566,7 @@ export function AddFundsModal({
       {/* 1. Header Bar: Understated Back button, Title, Close button */}
       <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-[#1a1b1c]">
         <div className="flex items-center gap-2">
-          {(isMobile || step !== 'select-method') && (
+          {step !== 'processing' && (isMobile || step !== 'select-method') && (
             <button
               type="button"
               onClick={step === 'select-method' ? handleModalClose : handleBack}
@@ -849,6 +831,16 @@ export function AddFundsModal({
                 </ul>
               </div>
             )}
+          </div>
+        )}
+
+        {step === 'processing' && (
+          <div className="min-h-full flex items-center justify-center py-10" data-testid="funding-processing">
+            <ResultView
+              tone="waiting"
+              title="Processing"
+              line="Your balance updates once the bank confirms the transfer. This can take a while. Track it in History."
+            />
           </div>
         )}
 

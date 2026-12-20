@@ -33,7 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { AppSidebar } from '@/components/layout/Rail';
 import { ActionScreen, Avatar, BookingCard, ErrorLine, MenuRow, ResultView, type ResultTone } from '@/components/booking/BookingScreen';
-import { CARD_PRIMARY, CARD_SECONDARY, PRIMARY_BUTTON } from '@/components/booking/bookingStyles';
+import { CARD_OUTLINE, CARD_PRIMARY, CARD_SECONDARY, PRIMARY_BUTTON } from '@/components/booking/bookingStyles';
 
 const projectIdOf = (app: ProjectApplication) =>
   typeof app.projectId === 'object' && app.projectId ? String(app.projectId._id) : String(app.projectId || '');
@@ -331,7 +331,7 @@ export function Projects() {
       setActionError('');
       await projectService.releaseProjectFunds(approveProject._id);
       setApproveProject(null);
-      done({ tone: 'success', title: 'Payment released', line: `${creatorFirst} has been paid.` });
+      done({ tone: 'success', title: 'Payment released', line: `Released to ${creatorFirst}’s wallet. Track it in History.` });
     } catch (err) {
       setActionError(serverError(err, 'The payment was not released.', 'No connection. Nothing was released.'));
     } finally {
@@ -420,7 +420,7 @@ export function Projects() {
     const [label, tone]: [string, StatusTone] = app ? proposalStatus(app, project.status) : mine ? ['Your post', 'waiting'] : ['Open', 'action'];
     const action = exploreAction(project);
     return (
-      <li key={id}>
+      <li key={id} className={CARD_OUTLINE}>
         <BookingCard
           testId="opportunity-card"
           label={formatCategory(project.category)}
@@ -503,7 +503,7 @@ export function Projects() {
       );
     }
     return (
-      <li key={project._id}>
+      <li key={project._id} className={CARD_OUTLINE}>
         <BookingCard
           testId="my-post"
           label={formatCategory(project.category)}
@@ -535,7 +535,7 @@ export function Projects() {
       </a>
     ) : null;
     return (
-      <li key={app._id}>
+      <li key={app._id} className={CARD_OUTLINE}>
         <BookingCard
           testId="my-proposal"
           label={proj ? formatCategory(proj.category) : 'Proposal'}
@@ -587,7 +587,7 @@ export function Projects() {
     </div>
   );
 
-  const LIST = 'flex flex-col gap-10 pt-2';
+  const LIST = 'flex flex-col gap-3 pt-2';
   const tabBtn = (active: boolean) =>
     cn(
       'h-[40px] px-4 rounded-full text-[15px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
