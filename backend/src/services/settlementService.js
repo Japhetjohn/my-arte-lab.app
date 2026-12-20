@@ -9,6 +9,7 @@ const MAX_ATTEMPTS = 8;
 const LOCK_MS = 3 * 60 * 1000;
 
 const round6Down = (n) => Math.floor(Number(n) * 1e6) / 1e6;
+const round6Up = (n) => Math.ceil(Number(n) * 1e6 - 1e-9) / 1e6;
 const backoffMs = (attempts) => Math.min(6 * 60 * 60 * 1000, 2 * 60 * 1000 * 2 ** Math.max(0, attempts - 1));
 
 /** Switch answered with a 4xx: it refused the request, so nothing was sent and it is safe to try again later. */
@@ -48,7 +49,7 @@ class SettlementService {
    * Records the on-chain settlement owed for a release. Call inside the release transaction so the
    * ledger move and the settlement record commit (or abort) together.
    */
-  async record({ kind, ref, client, creator, amount, creatorAmount, platformFee }, session) {
+  async record({ kind, ref, client, creator, amount, creatorAmount, platformFee, networkFee = 0 }, session) {
     const doc = {
       key: `${kind}:${ref}`,
       kind,
@@ -57,10 +58,29 @@ class SettlementService {
       creator,
       amount: Number(amount),
       creatorAmount: round6Down(creatorAmount),
-      platformFee: round6Down(platformFee)
+      platformFee: round6Down(platformFee),
+      networkFee: Number(networkFee) || 0
     };
     await Settlement.create([doc], session ? { session } : undefined);
     return doc.key;
+  }
+
+  /**
+   * The network fee the payer pays for the on-chain transfers a payment will need, quoted live from
+   * Switch for the payer's own wallet. `transfers` are the amounts that will be sent (e.g. the creator's
+   * share and the MyArteLab fee). Throws (503) when Switch cannot quote: nothing is charged on a guess.
+   */
+  async quoteNetworkFee(userId, transfers) {
+    const amounts = transfers.map(Number).filter((a) => a > 0);
+    if (amounts.length === 0) return 0;
+    if (this.fixedNetworkFeeForTests !== undefined) return round6Up(this.fixedNetworkFeeForTests * amounts.length);
+    const wallet = await SwitchWallet.findOne({ user: userId }).select('switchWalletId').lean();
+    if (!wallet?.switchWalletId) throw opError('Add funds to your wallet first.');
+    let total = 0;
+    for (const amount of amounts) {
+      total += await switchService.getNetworkTransferFee({ walletId: wallet.switchWalletId, amount, asset: ASSET });
+    }
+    return round6Up(total);
   }
 
   /** Runs a settlement soon, outside the request (the release response does not wait for the chain). */
@@ -73,10 +93,11 @@ class SettlementService {
 
   /** USDC this person's wallet still owes to settlements (released or charged, not yet sent on-chain). */
   async owedFrom(userId) {
-    const rows = await Settlement.find({ client: userId, status: { $ne: 'completed' } }).select('creatorAmount platformFee creatorTransfer feeTransfer').lean();
+    const rows = await Settlement.find({ client: userId, status: { $ne: 'completed' } }).select('creatorAmount platformFee networkFee creatorTransfer feeTransfer').lean();
     return rows.reduce((sum, r) => sum
       + (r.creatorTransfer?.sentAt ? 0 : r.creatorAmount || 0)
-      + (r.feeTransfer?.sentAt || r.feeTransfer?.skippedReason ? 0 : r.platformFee || 0), 0);
+      + (r.feeTransfer?.sentAt || r.feeTransfer?.skippedReason ? 0 : r.platformFee || 0)
+      + (r.networkFee || 0), 0);
   }
 
   /**
@@ -184,8 +205,7 @@ class SettlementService {
       } catch (err) {
         return this.retryLater(s, 'failed', `Creator wallet unavailable: ${err.message}`);
       }
-      const platformAddress = String(process.env.PLATFORM_WALLET_ADDRESS || '').trim();
-      if (!creatorAddress || !SOLANA_ADDRESS.test(creatorAddress) || creatorAddress === platformAddress) {
+      if (!creatorAddress || !SOLANA_ADDRESS.test(creatorAddress) || creatorAddress === feeWallet()) {
         return this.flag(s, 'Creator has no valid Switch Solana address');
       }
       if (creatorAddress === clientWallet.solanaAddress) return this.flag(s, 'Client and creator share a wallet');
@@ -206,15 +226,10 @@ class SettlementService {
       const recipient = feeWallet();
       if (!recipient) return this.retryLater(s, 'creator_sent', 'FEE_COLLECTION_WALLET is not set to a valid Solana address');
 
-      // The two transfers each cost a network fee, paid from the client's wallet. The platform absorbs both
-      // out of its share, so the client is charged exactly the booking amount and the creator gets exactly 90%.
-      const networkFee = await switchService.getNetworkTransferFee({ walletId: clientWallet.switchWalletId, amount: s.platformFee, asset: ASSET });
-      const transfers = s.creatorAmount > 0 ? 2 : 1;
-      const feeAmount = round6Down(s.platformFee - transfers * networkFee);
+      // The full fee: the network fees of these transfers were paid by the client when they paid.
+      const feeAmount = round6Down(s.platformFee);
       if (!(feeAmount > 0)) {
-        await Settlement.updateOne({ _id: s._id }, {
-          $set: { status: 'completed', lockedUntil: null, feeTransfer: { amount: 0, skippedReason: `Platform share ${s.platformFee} does not cover network fees` } }
-        });
+        await Settlement.updateOne({ _id: s._id }, { $set: { status: 'completed', lockedUntil: null, feeTransfer: { amount: 0, skippedReason: 'No platform fee' } } });
         return Settlement.findById(s._id);
       }
 

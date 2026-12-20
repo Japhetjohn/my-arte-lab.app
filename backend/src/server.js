@@ -271,6 +271,7 @@ app.use([
 ], onlyWrites(moneyLimiter));
 app.use(/^\/api\/(bookings|projects)\/[^/]+\/(pay|release-funds|refund|accept-counter|dispute)$/, onlyWrites(moneyLimiter));
 app.use(['/api/wallet/quote', '/api/wallet/withdraw/quote', '/api/wallet/resolve-account'], onlyWrites(quoteLimiter));
+app.use('/api/wallet/network-fee', quoteLimiter); // each one asks Switch for a live quote
 app.use(/^\/api\/(services|bookings|projects)\/?$/, onlyWrites(createLimiter));
 app.use(/^\/api\/projects\/[^/]+\/apply$/, onlyWrites(createLimiter));
 app.use(/^\/api\/services\/[^/]+\/comments/, onlyWrites(chatLimiter));

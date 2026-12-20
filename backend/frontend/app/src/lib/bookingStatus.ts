@@ -251,4 +251,5 @@ export const TRANSACTION_LABEL: Record<string, string> = {
   refund: 'Refund',
   escrow: 'Escrow',
   platform_fee: 'Platform fee',
+  network_fee: 'Network fee',
 };

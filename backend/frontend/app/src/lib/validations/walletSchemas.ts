@@ -117,7 +117,6 @@ export interface WithdrawalMethod {
   name: string;
   icon: string;
   description: string;
-  fee: number;
   minAmount: number;
   maxAmount: number;
   processingTime: string;
@@ -130,7 +129,6 @@ export const WITHDRAWAL_METHODS: WithdrawalMethod[] = [
     name: 'Bank transfer',
     icon: 'Building2',
     description: 'Withdraw directly to your local bank account',
-    fee: 0.01,
     minAmount: 1,
     maxAmount: 10000000,
     processingTime: '1-2 business days',
@@ -141,7 +139,6 @@ export const WITHDRAWAL_METHODS: WithdrawalMethod[] = [
     name: 'Mobile money',
     icon: 'Smartphone',
     description: 'Withdraw to your mobile money account',
-    fee: 0.015,
     minAmount: 1,
     maxAmount: 500000,
     processingTime: 'Instant',
@@ -152,7 +149,6 @@ export const WITHDRAWAL_METHODS: WithdrawalMethod[] = [
     name: 'Solana wallet (USDC)',
     icon: 'Bitcoin',
     description: 'Transfer USDC to an external Solana wallet',
-    fee: 0.005,
     minAmount: 1,
     maxAmount: 1000000,
     processingTime: '5-30 minutes',

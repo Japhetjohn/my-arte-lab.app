@@ -471,57 +471,42 @@ class SwitchService {
   }
 
   /**
-   * Retrieves current network transfer fee in USDC for operations on a Switch wallet.
-   * Caches response for 60 seconds to avoid latency overhead.
-   * Falls back safely to 0.095 USDC if Switch API is temporarily unreachable.
-   * 
-   * @param {object} params
-   * @param {string} params.walletId - 24-character hex Switch wallet ID
-   * @param {number} [params.amount=1] - Amount
-   * @param {string} [params.asset='solana:usdc'] - Asset identifier
-   * @returns {Promise<number>} Network fee in USDC
+   * The real network fee, in USDC, that Switch charges the sending wallet for one transfer of `amount`.
+   * Quoted live from Switch (cached for 60 seconds per wallet and amount). There is no guessed default:
+   * if Switch cannot quote the fee, this throws and the money action is refused, so nobody is ever
+   * charged a made-up fee.
    */
   async getNetworkTransferFee({ walletId, amount = 1, asset = 'solana:usdc' }) {
     const cleanAsset = String(asset || 'solana:usdc').trim();
-    const fallbackFee = cleanAsset.startsWith('solana') ? 0.095 : 0.05;
-
-    if (!walletId || !/^[a-f0-9]{24}$/.test(String(walletId).trim())) {
-      return fallbackFee;
-    }
+    const unavailable = () => {
+      const err = new Error('We could not get the network fee from the payment provider right now. Nothing was charged. Please try again in a minute.');
+      err.status = 503;
+      err.statusCode = 503;
+      err.isOperational = true;
+      return err;
+    };
+    if (!walletId || !/^[a-f0-9]{24}$/.test(String(walletId).trim())) throw unavailable();
 
     const cleanWalletId = String(walletId).trim();
-    const cacheKey = `fee_${cleanWalletId}_${cleanAsset}`;
+    const probeAmount = Math.max(1, Number(amount) || 1);
+    const cacheKey = `fee_${cleanWalletId}_${cleanAsset}_${probeAmount}`;
     const now = Date.now();
-
-    if (!this._feeCache) {
-      this._feeCache = {};
-    }
-
+    if (!this._feeCache) this._feeCache = {};
     const cached = this._feeCache[cacheKey];
-    if (cached && (now - cached.timestamp < 60000)) {
-      return cached.fee;
-    }
+    if (cached && now - cached.timestamp < 60000) return cached.fee;
 
+    let res;
     try {
-      const probeAmount = Math.max(1, Number(amount) || 1);
-      const res = await this.estimateWalletFee({
-        walletId: cleanWalletId,
-        amount: probeAmount,
-        asset: cleanAsset
-      });
-
-      const rawFee = res?.estimated_fee !== undefined ? res.estimated_fee : res?.data?.estimated_fee;
-      const feeNum = Number(rawFee);
-      if (!isNaN(feeNum) && feeNum > 0) {
-        this._feeCache[cacheKey] = { fee: feeNum, timestamp: now };
-        return feeNum;
-      }
-    } catch (err) {
-      // Non-blocking fallback: return cached fee if available or conservative default
-      if (cached) return cached.fee;
+      res = await this.estimateWalletFee({ walletId: cleanWalletId, amount: probeAmount, asset: cleanAsset });
+    } catch {
+      throw unavailable();
     }
-
-    return fallbackFee;
+    const rawFee = res?.estimated_fee !== undefined ? res.estimated_fee : res?.data?.estimated_fee;
+    const feeNum = Number(rawFee);
+    if (!(feeNum >= 0) || !isFinite(feeNum)) throw unavailable();
+    if (Object.keys(this._feeCache).length > 500) this._feeCache = {};
+    this._feeCache[cacheKey] = { fee: feeNum, timestamp: now };
+    return feeNum;
   }
 
   /**

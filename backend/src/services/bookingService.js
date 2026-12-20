@@ -73,8 +73,14 @@ class BookingService {
 
   async processBookingPayment(bookingId, clientId) {
     // Escrow must be real USDC in the client's wallet, not just a number in our records.
-    const due = await Booking.findOne({ _id: bookingId, client: clientId, status: 'awaiting_payment' }).select('amount').lean();
-    if (due) await settlementService.assertBacked(clientId, Number(due.amount));
+    // The client also pays the real network fee of the two transfers made at release (creator share and
+    // MyArteLab fee), quoted from Switch now. It is held with the escrow and returned on refund.
+    const due = await Booking.findOne({ _id: bookingId, client: clientId, status: 'awaiting_payment' }).select('amount creatorAmount platformFee').lean();
+    let networkFee = 0;
+    if (due) {
+      networkFee = await settlementService.quoteNetworkFee(clientId, [due.creatorAmount, due.platformFee]);
+      await settlementService.assertBacked(clientId, Number(due.amount) + networkFee);
+    }
 
     const session = await mongoose.startSession();
     session.startTransaction();
@@ -109,6 +115,10 @@ class BookingService {
       if (!(amount > 0)) {
         throw new ErrorHandler('This booking has no valid amount to pay', 400);
       }
+      if (!due || Number(due.amount) !== amount || Number(due.creatorAmount) !== Number(booking.creatorAmount)) {
+        throw new ErrorHandler('The price of this booking just changed. Please review it and pay again.', 409);
+      }
+      const total = Math.round((amount + networkFee) * 1e6) / 1e6;
 
       // One definition of spendable balance, checked atomically in the same update that debits it:
       // wallet.balance − pendingWithdrawal. Escrow already paid for other bookings has been debited from
@@ -116,14 +126,14 @@ class BookingService {
       const clientUpdate = await User.findOneAndUpdate(
         {
           _id: client._id,
-          ...ledgerService.spendableAtLeast(amount)
+          ...ledgerService.spendableAtLeast(total)
         },
         {
           $inc: {
-            'wallet.balance': -amount,
-            'balance': -amount,
-            'wallet.pendingBalance': amount,
-            'pendingBalance': amount
+            'wallet.balance': -total,
+            'balance': -total,
+            'wallet.pendingBalance': total,
+            'pendingBalance': total
           },
           $set: {
             'wallet.lastUpdated': new Date(),
@@ -139,10 +149,11 @@ class BookingService {
       if (!clientUpdate) {
         const available = ledgerService.getSpendableBalance(client);
         throw new ErrorHandler(
-          `Insufficient balance. Required: ${amount} ${booking.currency}, Available: ${available} ${booking.currency}`,
+          `Insufficient balance. Required: ${total} ${booking.currency} (${amount} + ${networkFee} network fee), Available: ${available} ${booking.currency}`,
           400
         );
       }
+      await require('./ledgerService').roundUserBalances(client._id, session);
 
       const timestamp = Date.now().toString(36).toUpperCase();
       const random = Math.random().toString(36).substring(2, 10).toUpperCase();
@@ -160,11 +171,23 @@ class BookingService {
             booking: booking._id,
             description: `Escrow payment for ${booking.serviceTitle}`,
             completedAt: new Date()
-          }
+          },
+          ...(networkFee > 0 ? [{
+            transactionId: `${transactionId}-NF`,
+            user: client._id,
+            type: 'network_fee',
+            amount: networkFee,
+            currency: booking.currency,
+            status: 'completed',
+            booking: booking._id,
+            description: `Network fee for ${booking.serviceTitle}`,
+            completedAt: new Date()
+          }] : [])
         ],
-        { session }
+        { session, ordered: true }
       );
 
+      booking.networkFee = networkFee;
       booking.status = 'confirmed';
       booking.paymentStatus = 'paid';
       booking.paidAt = new Date();
@@ -311,11 +334,12 @@ class BookingService {
       const escrowTaken = await User.findOneAndUpdate(
         // The client's escrow must really hold this amount. Otherwise the payout would come out of
         // money the client never put in escrow.
-        { _id: clientId, 'wallet.pendingBalance': { $gte: booking.amount - 1e-9 } },
+        // (the escrow also holds the network fee paid for the release transfers; it moves to the settlement)
+        { _id: clientId, 'wallet.pendingBalance': { $gte: booking.amount + (booking.networkFee || 0) - 1e-9 } },
         {
           $inc: {
-            'wallet.pendingBalance': -booking.amount,
-            'pendingBalance': -booking.amount
+            'wallet.pendingBalance': -(booking.amount + (booking.networkFee || 0)),
+            'pendingBalance': -(booking.amount + (booking.networkFee || 0))
           }
         },
         { session }
@@ -323,6 +347,7 @@ class BookingService {
       if (!escrowTaken) {
         throw new ErrorHandler('This payment is not fully held in escrow, so it cannot be released. Please contact support.', 409);
       }
+      await require('./ledgerService').roundUserBalances(clientId, session);
 
       // Generate transaction ID
       const timestamp = Date.now().toString(36).toUpperCase();
@@ -392,7 +417,8 @@ class BookingService {
         creator: creator._id,
         amount: booking.amount,
         creatorAmount: booking.creatorAmount,
-        platformFee: booking.platformFee
+        platformFee: booking.platformFee,
+        networkFee: booking.networkFee || 0
       }, session);
 
       await session.commitTransaction();
@@ -473,16 +499,17 @@ class BookingService {
 
       const client = await User.findById(clientId).session(session);
 
-      // Return full amount to client's wallet
+      // Return everything the client paid: the price and the network fee (no transfer was made).
+      const refundTotal = Math.round((booking.amount + (booking.networkFee || 0)) * 1e6) / 1e6;
       const refundedClient = await User.findOneAndUpdate(
         // Only money that is really held in escrow can be returned.
-        { _id: client._id, __v: client.__v, 'wallet.pendingBalance': { $gte: booking.amount - 1e-9 } },
+        { _id: client._id, __v: client.__v, 'wallet.pendingBalance': { $gte: refundTotal - 1e-9 } },
         {
           $inc: {
-            'wallet.balance': booking.amount,
-            'balance': booking.amount,
-            'wallet.pendingBalance': -booking.amount,
-            'pendingBalance': -booking.amount,
+            'wallet.balance': refundTotal,
+            'balance': refundTotal,
+            'wallet.pendingBalance': -refundTotal,
+            'pendingBalance': -refundTotal,
             __v: 1
           },
           $set: {
@@ -496,11 +523,12 @@ class BookingService {
       if (!refundedClient) {
         // Without this check a concurrent change to the client document would leave the booking marked
         // refunded while the client was never credited.
-        if ((client.wallet?.pendingBalance || 0) < booking.amount - 1e-9) {
+        if ((client.wallet?.pendingBalance || 0) < refundTotal - 1e-9) {
           throw new ErrorHandler('This payment is not held in escrow, so it cannot be refunded here. Please contact support.', 409);
         }
         throw new ErrorHandler('The client account changed while processing this refund. Nothing was refunded; please try again.', 409);
       }
+      await require('./ledgerService').roundUserBalances(client._id, session);
 
       // Create refund transaction record
       const timestamp = Date.now().toString(36).toUpperCase();
@@ -512,7 +540,7 @@ class BookingService {
           transactionId,
           user: client._id,
           type: 'refund',
-          amount: booking.amount,
+          amount: refundTotal,
           currency: booking.currency,
           status: 'completed',
           booking: booking._id,
@@ -536,7 +564,7 @@ class BookingService {
           recipient: client._id,
           type: 'booking_refunded',
           title: 'Booking Refunded',
-          message: `You have been refunded ${booking.amount} ${booking.currency} for "${booking.serviceTitle}". Reason: ${reason}`,
+          message: `You have been refunded ${Math.round((booking.amount + (booking.networkFee || 0)) * 1e6) / 1e6} ${booking.currency} for "${booking.serviceTitle}". Reason: ${reason}`,
           booking: booking._id,
           link: `/wallet`
         }),

@@ -179,6 +179,20 @@ function AppContent() {
   const authRoutes = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/onboarding'];
   const isAuthRoute = authRoutes.some(route => normalizedPath.startsWith(route));
 
+  if (isAuthRoute && !isOnline) {
+    return (
+      <div className="min-h-[100dvh] bg-[#fafafa] dark:bg-black flex items-center justify-center">
+        <EmptyState
+          image="/images/offline.png"
+          title="You're offline"
+          description="Reconnect to continue where you left off."
+          actionLabel="Try again"
+          onAction={() => window.location.reload()}
+        />
+      </div>
+    );
+  }
+
   if (isAuthRoute) {
     // Auth screens render outside the main layout, so they mount their own Toaster:
     // sign-in, sign-up and reset errors are reported through toasts.

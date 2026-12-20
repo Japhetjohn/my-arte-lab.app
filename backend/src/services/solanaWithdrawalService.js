@@ -6,6 +6,9 @@ const switchService = require('./switchService');
 const solanaDepositService = require('./solanaDepositService');
 
 const IN_FLIGHT = ['pending', 'processing'];
+const round6 = (n) => Math.round(Number(n) * 1e6) / 1e6;
+/** What a withdrawal holds and finally costs: the amount sent plus the network fee Switch charges for it. */
+const heldFor = (tx) => round6(Number(tx.amount) + (Number(tx.metadata?.networkFee) || 0));
 const REVIEW_AFTER_MS = 24 * 60 * 60 * 1000;
 
 function opError(message, status = 400) {
@@ -51,7 +54,7 @@ class SolanaWithdrawalService {
     };
   }
 
-  async submit({ userId, amount, solanaAddress, idempotencyKey, switchWallet, estimatedNetworkFee = 0 }) {
+  async submit({ userId, amount, solanaAddress, idempotencyKey, switchWallet }) {
     if (!switchWallet?.switchWalletId) {
       // Previously the ledger was debited even when no Switch wallet existed to send from.
       throw opError('Solana withdrawals are not available for this account yet because its Switch wallet is not set up. Nothing was deducted.', 400);
@@ -63,7 +66,10 @@ class SolanaWithdrawalService {
     const existing = await Transaction.findOne({ transactionId, user: userId });
     if (existing) return { tx: existing, existing: true };
 
-    await ledgerService.reserveWithdrawalBalance(userId, amount);
+    // The sender pays the network fee: quoted live from Switch, reserved with the amount, charged at the end.
+    const networkFee = round6(await switchService.getNetworkTransferFee({ walletId: switchWallet.switchWalletId, amount, asset: 'solana:usdc' }));
+    const held = round6(Number(amount) + networkFee);
+    await ledgerService.reserveWithdrawalBalance(userId, held);
 
     let tx;
     try {
@@ -87,11 +93,11 @@ class SolanaWithdrawalService {
           token: 'USDC',
           idempotencyKey: key,
           reservationHeld: true,
-          estimatedNetworkFee
+          networkFee
         }
       });
     } catch (err) {
-      await ledgerService.releaseWithdrawalReservation(userId, amount);
+      await ledgerService.releaseWithdrawalReservation(userId, held);
       if (err && err.code === 11000) {
         const winner = await Transaction.findOne({ transactionId, user: userId });
         if (winner) return { tx: winner, existing: true };
@@ -116,7 +122,7 @@ class SolanaWithdrawalService {
           { _id: tx._id, status: { $in: IN_FLIGHT } },
           { $set: { status: 'failed', failedAt: new Date(), 'metadata.reservationHeld': false, 'metadata.failureReason': transferErr.message } }
         );
-        await ledgerService.releaseWithdrawalReservation(userId, amount);
+        await ledgerService.releaseWithdrawalReservation(userId, held);
         let clientMessage = transferErr.message || 'On-chain transfer failed';
         if (clientMessage.includes('On-chain execution error')) {
           clientMessage = 'On-chain Solana transfer failed. Ensure the recipient Solana wallet is initialized with an active USDC token account and try again.';
@@ -189,7 +195,7 @@ class SolanaWithdrawalService {
         { new: true }
       );
       if (failed) {
-        await ledgerService.releaseWithdrawalReservation(failed.user, failed.amount);
+        await ledgerService.releaseWithdrawalReservation(failed.user, heldFor(failed));
         return { tx: failed, state: 'failed' };
       }
       return { tx: await Transaction.findById(tx._id), state: 'already_handled' };
@@ -218,7 +224,8 @@ class SolanaWithdrawalService {
     );
     if (!settled) return { tx: await Transaction.findById(tx._id), state: 'already_handled' };
 
-    const amount = Number(settled.amount);
+    // The amount sent plus the network fee Switch took from the wallet for it.
+    const amount = heldFor(settled);
     // Debit the balance and release this withdrawal's own reservation in one atomic update.
     const debited = await User.findOneAndUpdate(
       { _id: settled.user, $expr: { $gte: [{ $ifNull: ['$wallet.pendingWithdrawal', 0] }, amount] } },
@@ -234,6 +241,17 @@ class SolanaWithdrawalService {
       await User.findByIdAndUpdate(settled.user, { $inc: { 'wallet.balance': -amount, balance: -amount }, $set: { 'wallet.lastUpdated': now, lastUpdated: now } });
       await Transaction.updateOne({ _id: settled._id }, { $set: { 'metadata.needsReview': true, 'metadata.reviewReason': 'Settled on-chain but its reservation was missing; reservation not adjusted.' } });
       console.error(`[SolanaWithdrawal] RESERVATION ANOMALY settling ${settled.reference} for user ${settled.user}`);
+    }
+    const networkFee = Number(settled.metadata?.networkFee) || 0;
+    if (networkFee > 0) {
+      await Transaction.updateOne(
+        { transactionId: `${settled.transactionId}-NF` },
+        { $setOnInsert: {
+          transactionId: `${settled.transactionId}-NF`, user: settled.user, type: 'network_fee', amount: networkFee, currency: 'USDC',
+          status: 'completed', reference: `${settled.reference}-NF`, description: 'Network fee for Solana withdrawal', completedAt: now
+        } },
+        { upsert: true }
+      );
     }
     await ledgerService.roundUserBalances(settled.user);
     return { tx: settled, state: 'completed' };

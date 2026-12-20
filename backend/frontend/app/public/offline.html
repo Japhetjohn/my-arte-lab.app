@@ -2,121 +2,74 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>You're offline - MyArteLab</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <title>You're offline · MyArteLab</title>
   <style>
+    /* Same look as the app's result screens: plain page, illustration, bold title, one line, one button. */
     :root {
-      --bg: #FFFFFF;
+      --bg: #fafafa;
       --text: #111827;
-      --subtext: #6B7280;
+      --muted: #6b7280;
       --accent: #9747FF;
       --accent-hover: #8534f0;
-      --card-border: #DADDE1;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #121212;
-        --text: #F9FAFB;
-        --subtext: #9CA3AF;
-        --accent: #9747FF;
-        --accent-hover: #8534f0;
-        --card-border: #2F3032;
+        --bg: #000000;
+        --text: #e7e9ea;
+        --muted: #71767b;
       }
     }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background-color: var(--bg);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
       color: var(--text);
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 100vh;
-      padding: 24px;
+      padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
       text-align: center;
+      -webkit-font-smoothing: antialiased;
     }
-    .container {
-      max-width: 420px;
-      width: 100%;
-      display: flex;
-      flex-col;
-      flex-direction: column;
-      align-items: center;
-    }
-    .icon-wrapper {
-      width: 64px;
-      height: 64px;
-      border-radius: 50%;
-      background-color: rgba(151, 71, 255, 0.1);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 24px;
-      color: var(--accent);
-    }
-    h1 {
-      font-size: 20px;
-      font-weight: 700;
-      margin-bottom: 8px;
-      letter-spacing: -0.01em;
-    }
-    p {
-      font-size: 14px;
-      color: var(--subtext);
-      line-height: 1.5;
-      margin-bottom: 28px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 42px;
-      padding: 0 24px;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #FFFFFF;
-      background-color: var(--accent);
-      border: none;
-      cursor: pointer;
-      text-decoration: none;
-      transition: background-color 0.15s ease, transform 0.1s ease;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-    }
-    .btn:hover {
-      background-color: var(--accent-hover);
-    }
-    .btn:active {
-      transform: scale(0.98);
-    }
-    .brand-note {
+    main { width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; }
+    img { width: 176px; height: 176px; object-fit: contain; margin-bottom: 16px; user-select: none; }
+    h1 { font-size: 24px; line-height: 32px; font-weight: 700; }
+    p { margin-top: 8px; font-size: 15px; line-height: 1.6; color: var(--muted); }
+    button {
       margin-top: 32px;
-      font-size: 12px;
-      color: var(--subtext);
+      width: 100%;
+      height: 52px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color .15s ease;
     }
+    button:hover { background: var(--accent-hover); }
+    button:focus-visible { outline: 2px solid rgba(151, 71, 255, .4); outline-offset: 2px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="icon-wrapper">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="1" y1="1" x2="23" y2="23"></line>
-        <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
-        <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
-        <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
-        <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
-        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-        <line x1="12" y1="20" x2="12.01" y2="20"></line>
-      </svg>
-    </div>
+  <main>
+    <picture>
+      <source srcset="/images/offline.webp" type="image/webp">
+      <img src="/images/offline.png" alt="" aria-hidden="true" draggable="false">
+    </picture>
     <h1>You're offline</h1>
-    <p>Please check your internet connection and try again to continue using MyArteLab.</p>
-    <button class="btn" onclick="window.location.reload()">Try again</button>
-    <div class="brand-note">Built for African creators</div>
-  </div>
+    <p>Reconnect to continue where you left off.</p>
+    <button type="button" onclick="window.location.reload()">Try again</button>
+  </main>
+  <script>
+    // Back online: pick up where you left off.
+    window.addEventListener('online', function () { window.location.reload(); });
+  </script>
 </body>
 </html>

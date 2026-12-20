@@ -121,7 +121,7 @@ export interface Transaction {
   id: string;
   _id?: string;
   transactionId?: string;
-  type: 'deposit' | 'withdrawal' | 'payment' | 'earning' | 'refund' | 'platform_fee' | 'escrow' | 'verification' | 'transfer_in' | 'transfer_out' | string;
+  type: 'deposit' | 'withdrawal' | 'payment' | 'earning' | 'refund' | 'platform_fee' | 'escrow' | 'verification' | 'transfer_in' | 'transfer_out' | 'network_fee' | string;
   amount: number;
   fee?: number;
   netAmount?: number;

@@ -29,7 +29,10 @@ class VerificationService {
    */
   async subscribe(userId) {
     // The fee must be real USDC in the user's wallet; it is then sent to the MyArteLab wallet.
-    await settlementService.assertBacked(userId, VERIFICATION_PRICE);
+    // The user also pays the real network fee of sending it, quoted from Switch now.
+    const networkFee = await settlementService.quoteNetworkFee(userId, [VERIFICATION_PRICE]);
+    const total = Math.round((VERIFICATION_PRICE + networkFee) * 1e6) / 1e6;
+    await settlementService.assertBacked(userId, total);
 
     const session = await mongoose.startSession();
     session.startTransaction();
@@ -68,20 +71,20 @@ class VerificationService {
       // already deducted from the ledger balance when paid, so they are not subtracted again.
       const liveBalance = Math.max(0, ledgerService.getSpendableBalance(user));
 
-      if (liveBalance < VERIFICATION_PRICE) {
+      if (liveBalance < total) {
         throw new ErrorHandler(
-          `Insufficient balance. Verification costs ${VERIFICATION_PRICE.toFixed(2)} USDC. Your available balance: ${liveBalance.toFixed(2)} USDC`,
+          `Insufficient balance. Verification costs ${VERIFICATION_PRICE.toFixed(2)} USDC plus a ${networkFee} USDC network fee. Your available balance: ${liveBalance.toFixed(2)} USDC`,
           400
         );
       }
 
       // Atomic balance update: decrement both wallet.balance and balance
       const userUpdate = await User.findOneAndUpdate(
-        { _id: userId, ...ledgerService.spendableAtLeast(VERIFICATION_PRICE) },
+        { _id: userId, ...ledgerService.spendableAtLeast(total) },
         {
           $inc: {
-            'wallet.balance': -VERIFICATION_PRICE,
-            'balance': -VERIFICATION_PRICE
+            'wallet.balance': -total,
+            'balance': -total
           },
           $set: {
             'wallet.lastUpdated': now,
@@ -100,10 +103,12 @@ class VerificationService {
       if (!userUpdate) {
         throw new ErrorHandler('Insufficient balance for verification subscription', 400);
       }
+      await require('./ledgerService').roundUserBalances(userId, session);
 
       // Create authoritative completed verification transaction
+      const verificationTxId = generateTransactionId();
       const [feeTx] = await Transaction.create([{
-        transactionId: generateTransactionId(),
+        transactionId: verificationTxId,
         user: userId,
         type: 'verification',
         amount: VERIFICATION_PRICE,
@@ -116,7 +121,16 @@ class VerificationService {
           expiresAt: newExpiresAt.toISOString(),
           notes: 'Platform verification subscription'
         }
-      }], { session });
+      }, ...(networkFee > 0 ? [{
+        transactionId: `${verificationTxId}-NF`,
+        user: userId,
+        type: 'network_fee',
+        amount: networkFee,
+        currency: VERIFICATION_CURRENCY,
+        status: 'completed',
+        description: 'Network fee for verification',
+        completedAt: now
+      }] : [])], { session, ordered: true });
 
       // Send the fee on-chain to the MyArteLab wallet (exactly once, after commit).
       const settlementKey = await settlementService.record({
@@ -126,7 +140,8 @@ class VerificationService {
         creator: userId,
         amount: VERIFICATION_PRICE,
         creatorAmount: 0,
-        platformFee: VERIFICATION_PRICE
+        platformFee: VERIFICATION_PRICE,
+        networkFee
       }, session);
 
       await session.commitTransaction();

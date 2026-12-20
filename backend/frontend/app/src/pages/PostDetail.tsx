@@ -102,9 +102,9 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
             <div className="py-12">
               <EmptyState
                 image="/images/empty-bookings.png"
-                title="Post Unavailable"
+                title="Post unavailable"
                 description={error || 'This post may have been removed or is no longer accessible.'}
-                actionLabel="Explore Creative Feed"
+                actionLabel="Back to feed"
                 onAction={() => (window.location.href = '/home')}
               />
             </div>

@@ -45,6 +45,13 @@ const withdrawalTransactionSchema = new mongoose.Schema({
     required: true,
     min: 0.01
   },
+  // Network fee Switch charges the sending wallet for this payout, quoted live and paid by the user.
+  // Reserved together with amountUsdc and debited with it when the payout completes.
+  networkFeeUsdc: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
 
   // Destination fiat corridor
   destinationCountry: {

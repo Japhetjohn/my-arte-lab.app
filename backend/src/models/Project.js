@@ -125,6 +125,12 @@ const projectSchema = new mongoose.Schema({
     required: false
   },
 
+  // Network fee for the release transfers, quoted from Switch and paid by the client when paying.
+  networkFee: {
+    type: Number,
+    default: 0
+  },
+
   selectedCreatorId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',

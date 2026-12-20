@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useNetworkFee, formatFee } from '@/lib/networkFee';
 import { CardListSkeleton } from '@/components/ui/skeletons';
 import { useAuth, api } from '@/contexts/AuthContext';
 import { projectService } from '@/lib/api';
@@ -136,6 +137,8 @@ export function Projects() {
   const [approveProject, setApproveProject] = useState<Project | null>(null);
   const [submitProject, setSubmitProject] = useState<Project | null>(null);
   const [result, setResult] = useState<{ tone: ResultTone; title: string; line?: string; href?: string; action?: string } | null>(null);
+  // Network fee for paying the project, quoted live by the server while the pay screen is open.
+  const fundingFee = useNetworkFee(fundProject ? { for: 'project', id: fundProject._id } : null);
 
   // Proposals for the client's posts
   const [projectApplications, setProjectApplications] = useState<Record<string, ProjectApplication[]>>({});
@@ -613,7 +616,8 @@ export function Projects() {
       : (canAct && exploreAction(d, true)) || doneButton(() => setDetailsProject(null))
     : undefined;
   const fundAmount = fundProject ? fundProject.acceptedAmount ?? fundProject.budget?.min : 0;
-  const short = walletBalance !== null && fundAmount !== undefined && walletBalance < fundAmount;
+  const fundTotal = fundingFee.quote ? fundingFee.quote.total : null;
+  const short = walletBalance !== null && fundTotal !== null && walletBalance < fundTotal;
   const deliveredLink = approveProject?.attachments?.length ? approveProject.attachments[approveProject.attachments.length - 1].url : '';
   const proposals = proposalsProject ? projectApplications[proposalsProject._id] || [] : [];
 
@@ -895,7 +899,7 @@ export function Projects() {
         {actionError && <ErrorLine>{actionError}</ErrorLine>}
       </ActionScreen>
 
-      {/* Client: fund escrow (no fee for clients; the platform's share comes out of the creator's payout) */}
+      {/* Client: fund escrow. The client pays the price plus the quoted network fee; the platform's share comes out of the creator's payout. */}
       <ActionScreen
         open={!!fundProject}
         onClose={() => setFundProject(null)}
@@ -903,26 +907,36 @@ export function Projects() {
         busy={busy}
         testId="funding-screen"
         footer={
-          <button type="button" onClick={handlePayEscrow} disabled={busy || isLoadingWallet || short} className={PRIMARY_BUTTON}>
-            {busy && <Spinner size="sm" variant="white" />}
-            Pay {formatMoney(fundAmount, 'USDC')}
+          <button type="button" onClick={handlePayEscrow} disabled={busy || isLoadingWallet || short || fundTotal === null} className={PRIMARY_BUTTON} data-testid="pay-button">
+            {(busy || (fundTotal === null && fundingFee.loading)) && <Spinner size="sm" variant="white" />}
+            {fundTotal !== null ? `Pay ${formatFee(fundTotal)}` : fundingFee.loading ? null : 'Pay'}
           </button>
         }
       >
         <div className="flex flex-col items-center text-center pt-4 pb-6">
-          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea]">{formatMoney(fundAmount, 'USDC')}</p>
+          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea]">{fundTotal !== null ? formatFee(fundTotal) : formatMoney(fundAmount, 'USDC')}</p>
           <p className="mt-3 text-[15px] text-gray-500 dark:text-[#71767b]">Held until you approve the work.</p>
         </div>
+        <Row label="Price">{formatMoney(fundAmount, 'USDC')}</Row>
+        <Row label="Network fee">
+          <span aria-live="polite" data-testid="network-fee">{fundingFee.quote ? formatFee(fundingFee.quote.networkFee) : fundingFee.loading ? 'Checking…' : '—'}</span>
+        </Row>
         <Row label="Your balance">
           <span aria-live="polite">{isLoadingWallet ? 'Checking…' : walletBalance !== null ? formatMoney(walletBalance, 'USDC') : 'Unavailable'}</span>
         </Row>
         {short && (
           <p className="mt-4 text-[14px] text-amber-700 dark:text-amber-400">
-            You need {formatMoney(Math.round(((fundAmount || 0) - (walletBalance || 0)) * 100) / 100, 'USDC')} more.{' '}
+            You need {formatMoney(Math.ceil(((fundTotal ?? fundAmount ?? 0) - (walletBalance || 0)) * 100) / 100, 'USDC')} more.{' '}
             <a href="/wallet" className="font-medium text-[#9747FF] underline">
               Add funds
             </a>
           </p>
+        )}
+        {fundingFee.error && !fundingFee.loading && (
+          <ErrorLine>
+            {fundingFee.error}{' '}
+            <button type="button" onClick={fundingFee.retry} className="underline cursor-pointer">Try again</button>
+          </ErrorLine>
         )}
         {actionError && <ErrorLine>{actionError}</ErrorLine>}
       </ActionScreen>

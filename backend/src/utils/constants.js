@@ -12,7 +12,6 @@ const PLATFORM_CONFIG = {
   DEFAULT_CURRENCY: 'USDC',
   DEFAULT_NETWORK: 'Solana',
   // The one MyArteLab wallet (profit). No built-in default: it must be set on the server.
-  PLATFORM_WALLET_ADDRESS: process.env.FEE_COLLECTION_WALLET || '',
   USE_TEMP_WALLETS: false // Send platform fees directly to main platform wallet
 };
 

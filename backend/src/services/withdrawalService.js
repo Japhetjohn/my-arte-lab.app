@@ -5,6 +5,14 @@ const WithdrawalTransaction = require('../models/WithdrawalTransaction');
 const switchService = require('./switchService');
 const ledgerService = require('./ledgerService');
 
+function opError(message, status = 400) {
+  const err = new Error(message);
+  err.status = status;
+  err.statusCode = status;
+  err.isOperational = true;
+  return err;
+}
+
 class WithdrawalService {
   /**
    * Orchestrates complete off-ramp withdrawal flow:
@@ -127,39 +135,36 @@ class WithdrawalService {
     const targetAsset = 'solana:usdc';
     const targetNetwork = 'SOLANA';
 
-    // Pre-flight check: Verify live Switch wallet Solana balance and network transfer fee before reserving or initiating
-    if (switchWallet?.switchWalletId) {
+    // Pre-flight: the live wallet balance must cover the amount plus the network fee Switch charges the
+    // sender for it. The fee is quoted live; if Switch can't be reached, nothing is started.
+    if (!switchWallet?.switchWalletId) {
+      throw opError('Withdrawals are not available for this account yet because its wallet is not set up. Nothing was deducted.', 400);
+    }
+    let networkFee;
+    {
+      let sourceAssetInfo;
       try {
-        const sourceAssetInfo = await switchService.resolveWalletSourceAsset(switchWallet.switchWalletId);
-        // Escrow, withdrawals in flight and unsent settlements also sit in this wallet; they are not spendable.
-        const liveBal = Number(sourceAssetInfo.balance) - (await require('./settlementService').heldOnChain(userId));
-        if (typeof liveBal === 'number' && !isNaN(liveBal)) {
-          const estimatedFee = await switchService.getNetworkTransferFee({
-            walletId: switchWallet.switchWalletId,
-            amount: numAmount,
-            asset: targetAsset
-          });
-
-          const maxSpendable = Math.max(0, Math.floor((liveBal - estimatedFee) * 100) / 100);
-          if (numAmount > maxSpendable || (numAmount + estimatedFee > liveBal)) {
-            const arrivingNote = await require('./settlementService').arrivingNote(userId);
-            const balErr = new Error(
-              arrivingNote +
-              `Insufficient Solana USDC balance on Switch to cover withdrawal and network transfer fee. ` +
-              `Switch requires about ${estimatedFee.toFixed(2)} USDC for Solana network transfer fees. ` +
-              `Your maximum withdrawal from this wallet is ${maxSpendable.toFixed(2)} USDC.`
-            );
-            balErr.status = 400;
-            balErr.statusCode = 400;
-            balErr.isOperational = true;
-            throw balErr;
-          }
-        }
-      } catch (balErr) {
-        if (balErr.status === 400 || balErr.statusCode === 400) throw balErr;
-        // Non-blocking if Switch balance lookup is transiently unavailable; Switch offramp API will validate
+        sourceAssetInfo = await switchService.resolveWalletSourceAsset(switchWallet.switchWalletId);
+      } catch {
+        throw opError('We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.', 503);
+      }
+      networkFee = Math.round(Number(await switchService.getNetworkTransferFee({
+        walletId: switchWallet.switchWalletId,
+        amount: numAmount,
+        asset: targetAsset
+      })) * 1e6) / 1e6;
+      // Escrow, withdrawals in flight and unsent settlements also sit in this wallet; they are not spendable.
+      const liveBal = Number(sourceAssetInfo?.balance) - (await require('./settlementService').heldOnChain(userId));
+      if (isNaN(liveBal)) {
+        throw opError('We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.', 503);
+      }
+      const maxSpendable = Math.max(0, Math.floor((liveBal - networkFee) * 100) / 100);
+      if (numAmount + networkFee > liveBal + 1e-9) {
+        const arrivingNote = await require('./settlementService').arrivingNote(userId);
+        throw opError(`${arrivingNote}Not enough USDC for this withdrawal and its ${networkFee} USDC network fee. You can withdraw up to ${maxSpendable.toFixed(2)} USDC.`, 400);
       }
     }
+    const held = Math.round((numAmount + networkFee) * 1e6) / 1e6;
 
     const devFeeRecipient = process.env.FEE_COLLECTION_WALLET;
     const quote = await switchService.getOfframpQuote({
@@ -179,7 +184,7 @@ class WithdrawalService {
 
     // 4. ATOMIC BALANCE RESERVATION: Lock funds in user's pendingWithdrawal
     // If availableBalance < numAmount, this throws an error immediately and aborts.
-    const reservation = await ledgerService.reserveWithdrawalBalance(userId, numAmount);
+    const reservation = await ledgerService.reserveWithdrawalBalance(userId, held);
 
     // 5. Generate unique reference UUID
     const reference = crypto.randomUUID();
@@ -208,6 +213,7 @@ class WithdrawalService {
       sourceAsset: targetAsset,
       sourceNetwork: targetNetwork,
       amountUsdc: numAmount,
+      networkFeeUsdc: networkFee,
       destinationCountry: cleanCountry,
       destinationCurrency: cleanCurrency,
       destinationAmount,
@@ -231,7 +237,7 @@ class WithdrawalService {
       }
     });
     } catch (createErr) {
-      await ledgerService.releaseWithdrawalReservation(userId, numAmount);
+      await ledgerService.releaseWithdrawalReservation(userId, held);
       if (createErr && createErr.code === 11000) {
         const winner = await WithdrawalTransaction.findOne({ user: userId, idempotencyKey: resolvedKey });
         if (winner) {
@@ -370,7 +376,7 @@ class WithdrawalService {
               // Non-blocking; proceed to safe release if provider lookup confirms no active payment
             }
 
-            await ledgerService.releaseWithdrawalReservation(userId, numAmount);
+            await ledgerService.releaseWithdrawalReservation(userId, held);
 
             let failureReasonMsg = `Funding transfer failed: ${transferErr.message}`;
             if (transferErr.message?.includes('On-chain execution error')) {
@@ -436,7 +442,7 @@ class WithdrawalService {
       console.error(`[WithdrawalService] Switch initiate rejected for ${reference}:`, apiErr.message);
       
       // Release the reserved balance safely
-      await ledgerService.releaseWithdrawalReservation(userId, numAmount);
+      await ledgerService.releaseWithdrawalReservation(userId, held);
 
       withdrawalTx.status = 'failed';
       withdrawalTx.switchStatus = 'FAILED';

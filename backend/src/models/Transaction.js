@@ -28,7 +28,8 @@ const transactionSchema = new mongoose.Schema({
       'offramp',
       'verification',
       'transfer_in',
-      'transfer_out'
+      'transfer_out',
+      'network_fee'
     ],
     required: true
   },

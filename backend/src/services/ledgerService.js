@@ -419,7 +419,9 @@ class LedgerService {
       return { settled: false, alreadySettled: true, reference: withdrawalTx.reference };
     }
 
-    const settleAmount = parseFloat(Number(lockedWithdrawalTx.amountUsdc).toFixed(6));
+    // The payout amount plus the network fee Switch took from the wallet for it.
+    const networkFee = parseFloat(Number(lockedWithdrawalTx.networkFeeUsdc || 0).toFixed(6));
+    const settleAmount = parseFloat((Number(lockedWithdrawalTx.amountUsdc) + networkFee).toFixed(6));
     const wasReserved = lockedWithdrawalTx.reservation?.isReserved === true;
 
     // 2. Atomically debit the balance and release ONLY this withdrawal's reservation.
@@ -441,6 +443,17 @@ class LedgerService {
       'metadata.beneficiary': lockedWithdrawalTx.beneficiary,
       'metadata.switchReference': lockedWithdrawalTx.switchReference
     });
+    if (networkFee > 0) {
+      await Transaction.updateOne(
+        { transactionId: `TXN-NF-${String(lockedWithdrawalTx.reference).replace(/[^A-Za-z0-9-]/g, '').slice(0, 48)}` },
+        { $setOnInsert: {
+          transactionId: `TXN-NF-${String(lockedWithdrawalTx.reference).replace(/[^A-Za-z0-9-]/g, '').slice(0, 48)}`,
+          user: lockedWithdrawalTx.user, type: 'network_fee', amount: networkFee, currency: 'USDC', status: 'completed',
+          reference: `${lockedWithdrawalTx.reference}-NF`, description: 'Network fee for withdrawal', completedAt: now
+        } },
+        { upsert: true }
+      );
+    }
 
     console.log(`[Ledger] Settled withdrawal of ${settleAmount} USDC for user ${lockedWithdrawalTx.user}. New balance: ${userUpdate?.wallet?.balance} USDC. LedgerTx: ${ledgerTx?.transactionId}`);
 
@@ -498,7 +511,8 @@ class LedgerService {
     if (inFlight) {
       let released = false;
       if (inFlight.reservation?.isReserved) {
-        const res = await this.releaseWithdrawalReservation(inFlight.user, amount);
+        const held = parseFloat((amount + Number(inFlight.networkFeeUsdc || 0)).toFixed(6));
+        const res = await this.releaseWithdrawalReservation(inFlight.user, held);
         released = res.released;
       }
       await this.upsertWithdrawalLedgerRecord(inFlight, 'failed', { 'metadata.failureReason': reason });
@@ -587,7 +601,7 @@ class LedgerService {
 
       if (['deposit', 'earning', 'bonus', 'onramp', 'refund', 'transfer_in'].includes(tx.type)) {
         totalCredits += amt;
-      } else if (['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out'].includes(tx.type)) {
+      } else if (['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out', 'network_fee'].includes(tx.type)) {
         totalDebits += amt;
       }
     }

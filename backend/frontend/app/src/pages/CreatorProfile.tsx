@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNetworkFee, formatFee } from '@/lib/networkFee';
 import { LINE_TEXTAREA } from '@/components/ui/fieldStyles';
 import { PostSkeleton, ProfileSkeleton } from '@/components/ui/skeletons';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
@@ -84,6 +85,8 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [showVerify, setShowVerify] = useState(false);
+  // 1 USDC plus the network fee of sending it, quoted live while the screen is open.
+  const verifyFee = useNetworkFee(showVerify ? { for: 'verification' } : null);
   const [isBusy, setIsBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [result, setResult] = useState<{ title: string; line?: string } | null>(null);
@@ -598,8 +601,8 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
         busy={isBusy}
         testId="verify-screen"
         footer={
-          <button type="button" onClick={handleVerify} disabled={isBusy} className={PRIMARY_BUTTON} data-testid="confirm-verify">
-            {isBusy ? <Spinner size="sm" variant="white" /> : 'Pay 1 USDC'}
+          <button type="button" onClick={handleVerify} disabled={isBusy || !verifyFee.quote} className={PRIMARY_BUTTON} data-testid="confirm-verify">
+            {isBusy || (!verifyFee.quote && verifyFee.loading) ? <Spinner size="sm" variant="white" /> : verifyFee.quote ? `Pay ${formatFee(verifyFee.quote.total)}` : 'Pay'}
           </button>
         }
       >
@@ -611,7 +614,16 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b]">
             A purple badge on your profile and more visibility. 1 USDC a month from your wallet.
           </p>
+          <p className="mt-3 text-[14px] text-gray-500 dark:text-[#71767b] tabular-nums" data-testid="network-fee">
+            Network fee {verifyFee.quote ? formatFee(verifyFee.quote.networkFee) : verifyFee.loading ? '…' : '—'}
+          </p>
         </div>
+        {verifyFee.error && !verifyFee.loading && (
+          <ErrorLine>
+            {verifyFee.error}{' '}
+            <button type="button" onClick={verifyFee.retry} className="underline cursor-pointer">Try again</button>
+          </ErrorLine>
+        )}
         {formError && <ErrorLine>{formError}</ErrorLine>}
       </ActionScreen>
 

@@ -33,11 +33,12 @@ router.get('/', protect, catchAsync(async (req, res) => {
   const Booking = require('../models/Booking');
   const Project = require('../models/Project');
   const HELD_BOOKING_STATUSES = ['confirmed', 'in_progress', 'delivered', 'disputed'];
-  const sumAmount = (docs, field) => docs.reduce((sum, d) => sum + (parseFloat(d[field]) || 0), 0);
+  // Escrow held per item = its price plus the network fee paid for its release transfers.
+  const sumAmount = (docs, field) => docs.reduce((sum, d) => sum + (parseFloat(d[field]) || 0) + (parseFloat(d.networkFee) || 0), 0);
 
   const [clientBookings, clientProjects, creatorBookings] = await Promise.all([
-    Booking.find({ client: req.user._id, status: { $in: HELD_BOOKING_STATUSES }, paymentStatus: 'paid' }).select('amount status'),
-    Project.find({ clientId: req.user._id, status: { $in: ['in_progress', 'delivered'] }, paymentStatus: 'paid' }).select('acceptedAmount status').catch(() => []),
+    Booking.find({ client: req.user._id, status: { $in: HELD_BOOKING_STATUSES }, paymentStatus: 'paid' }).select('amount networkFee status'),
+    Project.find({ clientId: req.user._id, status: { $in: ['in_progress', 'delivered'] }, paymentStatus: 'paid' }).select('acceptedAmount networkFee status').catch(() => []),
     Booking.find({ creator: req.user._id, status: { $in: HELD_BOOKING_STATUSES }, paymentStatus: 'paid' }).select('amount creatorAmount status')
   ]);
   const round6 = (n) => Math.round((Number(n) || 0) * 1e6) / 1e6;
@@ -71,7 +72,7 @@ router.get('/', protect, catchAsync(async (req, res) => {
   let providerStatus = 'unavailable';
   let providerBalance = null;
   let lastUpdated = user.updatedAt ? user.updatedAt.toISOString() : new Date().toISOString();
-  let estimatedNetworkFee = 0;
+  let estimatedNetworkFee = null; // only a live Switch quote is ever shown
 
   if (switchWallet?.switchWalletId) {
     try {
@@ -92,7 +93,7 @@ router.get('/', protect, catchAsync(async (req, res) => {
               asset: sourceAssetInfo?.asset || 'solana:usdc'
             });
           } catch (feeErr) {
-            estimatedNetworkFee = 0;
+            estimatedNetworkFee = null;
           }
         }
       }
@@ -168,6 +169,50 @@ router.get('/', protect, catchAsync(async (req, res) => {
  * @desc    Reconciles internal double-entry ledger with stored user balance and reports live Switch balance
  * @access  Private
  */
+/**
+ * @route   GET /api/wallet/network-fee
+ * @desc    The network fee the signed-in user will pay for an action, quoted live from Switch (no fixed or
+ *          guessed fee). for=booking&id= | for=project&id= | for=verification | for=withdrawal&amount=
+ * @access  Private
+ */
+router.get('/network-fee', protect, catchAsync(async (req, res) => {
+  const settlementService = require('../services/settlementService');
+  const kind = String(req.query.for || '');
+  const id = String(req.query.id || '');
+  const validId = mongoose.Types.ObjectId.isValid(id);
+  let amount = 0;
+  let transfers = [];
+
+  if (kind === 'booking' && validId) {
+    const Booking = require('../models/Booking');
+    const b = await Booking.findOne({ _id: id, client: req.user._id, status: 'awaiting_payment' }).select('amount creatorAmount platformFee').lean();
+    if (!b) return res.status(404).json({ success: false, error: 'Booking not found' });
+    amount = Number(b.amount);
+    transfers = [b.creatorAmount, b.platformFee];
+  } else if (kind === 'project' && validId) {
+    const Project = require('../models/Project');
+    const Application = require('../models/Application');
+    const pr = await Project.findOne({ _id: id, clientId: req.user._id, status: 'awaiting_payment' }).select('platformCommission').lean();
+    const app = pr && await Application.findOne({ projectId: id, status: 'accepted' }).select('proposedBudget').lean();
+    if (!pr || !app) return res.status(404).json({ success: false, error: 'Project not found' });
+    amount = Number(app.proposedBudget?.amount);
+    const fee = (amount * pr.platformCommission) / 100;
+    transfers = [amount - fee, fee];
+  } else if (kind === 'verification') {
+    amount = 1;
+    transfers = [1];
+  } else if (kind === 'withdrawal') {
+    amount = Number(req.query.amount);
+    if (!(amount > 0)) return res.status(400).json({ success: false, error: 'Enter an amount' });
+    transfers = [amount];
+  } else {
+    return res.status(400).json({ success: false, error: 'Unknown fee request' });
+  }
+
+  const networkFee = await settlementService.quoteNetworkFee(req.user._id, transfers);
+  res.json({ success: true, data: { amount, networkFee, total: Math.round((amount + networkFee) * 1e6) / 1e6, currency: 'USDC' } });
+}));
+
 router.get('/reconcile', protect, catchAsync(async (req, res) => {
   // Report only: a GET must not rewrite balances. Correcting a mismatch is a manual, reviewed action.
   const ledgerCalc = await ledgerService.calculateAuthoritativeBalance(req.user._id);
@@ -538,12 +583,14 @@ router.post('/withdraw/quote', protect, catchAsync(async (req, res) => {
         if (numAmount > maxSpendable || (numAmount + networkTransferFee > liveBal)) {
           return res.status(400).json({
             success: false,
-            error: (await require('../services/settlementService').arrivingNote(req.user._id)) + `Insufficient Solana USDC balance on Switch to cover withdrawal and network transfer fee. Switch requires ~$${networkTransferFee.toFixed(2)} USDC for Solana network transfer fees. Your maximum spendable withdrawal amount is $${maxSpendable.toFixed(2)} USDC.`
+            error: (await require('../services/settlementService').arrivingNote(req.user._id)) + `Not enough USDC for this withdrawal and its ${networkTransferFee} USDC network fee. You can withdraw up to ${maxSpendable.toFixed(2)} USDC.`
           });
         }
       }
     } catch (checkErr) {
-      if (checkErr.status === 400 || checkErr.statusCode === 400) throw checkErr;
+      // A refusal (400) or an unquotable network fee (503) stops the withdrawal; nothing is guessed.
+      if (checkErr.isOperational || checkErr.status || checkErr.statusCode) throw checkErr;
+      throw Object.assign(new Error('We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.'), { status: 503, statusCode: 503, isOperational: true });
     }
   }
 
@@ -561,7 +608,8 @@ router.post('/withdraw/quote', protect, catchAsync(async (req, res) => {
       developerRecipient: devFeeRecipient
     });
 
-    if (networkTransferFee > 0) {
+    // Always the live Switch quote (the request above fails when it can't be quoted).
+    if (switchWallet?.switchWalletId) {
       quote.networkFee = {
         amount: networkTransferFee,
         currency: 'USDC',
@@ -1145,8 +1193,7 @@ router.post('/rescue', protect, catchAsync(async (req, res) => {
 
   // Prevent sending to platform fee collection wallet
   const feeWallet = (process.env.FEE_COLLECTION_WALLET || '').toLowerCase();
-  const platformWallet = (process.env.PLATFORM_WALLET_ADDRESS || '').toLowerCase();
-  if ((feeWallet && cleanRecipient.toLowerCase() === feeWallet) || (platformWallet && cleanRecipient.toLowerCase() === platformWallet)) {
+  if (feeWallet && cleanRecipient.toLowerCase() === feeWallet) {
     return res.status(400).json({
       success: false,
       error: 'Destination address cannot be the platform fee address.'
@@ -1643,12 +1690,16 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
         if (numAmount > maxSpendable || (numAmount + networkTransferFee > liveBal)) {
           return res.status(400).json({
             success: false,
-            error: (await require('../services/settlementService').arrivingNote(req.user._id)) + `Insufficient wallet balance on Switch to cover transfer and network fee. Switch requires about ${networkTransferFee.toFixed(2)} USDC for network transfer fees. Your maximum withdrawal from this wallet is ${maxSpendable.toFixed(2)} USDC.`
+            error: (await require('../services/settlementService').arrivingNote(req.user._id)) + `Not enough USDC for this withdrawal and its ${networkTransferFee} USDC network fee. You can withdraw up to ${maxSpendable.toFixed(2)} USDC.`
           });
         }
+      } else {
+        return res.status(503).json({ success: false, error: 'We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.' });
       }
     } catch (checkErr) {
-      if (checkErr.status === 400 || checkErr.statusCode === 400) throw checkErr;
+      // A refusal (400) or an unquotable network fee (503) stops the withdrawal; nothing is guessed.
+      if (checkErr.isOperational || checkErr.status || checkErr.statusCode) throw checkErr;
+      throw Object.assign(new Error('We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.'), { status: 503, statusCode: 503, isOperational: true });
     }
   }
 
@@ -1673,8 +1724,7 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
       amount: numAmount,
       solanaAddress: cleanAddress,
       idempotencyKey,
-      switchWallet,
-      estimatedNetworkFee: networkTransferFee
+      switchWallet
     });
     const data = solanaWithdrawalService.toPublic(tx);
 

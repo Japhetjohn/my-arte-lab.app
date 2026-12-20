@@ -449,12 +449,17 @@ exports.cancelBooking = catchAsync(async (req, res, next) => {
     return next(new ErrorHandler(`This booking cannot be cancelled. ${reason}`, 400));
   }
 
-  booking.status = 'cancelled';
-  booking.cancelledAt = new Date();
-  booking.cancellationReason = reason;
-  await booking.save();
+  // Atomic: a booking paid at the same moment is never marked cancelled while its money sits in escrow.
+  const cancelled = await Booking.findOneAndUpdate(
+    { _id: booking._id, paymentStatus: { $ne: 'paid' }, status: { $in: ['pending', 'awaiting_payment', 'confirmed'] } },
+    { $set: { status: 'cancelled', cancelledAt: new Date(), cancellationReason: reason } },
+    { new: true }
+  );
+  if (!cancelled) {
+    return next(new ErrorHandler('This booking cannot be cancelled. Payment has already been made for this booking', 409));
+  }
 
-  successResponse(res, 200, 'Booking cancelled successfully', { booking });
+  successResponse(res, 200, 'Booking cancelled successfully', { booking: cancelled });
 });
 
 exports.addMessage = catchAsync(async (req, res, next) => {

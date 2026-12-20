@@ -7,6 +7,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { walletService } from '@/lib/api';
+import { useNetworkFee, formatFee } from '@/lib/networkFee';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { ArrowLeft,
@@ -43,6 +44,8 @@ interface WithdrawQuote {
   /** Present when the provider returned a fee; feeProvided is false when the values are placeholders. */
   fee?: { total: number; platform?: number; developer?: number; currency: string };
   feeProvided?: boolean;
+  /** Network fee Switch charges your wallet for sending this payout, quoted live; you pay it on top. */
+  networkFee?: { amount: number; currency: string };
   rate: number;
   expiry: string;
   settlement: string;
@@ -268,6 +271,10 @@ export function WithdrawModal({
   const [walletAmount, setWalletAmount] = useState<string>('');
   const [destinationAddress, setDestinationAddress] = useState<string>('');
   const [isSubmittingSolana, setIsSubmittingSolana] = useState<boolean>(false);
+  // Network fee for the Solana withdrawal, quoted live while the review screen is open. You pay it on top.
+  const solanaFee = useNetworkFee(
+    step === 'wallet-review' && parseFloat(walletAmount || '0') > 0 ? { for: 'withdrawal', amount: parseFloat(walletAmount) } : null
+  );
 
   // Status & Transaction Tracking
   const [isLoadingCorridors, setIsLoadingCorridors] = useState<boolean>(false);
@@ -1086,7 +1093,7 @@ export function WithdrawModal({
           <button
             type="button"
             onClick={handleConfirmSolanaWithdrawal}
-            disabled={isSubmittingSolana}
+            disabled={isSubmittingSolana || !solanaFee.quote}
             className="w-full h-[52px] bg-[#9747FF] hover:bg-[#8535ed] text-white font-medium rounded-[12px] text-[16px] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_10px_15px_-3px_rgba(151,71,255,0.25)]"
           >
             {isSubmittingSolana ? (
@@ -1555,6 +1562,21 @@ export function WithdrawModal({
                 </div>
               )}
 
+              {quote.networkFee && (
+                <>
+                  <div className="flex justify-between items-center py-1 pt-2" data-testid="network-fee">
+                    <span className="text-gray-500 font-medium dark:text-[#71767b]">Network fee</span>
+                    <span className="font-semibold text-gray-900 dark:text-[#e7e9ea] tabular-nums">{formatFee(quote.networkFee.amount)}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-1 pt-2">
+                    <span className="text-gray-500 font-medium dark:text-[#71767b]">From your balance</span>
+                    <span className="font-bold text-gray-900 dark:text-[#e7e9ea] tabular-nums">
+                      {formatFee(Math.round((quote.source.amount + quote.networkFee.amount) * 1e6) / 1e6)}
+                    </span>
+                  </div>
+                </>
+              )}
+
               {quote.settlement && (
                 <div className="flex justify-between items-center py-1 pt-2">
                   <span className="text-gray-500 font-medium dark:text-[#71767b]">Arrives</span>
@@ -1860,7 +1882,31 @@ export function WithdrawModal({
                 <span className="text-gray-500 font-medium dark:text-[#71767b]">They get</span>
                 <span className="font-bold text-gray-900 dark:text-[#e7e9ea]">{formatUsdcNumber(parseFloat(walletAmount || '0'))} USDC</span>
               </div>
+
+              <div className="flex justify-between items-center py-1 pt-2" data-testid="network-fee">
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Network fee</span>
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea] tabular-nums">
+                  {solanaFee.quote ? formatFee(solanaFee.quote.networkFee) : solanaFee.loading ? 'Checking…' : '—'}
+                </span>
+              </div>
+
+              <div className="flex justify-between items-center py-1 pt-2">
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">From your balance</span>
+                <span className="font-bold text-gray-900 dark:text-[#e7e9ea] tabular-nums">
+                  {solanaFee.quote ? formatFee(solanaFee.quote.total) : '—'}
+                </span>
+              </div>
             </div>
+
+            {solanaFee.error && !solanaFee.loading && (
+              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700 dark:bg-red-500/10">
+                <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <span>
+                  {solanaFee.error}{' '}
+                  <button type="button" onClick={solanaFee.retry} className="underline cursor-pointer">Try again</button>
+                </span>
+              </div>
+            )}
 
             <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-[14px] flex items-start gap-2.5 text-[13px] text-amber-800 dark:text-amber-300">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />

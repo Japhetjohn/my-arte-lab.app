@@ -6,8 +6,9 @@ const mongoose = require('mongoose');
  * Releasing escrow moves the ledger (client escrow -> creator balance). The USDC itself still sits in the
  * client's Switch wallet, so after the release we send it on-chain:
  *   1. creatorAmount  -> the creator's Switch wallet (so the creator can withdraw it)
- *   2. platformFee    -> FEE_COLLECTION_WALLET (minus the network fees of these two transfers, which the
- *                        platform absorbs so client and creator amounts stay exact)
+ *   2. platformFee    -> FEE_COLLECTION_WALLET, in full
+ * The network fees of these transfers were paid by the client when paying (`networkFee`), so the creator
+ * gets exactly their share and MyArteLab exactly its fee.
  *
  * One document per released booking/project (unique `key`), so a transfer can never be sent twice.
  * A transfer whose outcome is unknown (timeout, 5xx, no hash) is NEVER retried automatically: the
@@ -31,6 +32,8 @@ const settlementSchema = new mongoose.Schema({
   amount: { type: Number, required: true },
   creatorAmount: { type: Number, required: true },
   platformFee: { type: Number, required: true },
+  // Network fees for the transfers below, quoted from Switch and paid by the payer up front.
+  networkFee: { type: Number, default: 0 },
   status: {
     type: String,
     enum: ['pending', 'processing', 'creator_sent', 'completed', 'failed', 'needs_review'],

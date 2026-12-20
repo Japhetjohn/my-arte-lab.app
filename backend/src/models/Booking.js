@@ -72,6 +72,13 @@ const bookingSchema = new mongoose.Schema({
     required: true
   },
 
+  // Network fee for the on-chain transfers at release (creator share + MyArteLab fee), quoted from Switch
+  // and paid by the client on top of the price when paying. Held with the escrow; returned on refund.
+  networkFee: {
+    type: Number,
+    default: 0
+  },
+
   escrowWallet: {
     address: {
       type: String,

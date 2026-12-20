@@ -38,6 +38,8 @@ export interface BookingWorkflowItem {
   platformCommission?: number;
   platformFee?: number;
   creatorAmount?: number;
+  /** Network fee the client paid on top of the price (quoted from the provider at payment). */
+  networkFee?: number;
   status: 'pending' | 'awaiting_payment' | 'confirmed' | 'in_progress' | 'delivered' | 'completed' | 'cancelled' | 'disputed';
   paymentStatus: string;
   startDate: string;

@@ -63,6 +63,7 @@ class EscrowMonitoringService {
         if (!updated) {
             throw new Error(`escrow for client ${clientId} is below ${amount}; refund needs review`);
         }
+        await require('./ledgerService').roundUserBalances(clientId, session);
         return updated;
     }
 
@@ -132,14 +133,16 @@ class EscrowMonitoringService {
             const client = await User.findById(booking.client).session(session);
             if (client) {
                 // Refund full amount to client
-                await this.returnEscrow(client._id, booking.amount, session);
+                // The price and the network fee paid for the release transfers, which never happened.
+                const refundTotal = Math.round((booking.amount + (booking.networkFee || 0)) * 1e6) / 1e6;
+                await this.returnEscrow(client._id, refundTotal, session);
 
                 // Record refund transaction
                 await Transaction.create([{
                     transactionId: `TXN-AUTOREFUND-BKG-${booking._id}`,
                     user: client._id,
                     type: 'refund',
-                    amount: booking.amount,
+                    amount: refundTotal,
                     currency: booking.currency,
                     status: 'completed',
                     booking: booking._id,
@@ -189,7 +192,7 @@ class EscrowMonitoringService {
                 return;
             }
 
-            const amount = application.proposedBudget.amount;
+            const amount = Math.round((application.proposedBudget.amount + (project.networkFee || 0)) * 1e6) / 1e6;
             const client = await User.findById(project.clientId).session(session);
 
             if (client) {

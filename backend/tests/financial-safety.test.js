@@ -88,6 +88,13 @@ function stub(obj, name, fn) {
   if (!originals[key]) originals[key] = { obj, name, fn: obj[name] };
   obj[name] = fn;
 }
+function restoreOne(obj, name) {
+  const key = `${obj.constructor?.name}.${name}`;
+  if (originals[key]) {
+    obj[name] = originals[key].fn;
+    delete originals[key];
+  }
+}
 function restoreStubs() {
   for (const k of Object.keys(originals)) {
     const { obj, name, fn } = originals[k];
@@ -201,6 +208,7 @@ beforeEach(async () => {
   restoreStubs();
   // Ledger-rule tests use accounts without a real wallet; the on-chain backing check has its own tests.
   settlementService.skipBackingCheck = true;
+  settlementService.fixedNetworkFeeForTests = 0;
   const cols = await mongoose.connection.db.collections();
   await Promise.all(cols.map((c) => c.deleteMany({})));
 });
@@ -453,6 +461,84 @@ describe('Escrow must really be held before it moves', () => {
   });
 });
 
+describe('The person making the transaction pays the network fee, quoted by the system', () => {
+  it('booking: client pays price + quoted fee; creator gets 90%, MyArteLab 10%; refund returns both', async () => {
+    settlementService.fixedNetworkFeeForTests = 0.1; // per transfer: creator share + MyArteLab fee
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 100 });
+    const b = await makeBooking({ client, creator, amount: 50 });
+    await bookingService.processBookingPayment(b._id, client._id);
+    assert.deepEqual(await wallet(client._id), { balance: 49.8, legacyBalance: 49.8, pending: 0, escrow: 50.2 });
+    assert.equal((await Booking.findById(b._id)).networkFee, 0.2);
+    const nf = await Transaction.find({ user: client._id, type: 'network_fee' });
+    assert.equal(nf.length, 1);
+    assert.equal(nf[0].amount, 0.2);
+    assert.equal((await ledgerService.calculateAuthoritativeBalance(client._id)).totalDebits, 50.2);
+
+    await Booking.updateOne({ _id: b._id }, { $set: { status: 'delivered' } });
+    await bookingService.releaseFundsWithTransaction(b._id, client._id);
+    assert.equal((await wallet(client._id)).escrow, 0);
+    assert.equal((await wallet(creator._id)).balance, 45);
+    const st = await Settlement.findOne({ key: `booking:${b._id}` });
+    assert.deepEqual([st.creatorAmount, st.platformFee, st.networkFee], [45, 5, 0.2]);
+    assert.equal(Number((await settlementService.heldOnChain(client._id)).toFixed(6)), 50.2);
+
+    const b2 = await makeBooking({ client, creator, amount: 20 });
+    await bookingService.processBookingPayment(b2._id, client._id);
+    assert.equal((await wallet(client._id)).balance, 29.6);
+    await Booking.updateOne({ _id: b2._id }, { $set: { status: 'in_progress' } });
+    await bookingService.refundBookingWithTransaction(b2._id, client._id, 'test');
+    assert.deepEqual(await wallet(client._id), { balance: 49.8, legacyBalance: 49.8, pending: 0, escrow: 0 });
+  });
+
+  it('refuses to charge when Switch cannot quote the fee, and charges nothing', async () => {
+    settlementService.fixedNetworkFeeForTests = undefined;
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 100 });
+    await SwitchWallet.collection.insertOne({ user: client._id, switchWalletId: 'a'.repeat(24), solanaAddress: '6'.repeat(44) });
+    stub(switchService, 'estimateWalletFee', async () => { throw new Error('switch down'); });
+    const b = await makeBooking({ client, creator, amount: 50 });
+    await assert.rejects(bookingService.processBookingPayment(b._id, client._id), /could not get the network fee/);
+    assert.deepEqual(await wallet(client._id), { balance: 100, legacyBalance: 100, pending: 0, escrow: 0 });
+    assert.equal((await Booking.findById(b._id)).paymentStatus, 'pending');
+  });
+
+  it('the fee is whatever Switch quotes, not a fixed number', async () => {
+    settlementService.fixedNetworkFeeForTests = undefined;
+    const client = await makeUser({ balance: 100 });
+    await SwitchWallet.collection.insertOne({ user: client._id, switchWalletId: 'f'.repeat(24), solanaAddress: '5'.repeat(44) });
+    stub(switchService, 'estimateWalletFee', async () => ({ estimated_fee: 0.0731 }));
+    switchService._feeCache = {};
+    assert.equal(await settlementService.quoteNetworkFee(client._id, [45, 5]), 0.1462);
+  });
+
+  it('GET /api/wallet/network-fee quotes the exact fee the payment will charge', async () => {
+    settlementService.fixedNetworkFeeForTests = 0.1;
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 100 });
+    const b = await makeBooking({ client, creator, amount: 50 });
+    currentUser = await User.findById(client._id);
+    const res = await request(walletApp()).get(`/api/wallet/network-fee?for=booking&id=${b._id}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(res.body.data, { amount: 50, networkFee: 0.2, total: 50.2, currency: 'USDC' });
+    // Someone else's booking is not quoted.
+    currentUser = await User.findById(creator._id);
+    assert.equal((await request(walletApp()).get(`/api/wallet/network-fee?for=booking&id=${b._id}`)).status, 404);
+    // Same amount the payment then charges.
+    await bookingService.processBookingPayment(b._id, client._id);
+    assert.equal((await wallet(client._id)).balance, 49.8);
+  });
+
+  it('verification: the user pays 1 USDC plus the quoted network fee', async () => {
+    settlementService.fixedNetworkFeeForTests = 0.1;
+    const u = await makeUser({ balance: 5 });
+    await verificationService.subscribe(u._id);
+    assert.equal((await wallet(u._id)).balance, 3.9);
+    const s2 = await Settlement.findOne({ kind: 'verification' });
+    assert.deepEqual([s2.platformFee, s2.networkFee], [1, 0.1]);
+  });
+});
+
 describe('GET /api/wallet is read-only and ledger-based', () => {
   it('does not overwrite ledger balances with the on-chain balance (creator earnings survive)', async () => {
     const creator = await makeUser({ role: 'creator', balance: 90 });
@@ -584,7 +670,8 @@ describe('Bank withdrawals: settlement, failure, reversal, reservations, history
     assert.ok(results.every((r) => r.status === 'fulfilled'), JSON.stringify(results.map((r) => r.reason?.message)));
     assert.equal(await WithdrawalTransaction.countDocuments({ user: user._id }), 1);
     assert.equal(initiateCalls, 1);
-    assert.equal((await wallet(user._id)).pending, 20);
+    assert.equal((await wallet(user._id)).pending, 20.1); // 20 + the 0.1 network fee quoted by Switch
+    assert.equal((await WithdrawalTransaction.findOne({ user: user._id })).networkFeeUsdc, 0.1);
     const row = await Transaction.findOne({ user: user._id, type: 'withdrawal' });
     assert.equal(row.status, 'processing');
   });
@@ -609,6 +696,7 @@ describe('Direct Solana withdrawals', () => {
   async function setup(balance = 100) {
     const user = await makeUser({ balance });
     await SwitchWallet.collection.insertOne({ user: user._id, switchWalletId: 'd'.repeat(24), solanaAddress: '7'.repeat(44) });
+    stub(switchService, 'getNetworkTransferFee', async () => 0.1);
     return { user, switchWallet: await SwitchWallet.findOne({ user: user._id }) };
   }
   function rpc({ status = null, verifyAmount = 25 } = {}) {
@@ -631,7 +719,7 @@ describe('Direct Solana withdrawals', () => {
     rpc({ status: { confirmationStatus: 'confirmed', err: null } });
     const { tx } = await solanaWithdrawalService.submit({ userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet, idempotencyKey: 'k' });
     assert.equal(tx.status, 'processing');
-    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 25, escrow: 0 });
+    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 25.1, escrow: 0 });
 
     rpc({ status: { confirmationStatus: 'finalized', err: null } });
     await Promise.all([solanaWithdrawalService.confirm(tx._id), solanaWithdrawalService.confirm(tx._id)]);
@@ -639,7 +727,11 @@ describe('Direct Solana withdrawals', () => {
     const done = await Transaction.findById(tx._id);
     assert.equal(done.status, 'completed');
     assert.ok(done.metadata.networkConfirmedAt);
-    assert.deepEqual(await wallet(user._id), { balance: 75, legacyBalance: 75, pending: 0, escrow: 0 });
+    // The user pays the network fee: 25 sent + 0.1 fee, with its own history row, charged once.
+    assert.deepEqual(await wallet(user._id), { balance: 74.9, legacyBalance: 74.9, pending: 0, escrow: 0 });
+    const fees = await Transaction.find({ user: user._id, type: 'network_fee' });
+    assert.equal(fees.length, 1);
+    assert.equal(fees[0].amount, 0.1);
   });
 
   it('an on-chain failure releases the reservation and debits nothing', async () => {
@@ -661,8 +753,19 @@ describe('Direct Solana withdrawals', () => {
     const fresh = await Transaction.findById(tx._id);
     assert.equal(fresh.status, 'processing');
     assert.equal(fresh.metadata.needsReview, true);
-    assert.equal((await wallet(user._id)).pending, 25);
+    assert.equal((await wallet(user._id)).pending, 25.1);
     assert.equal((await wallet(user._id)).balance, 100);
+  });
+
+  it('refuses when Switch cannot quote the network fee, and reserves nothing', async () => {
+    const { user, switchWallet } = await setup();
+    stub(switchService, 'estimateWalletFee', async () => { throw new Error('switch down'); });
+    restoreOne(switchService, 'getNetworkTransferFee');
+    let sent = 0;
+    stub(switchService, 'transferFunds', async () => { sent++; return { transaction_hash: HASH }; });
+    await assert.rejects(solanaWithdrawalService.submit({ userId: user._id, amount: 25, solanaAddress: ADDR, switchWallet, idempotencyKey: 'nf' }), /could not get the network fee/);
+    assert.equal(sent, 0);
+    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 0, escrow: 0 });
   });
 
   it('a definite provider rejection fails and releases; an unknown outcome stays reserved for review', async () => {
@@ -677,7 +780,7 @@ describe('Direct Solana withdrawals', () => {
     assert.equal(outcomeUnknown, true);
     assert.equal(tx.status, 'processing');
     assert.equal(tx.metadata.needsReview, true);
-    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 25, escrow: 0 });
+    assert.deepEqual(await wallet(user._id), { balance: 100, legacyBalance: 100, pending: 25.1, escrow: 0 });
   });
 
   it('simultaneous requests with one idempotency key send one transfer', async () => {
@@ -690,7 +793,7 @@ describe('Direct Solana withdrawals', () => {
     assert.ok(results.every((r) => r.status === 'fulfilled'), JSON.stringify(results.map((r) => r.reason?.message)));
     assert.equal(transfers, 1);
     assert.equal(await Transaction.countDocuments({ user: user._id, type: 'withdrawal' }), 1);
-    assert.equal((await wallet(user._id)).pending, 25);
+    assert.equal((await wallet(user._id)).pending, 25.1);
   });
 });
 
@@ -1083,7 +1186,7 @@ describe('Released escrow is paid out on-chain: creator share, then platform fee
   }
   const fee = () => stub(switchService, 'getNetworkTransferFee', async () => 0.1);
 
-  it('sends 90% to the creator and 10% minus network fees to the profit wallet, once', async () => {
+  it('sends exactly 90% to the creator and the full 10% to the profit wallet, once', async () => {
     const { key } = await released(100);
     fee();
     const sent = [];
@@ -1091,7 +1194,7 @@ describe('Released escrow is paid out on-chain: creator share, then platform fee
     await Promise.all([settlementService.process(key), settlementService.process(key)]);
     await settlementService.process(key);
     await settlementService.runDue();
-    assert.deepEqual(sent.map((t) => [t.walletId, t.recipient, t.amount]), [['c'.repeat(24), CREATOR_ADDR, 90], ['c'.repeat(24), FEE, 9.8]]);
+    assert.deepEqual(sent.map((t) => [t.walletId, t.recipient, t.amount]), [['c'.repeat(24), CREATOR_ADDR, 90], ['c'.repeat(24), FEE, 10]]);
     const s = await Settlement.findOne({ key });
     assert.equal(s.status, 'completed');
     assert.equal(s.creatorTransfer.hash, 'h1');
@@ -1245,7 +1348,7 @@ describe('Escrow and fees must be backed by real USDC; one arrival is never coun
     const sent = [];
     stub(switchService, 'transferFunds', async (a) => { sent.push([a.recipient, a.amount]); return { transaction_hash: 'v' }; });
     await settlementService.process(s.key);
-    assert.deepEqual(sent, [['GhRn4Ahw1yxUEn2aQvKybRoxmTokq9ep2nB2QqfNMCLC', 0.9]]);
+    assert.deepEqual(sent, [['GhRn4Ahw1yxUEn2aQvKybRoxmTokq9ep2nB2QqfNMCLC', 1]]);
   });
 
   it('the payout arriving in the creator wallet is not credited again as a deposit', async () => {

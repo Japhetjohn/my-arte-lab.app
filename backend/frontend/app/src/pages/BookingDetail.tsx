@@ -40,6 +40,7 @@ import {
   statusView,
   TRANSACTION_LABEL,
 } from '@/lib/bookingStatus';
+import { useNetworkFee, formatFee } from '@/lib/networkFee';
 import { ActionScreen, Avatar, ErrorLine, Fact, MenuRow, ResultView, StatusDot, type ResultTone } from '@/components/booking/BookingScreen';
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON, TEXT_BUTTON } from '@/components/booking/bookingStyles';
 
@@ -191,6 +192,8 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
   };
 
   const isClient = user?.id === booking?.client?._id;
+  // The network fee for paying this booking, quoted live by the server while the pay screen is open.
+  const fundingFee = useNetworkFee(isFundingModalOpen && booking?._id ? { for: 'booking', id: booking._id } : null);
   const isCreator = user?.id === booking?.creator?._id;
   const otherParty = isClient ? booking?.creator : booking?.client;
   const otherFirst = (otherParty?.name || '').split(' ')[0] || (isClient ? 'the creator' : 'the client');
@@ -539,7 +542,9 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
   };
 
   const actions = renderActions();
-  const short = walletAvailableBalance !== null && walletAvailableBalance < booking.amount;
+  // What paying costs: the price plus the network fee for moving it at release (quoted, never guessed).
+  const fundingTotal = fundingFee.quote ? fundingFee.quote.total : null;
+  const short = walletAvailableBalance !== null && fundingTotal !== null && walletAvailableBalance < fundingTotal;
 
   return (
     <div className="w-full relative">
@@ -733,7 +738,13 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 [`Platform fee (${breakdown.rate}%)`, formatMoney(breakdown.fee, cur)],
                 ['You receive', formatMoney(breakdown.net, cur)],
               ]
-            : [['You pay', formatMoney(breakdown.total, cur)]]
+            : booking.networkFee
+              ? [
+                  ['Price', formatMoney(breakdown.total, cur)],
+                  ['Network fee', formatFee(booking.networkFee)],
+                  ['You paid', formatMoney(Math.round((breakdown.total + booking.networkFee) * 1e6) / 1e6, cur)],
+                ]
+              : [['You pay', formatMoney(breakdown.total, cur)]]
           ).map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3 min-h-[48px]">
               <span className="text-gray-500 dark:text-[#71767b]">{k}</span>
@@ -789,23 +800,41 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               Add funds
             </a>
           ) : (
-            <button type="button" onClick={handleConfirmFunding} disabled={isSubmittingFunding || isLoadingWallet} className={PRIMARY_BUTTON}>
+            <button
+              type="button"
+              onClick={handleConfirmFunding}
+              disabled={isSubmittingFunding || isLoadingWallet || fundingTotal === null}
+              className={PRIMARY_BUTTON}
+              data-testid="pay-button"
+            >
               {isSubmittingFunding ? (
                 <>
                   <Spinner size="sm" variant="white" /> Processing…
                 </>
+              ) : fundingTotal === null ? (
+                fundingFee.loading ? <Spinner size="sm" variant="white" /> : 'Pay'
               ) : (
-                `Pay ${formatMoney(breakdown.total, cur)}`
+                `Pay ${formatFee(fundingTotal)}`
               )}
             </button>
           )
         }
       >
         <div className="flex flex-col items-center text-center pt-4 pb-6">
-          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea]">{formatMoney(breakdown.total, cur)}</p>
+          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea]">{fundingTotal !== null ? formatFee(fundingTotal) : formatMoney(breakdown.total, cur)}</p>
           <p className="mt-3 text-[15px] text-gray-500 dark:text-[#71767b]">Held until you approve the work.</p>
         </div>
         <div className="text-[15px]">
+          <div className="flex items-center justify-between gap-3 min-h-[48px]">
+            <span className="text-gray-500 dark:text-[#71767b]">Price</span>
+            <span className="font-medium">{formatMoney(breakdown.total, cur)}</span>
+          </div>
+          <div className="flex items-center justify-between gap-3 min-h-[48px]" data-testid="network-fee">
+            <span className="text-gray-500 dark:text-[#71767b]">Network fee</span>
+            <span className="font-medium tabular-nums" aria-live="polite">
+              {fundingFee.quote ? formatFee(fundingFee.quote.networkFee) : fundingFee.loading ? 'Checking…' : '—'}
+            </span>
+          </div>
           <div className="flex items-center justify-between gap-3 min-h-[48px]">
             <span className="text-gray-500 dark:text-[#71767b]">Your balance</span>
             <span className="font-medium" aria-live="polite">
@@ -815,10 +844,16 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         </div>
         {short && (
           <p className="mt-4 text-[14px] text-amber-700 dark:text-amber-400">
-            You need {formatMoney(Math.round((booking.amount - (walletAvailableBalance || 0)) * 100) / 100, cur)} more.
+            You need {formatMoney(Math.ceil(((fundingTotal ?? booking.amount) - (walletAvailableBalance || 0)) * 100) / 100, cur)} more.
           </p>
         )}
         {walletCheckFailed && !isLoadingWallet && <p className="mt-4 text-[14px] text-gray-500 dark:text-[#71767b]">Balance unavailable. It's checked again when you pay.</p>}
+        {fundingFee.error && !fundingFee.loading && (
+          <ErrorLine>
+            {fundingFee.error}{' '}
+            <button type="button" onClick={fundingFee.retry} className="underline cursor-pointer">Try again</button>
+          </ErrorLine>
+        )}
         {fundingError && <ErrorLine>{fundingError}</ErrorLine>}
       </ActionScreen>
 

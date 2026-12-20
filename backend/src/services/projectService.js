@@ -148,8 +148,16 @@ class ProjectService {
   async processProjectPayment(projectId, clientId) {
     // Escrow must be real USDC in the client's wallet, not just a number in our records.
     const accepted = await Application.findOne({ projectId, status: 'accepted' }).select('proposedBudget').lean();
-    const owner = await Project.exists({ _id: projectId, clientId, status: 'awaiting_payment' });
-    if (owner && accepted) await settlementService.assertBacked(clientId, Number(accepted.proposedBudget?.amount));
+    const owner = await Project.findOne({ _id: projectId, clientId, status: 'awaiting_payment' }).select('platformCommission').lean();
+    // The client also pays the real network fee of the two release transfers, quoted from Switch now.
+    let networkFee = 0;
+    let quotedAmount = null;
+    if (owner && accepted) {
+      quotedAmount = Number(accepted.proposedBudget?.amount);
+      const fee = (quotedAmount * owner.platformCommission) / 100;
+      networkFee = await settlementService.quoteNetworkFee(clientId, [quotedAmount - fee, fee]);
+      await settlementService.assertBacked(clientId, quotedAmount + networkFee);
+    }
 
     const session = await mongoose.startSession();
     session.startTransaction();
@@ -181,6 +189,10 @@ class ProjectService {
       if (!(Number(projectAmount) > 0)) {
         throw new ErrorHandler('This project has no valid accepted amount to pay', 400);
       }
+      if (quotedAmount === null || Number(projectAmount) !== quotedAmount) {
+        throw new ErrorHandler('The price of this project just changed. Please review it and pay again.', 409);
+      }
+      const total = Math.round((Number(projectAmount) + networkFee) * 1e6) / 1e6;
 
       // One definition of spendable balance (wallet.balance − pendingWithdrawal), checked atomically in
       // the same update that debits it. Escrow already paid elsewhere was debited from wallet.balance
@@ -188,14 +200,14 @@ class ProjectService {
       const clientUpdate = await User.findOneAndUpdate(
         {
           _id: client._id,
-          ...ledgerService.spendableAtLeast(projectAmount)
+          ...ledgerService.spendableAtLeast(total)
         },
         {
           $inc: {
-            'wallet.balance': -projectAmount,
-            'balance': -projectAmount,
-            'wallet.pendingBalance': projectAmount,
-            'pendingBalance': projectAmount
+            'wallet.balance': -total,
+            'balance': -total,
+            'wallet.pendingBalance': total,
+            'pendingBalance': total
           },
           $set: {
             'wallet.lastUpdated': new Date(),
@@ -211,10 +223,11 @@ class ProjectService {
       if (!clientUpdate) {
         const available = ledgerService.getSpendableBalance(client);
         throw new ErrorHandler(
-          `Insufficient balance. Required: ${projectAmount} USDC, Available: ${available} USDC`,
+          `Insufficient balance. Required: ${total} USDC (${projectAmount} + ${networkFee} network fee), Available: ${available} USDC`,
           400
         );
       }
+      await require('./ledgerService').roundUserBalances(client._id, session);
 
       const timestamp = Date.now().toString(36).toUpperCase();
       const random = Math.random().toString(36).substring(2, 10).toUpperCase();
@@ -232,10 +245,22 @@ class ProjectService {
             project: project._id,
             description: `Escrow payment for project "${project.title}"`,
             completedAt: new Date()
-          }
+          },
+          ...(networkFee > 0 ? [{
+            transactionId: `${transactionId}-NF`,
+            user: client._id,
+            type: 'network_fee',
+            amount: networkFee,
+            currency: application.proposedBudget.currency || 'USDC',
+            status: 'completed',
+            project: project._id,
+            description: `Network fee for project "${project.title}"`,
+            completedAt: new Date()
+          }] : [])
         ],
-        { session }
+        { session, ordered: true }
       );
+      project.networkFee = networkFee;
 
       project.status = 'in_progress';
       project.paymentStatus = 'paid';
@@ -397,11 +422,11 @@ class ProjectService {
       const escrowTaken = await User.findOneAndUpdate(
         // The client's escrow must really hold this amount. Otherwise the payout would come out of
         // money the client never put in escrow.
-        { _id: clientId, 'wallet.pendingBalance': { $gte: projectAmount - 1e-9 } },
+        { _id: clientId, 'wallet.pendingBalance': { $gte: projectAmount + (project.networkFee || 0) - 1e-9 } },
         {
           $inc: {
-            'wallet.pendingBalance': -projectAmount,
-            'pendingBalance': -projectAmount
+            'wallet.pendingBalance': -(projectAmount + (project.networkFee || 0)),
+            'pendingBalance': -(projectAmount + (project.networkFee || 0))
           }
         },
         { session }
@@ -409,6 +434,7 @@ class ProjectService {
       if (!escrowTaken) {
         throw new ErrorHandler('This payment is not fully held in escrow, so it cannot be released. Please contact support.', 409);
       }
+      await require('./ledgerService').roundUserBalances(clientId, session);
 
       const timestamp = Date.now().toString(36).toUpperCase();
       const random = Math.random().toString(36).substring(2, 10).toUpperCase();
@@ -459,7 +485,8 @@ class ProjectService {
         creator: creator._id,
         amount: projectAmount,
         creatorAmount,
-        platformFee
+        platformFee,
+        networkFee: project.networkFee || 0
       }, session);
 
       await session.commitTransaction();

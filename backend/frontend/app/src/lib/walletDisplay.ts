@@ -48,7 +48,7 @@ function kindOf(tx: Transaction): 'deposit' | 'withdrawal' | 'escrow' | 'earning
   if (type === 'refund' || type === 'reversal') return 'refund';
   if (type === 'transfer_in') return 'transfer_in';
   if (type === 'transfer_out') return 'transfer_out';
-  if (type === 'verification' || type === 'platform_fee') return 'fee';
+  if (type === 'verification' || type === 'platform_fee' || type === 'network_fee') return 'fee';
   return 'other';
 }
 
@@ -127,7 +127,7 @@ export function describeTransaction(tx: Transaction): TransactionView {
       };
     case 'fee':
       return unsettled('Pending', 'Not charged', 'Fee', 'out') || {
-        ...base, title: (tx.type || '').toLowerCase() === 'verification' ? 'Verification fee' : 'Fee', icon: 'out', statusLabel: 'Charged', tone: 'neutral', sign: '−', amountStyle: 'debit',
+        ...base, title: (tx.type || '').toLowerCase() === 'verification' ? 'Verification fee' : (tx.type || '').toLowerCase() === 'network_fee' ? 'Network fee' : 'Fee', icon: 'out', statusLabel: 'Charged', tone: 'neutral', sign: '−', amountStyle: 'debit',
       };
     default:
       return unsettled('Pending', 'Failed', 'Transaction', 'out') || {
