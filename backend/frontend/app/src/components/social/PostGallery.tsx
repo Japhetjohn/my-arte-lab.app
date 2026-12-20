@@ -1,18 +1,31 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type CSSProperties, type SyntheticEvent } from 'react';
 import { ArrowLeft2, ArrowRight2 } from 'iconsax-reactjs';
 import { getImageUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import { ImageViewer } from './ImageViewer';
 
 /**
- * A post's photos. One photo: shown whole, rounded. Several: one photo at a time, swiped with the
- * browser's own snap scrolling (no custom touch code fighting it), all the same shape, a small
- * "2/5" in the corner and dots underneath; arrows on hover on desktop.
+ * Creatives' work is shown at its own shape, never cropped. The frame takes the photo's real
+ * proportions once it loads (tall stays tall, wide stays wide), capped in height so a tall poster
+ * fits the screen. Several photos: one at a time with snap scrolling; the frame follows the first
+ * photo and any photo of another shape sits whole inside it.
  */
+const MAX_HEIGHT = 'min(680px, 75vh)';
+const frameStyle = (ratio: number | null): CSSProperties | undefined =>
+  ratio ? { aspectRatio: String(ratio), width: `min(100%, calc(${MAX_HEIGHT} * ${ratio}))` } : undefined;
+// Shapes already seen, so a post shown again (e.g. Back to the feed) opens at its size at once.
+const knownRatios = new Map<string, number>();
+const ratioOf = (e: SyntheticEvent<HTMLImageElement>, src: string) => {
+  const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+  if (!(w > 0 && h > 0)) return null;
+  knownRatios.set(src, w / h);
+  return w / h;
+};
 export function PostGallery({ images, alt }: { images: string[]; alt: string }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [viewing, setViewing] = useState<number | null>(null);
+  const [ratio, setRatio] = useState<number | null>(() => knownRatios.get(images[0]) ?? null);
   const count = images.length;
 
   if (count === 0) return null;
@@ -23,9 +36,24 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
 
   if (count === 1) {
     return (
-      <div className="mt-3 rounded-[18px] overflow-hidden bg-gray-100 dark:bg-[#16181c]">
-        <button type="button" onClick={() => setViewing(0)} className="block w-full cursor-zoom-in" aria-label="Open photo">
-          <img src={getImageUrl(images[0])} alt={alt} className="w-full h-auto max-h-[560px] object-cover" loading="lazy" />
+      <div className="mt-3">
+        <button
+          type="button"
+          onClick={() => setViewing(0)}
+          style={frameStyle(ratio)}
+          className={cn(
+            'relative block max-w-full rounded-[18px] overflow-hidden bg-gray-100 dark:bg-[#16181c] cursor-zoom-in',
+            !ratio && 'w-full aspect-[4/3]'
+          )}
+          aria-label="Open photo"
+        >
+          <img
+            src={getImageUrl(images[0])}
+            alt={alt}
+            onLoad={(e) => setRatio(ratioOf(e, images[0]))}
+            className="absolute inset-0 w-full h-full object-cover"
+            loading="lazy"
+          />
         </button>
         {viewer}
       </div>
@@ -51,11 +79,14 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
 
   return (
     <div className="mt-3" data-testid="post-gallery">
-      <div className="group relative rounded-[18px] overflow-hidden bg-gray-100 dark:bg-[#16181c]">
+      <div
+        style={frameStyle(ratio)}
+        className={cn('group relative max-w-full rounded-[18px] overflow-hidden bg-gray-100 dark:bg-[#16181c]', !ratio && 'w-full aspect-[4/5]')}
+      >
         <div
           ref={trackRef}
           onScroll={onScroll}
-          className="no-scrollbar flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain"
+          className="no-scrollbar flex h-full overflow-x-auto snap-x snap-mandatory overscroll-x-contain"
           style={{ scrollbarWidth: 'none' }}
           aria-roledescription="carousel"
           aria-label={`${count} photos`}
@@ -65,14 +96,15 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
               type="button"
               key={i}
               onClick={() => setViewing(i)}
-              className="block w-full shrink-0 snap-center snap-always cursor-zoom-in"
+              className="block w-full h-full shrink-0 snap-center snap-always cursor-zoom-in"
               aria-roledescription="slide"
               aria-label={`Open photo ${i + 1} of ${count}`}
             >
               <img
                 src={getImageUrl(src)}
                 alt={`${alt} ${i + 1}`}
-                className="block w-full aspect-[4/5] max-h-[560px] object-cover select-none"
+                onLoad={i === 0 ? (e) => setRatio(ratioOf(e, images[0])) : undefined}
+                className="block w-full h-full object-contain select-none"
                 draggable={false}
                 loading={i === 0 ? 'eager' : 'lazy'}
               />

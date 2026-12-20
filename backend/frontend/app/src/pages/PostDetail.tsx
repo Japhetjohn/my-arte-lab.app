@@ -31,6 +31,10 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
   });
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [postId]);
+
+  useEffect(() => {
     if (!postId) return;
     const loadPost = async () => {
       try {

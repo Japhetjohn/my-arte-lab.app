@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react';
 import { Calendar, Copy, Global, Message, More, Profile, Share, Trash } from 'iconsax-reactjs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/contexts/AuthContext';
@@ -189,6 +189,11 @@ export function SocialFeedCard({
     if (targetPostId && (targetPostId === serviceId || targetPostId === post._id)) {
       setIsHighlighted(true);
       if (targetCommentId) {
+        if (!defaultExpandedComments) {
+          // A comment lives on the post's own page.
+          window.history.replaceState({}, '', `/post/${serviceId}?comment=${encodeURIComponent(targetCommentId)}`);
+          return;
+        }
         setShowComments(true);
       }
       const timer = setTimeout(() => {
@@ -196,10 +201,10 @@ export function SocialFeedCard({
       }, 3500);
       return () => clearTimeout(timer);
     }
-  }, [serviceId, post._id]);
+  }, [serviceId, post._id, defaultExpandedComments]);
 
   // Caption expansion state
-  const [isCaptionExpanded, setIsCaptionExpanded] = useState(false);
+  const [isCaptionExpanded, setIsCaptionExpanded] = useState(Boolean(defaultExpandedComments));
   // Whether the clamped caption actually hides text (measured, so short captions never show "Read more").
   const [isCaptionClamped, setIsCaptionClamped] = useState(false);
   const captionRef = useRef<HTMLParagraphElement>(null);
@@ -346,6 +351,26 @@ export function SocialFeedCard({
   }
 
   const profileHref = `/creators/${post.creator._id}`;
+  // In a list, the post opens its own page (like a tweet). On that page it is already open.
+  const isListItem = !defaultExpandedComments;
+  const postHref = `/post/${serviceId}`;
+  const openPost = () => {
+    window.dispatchEvent(new Event('feed:open-post'));
+    window.history.pushState({}, '', postHref);
+  };
+  const handleCardClick = (e: ReactMouseEvent<HTMLElement>) => {
+    if (!isListItem) return;
+    const target = e.target as HTMLElement;
+    // Clicks inside pop-ups (portals) bubble through React too: only the card's own area counts.
+    if (!e.currentTarget.contains(target)) return;
+    if (target.closest('a, button, input, textarea, select, label, [role="menuitem"], [role="dialog"]')) return;
+    if (window.getSelection()?.toString()) return;
+    if (e.metaKey || e.ctrlKey) {
+      window.open(postHref, '_blank', 'noopener');
+      return;
+    }
+    openPost();
+  };
   const firstName = creatorDisplayName.split(' ')[0];
   const subline = creatorSpecialty || (creatorUsername ? `@${creatorUsername}` : '');
   const linkHref = post.directLink ? (post.directLink.startsWith('http') ? post.directLink : `https://${post.directLink}`) : '';
@@ -356,8 +381,10 @@ export function SocialFeedCard({
       id={`post-${serviceId}`}
       ref={cardRef}
       data-testid="feed-post"
+      onClick={handleCardClick}
       className={cn(
         'w-full flex items-start gap-3 rounded-[20px] transition-shadow',
+        isListItem && 'cursor-pointer',
         isHighlighted && 'ring-2 ring-[#9747FF]/60 ring-offset-8 ring-offset-transparent',
         className
       )}
@@ -495,8 +522,8 @@ export function SocialFeedCard({
           />
           <button
             type="button"
-            onClick={() => setShowComments((prev) => !prev)}
-            aria-expanded={showComments}
+            onClick={isListItem ? openPost : () => setShowComments((prev) => !prev)}
+            aria-expanded={isListItem ? undefined : showComments}
             aria-label="Comments"
             className={cn(
               'inline-flex items-center gap-1.5 min-h-[36px] px-1 cursor-pointer transition-colors',
@@ -527,7 +554,7 @@ export function SocialFeedCard({
           )}
         </div>
 
-        {showComments && (
+        {!isListItem && showComments && (
           <div className="mt-3 animate-in fade-in duration-200">
             <CommentsSection serviceId={serviceId} initialCommentsCount={commentsCount} onCommentsCountChange={setCommentsCount} />
           </div>

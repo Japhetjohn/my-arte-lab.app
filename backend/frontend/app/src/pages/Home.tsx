@@ -14,6 +14,11 @@ import { socialService } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { AppSidebar } from '@/components/layout/Rail';
 
+// Kept while a post is open, so Back lands on the same place in the feed (like X).
+type FeedSnapshot = { posts: FeedPost[]; page: number; hasMore: boolean; scrollY: number; at: number };
+let feedSnapshot: FeedSnapshot | null = null;
+const SNAPSHOT_TTL = 10 * 60 * 1000;
+
 export function Home() {
   const { user } = useAuth();
   const isClient = user?.role === 'client';
@@ -28,12 +33,13 @@ export function Home() {
     canonical: '/home',
   });
   const activeTab = 'for-you';
-  const [posts, setPosts] = useState<FeedPost[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [restored] = useState(() => (feedSnapshot && Date.now() - feedSnapshot.at < SNAPSHOT_TTL ? feedSnapshot : null));
+  const [posts, setPosts] = useState<FeedPost[]>(restored?.posts ?? []);
+  const [isLoading, setIsLoading] = useState(!restored);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const [page, setPage] = useState(restored?.page ?? 1);
+  const [hasMore, setHasMore] = useState(restored?.hasMore ?? true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   
   // Mobile Floating Post Creation Drawer State
@@ -182,9 +188,25 @@ export function Home() {
     return () => clearTimeout(timer);
   }, [posts, isLoading]);
 
-  // Initial load
+  // Initial load, or back from a post: the same posts at the same scroll position.
   useEffect(() => {
+    feedSnapshot = null;
+    if (restored) {
+      if (restored.posts.length > 0) latestPostDateRef.current = new Date(restored.posts[0].createdAt).toISOString();
+      requestAnimationFrame(() => window.scrollTo(0, restored.scrollY));
+      return;
+    }
     loadFeed(true);
+  }, []);
+
+  const snapshotRef = useRef({ posts, page, hasMore });
+  snapshotRef.current = { posts, page, hasMore };
+  useEffect(() => {
+    const remember = () => {
+      feedSnapshot = { ...snapshotRef.current, scrollY: window.scrollY, at: Date.now() };
+    };
+    window.addEventListener('feed:open-post', remember);
+    return () => window.removeEventListener('feed:open-post', remember);
   }, []);
 
   // Instant post deletion sync across Home feed
