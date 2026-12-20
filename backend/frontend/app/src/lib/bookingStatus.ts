@@ -96,7 +96,7 @@ export function priceForRole(b: BookingLike, role: BookingRole): { label: string
   if (role === 'client') {
     const fee = Number(b.networkFee) || 0;
     // Once paid, show what actually left the balance: the price plus the network fee in the same transaction.
-    if (b.paymentStatus === 'paid' && fee > 0) return { label: 'You paid', value: formatExactMoney(p.total + fee, cur) };
+    if ((b.paymentStatus === 'paid' || b.paymentStatus === 'released') && fee > 0) return { label: 'You paid', value: formatExactMoney(p.total + fee, cur) };
     return { label: 'You pay', value: formatMoney(p.total, cur) };
   }
   return { label: 'Price', value: formatMoney(p.total, cur) };
