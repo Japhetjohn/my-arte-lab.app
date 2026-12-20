@@ -1500,6 +1500,25 @@ describe('Analytics dashboard: owner-only sign-in, read-only numbers that add up
     assert.equal(detail.body.data.wallet.matchesLedger, false);
   });
 
+  it('a balance correction is a debit: wallet, ledger and dashboard health agree afterwards', async () => {
+    const u = await makeUser({ balance: 1485 });
+    await Transaction.create({ transactionId: `TXN-T-${crypto.randomUUID()}`, user: u._id, type: 'deposit', amount: 1485, currency: 'USDC', status: 'completed' });
+    // Owner-approved correction: the 1485 never arrived on-chain.
+    await Transaction.create({ transactionId: `TXN-ADJ-${crypto.randomUUID()}`, user: u._id, type: 'adjustment', amount: 1485, currency: 'USDC', status: 'completed', description: 'Balance correction' });
+    await User.updateOne({ _id: u._id }, { $set: { 'wallet.balance': 0, balance: 0 } });
+    assert.equal((await ledgerService.calculateAuthoritativeBalance(u._id)).calculatedBalance, 0);
+    const res = await request(app).get('/api/analystics/health').set('Authorization', `Bearer ${await signIn()}`);
+    assert.equal(res.body.data.balanceMismatches.find((r) => String(r.id) === String(u._id)), undefined);
+  });
+
+  it('opportunities, content and activity sections load', async () => {
+    const token = await signIn();
+    for (const p of ['projects', 'content', 'content?sort=likes', 'activity', 'overview?range=all']) {
+      const r = await request(app).get(`/api/analystics/${p}`).set('Authorization', `Bearer ${token}`);
+      assert.equal(r.status, 200, `${p}: ${JSON.stringify(r.body)}`);
+    }
+  });
+
   it('admin emails are off, and server errors are recorded for the dashboard instead', async () => {
     const admin = require(path.join(SRC, 'services/adminNotificationService'));
     assert.equal((await admin.notifyNewUserRegistration({ name: 'x' })).skipped, true);

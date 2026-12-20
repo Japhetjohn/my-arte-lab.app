@@ -277,3 +277,27 @@ export function BarChart({ title, points, format, total }: { title: string; poin
     </figure>
   );
 }
+
+/** Counts per label with a thin bar for share (one hue; the number is always written). */
+export function Breakdown({ counts, empty = 'Nothing yet.' }: { counts: Record<string, number>; empty?: string }) {
+  const rows = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return <Empty text={empty} />;
+  const total = rows.reduce((s, [, n]) => s + n, 0) || 1;
+  return (
+    <div className={cn(CARD_OUTLINE, 'py-2 bg-white dark:bg-black')}>
+      {rows.map(([k, n]) => (
+        <div key={k} className="py-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className={cn('text-[15px] truncate', INK)}>{k}</span>
+            <span className={cn('text-[14px] tabular-nums whitespace-nowrap', MUTED)}>
+              <span className={cn('font-semibold', INK)}>{n.toLocaleString('en-US')}</span> · {Math.round((n / total) * 100)}%
+            </span>
+          </div>
+          <div className="mt-1.5 h-[6px] rounded-full bg-black/[0.05] dark:bg-white/[0.08] overflow-hidden" aria-hidden="true">
+            <div className="h-full rounded-full bg-[#9747FF]" style={{ width: `${Math.max(2, (n / total) * 100)}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

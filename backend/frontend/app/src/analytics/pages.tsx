@@ -5,7 +5,7 @@ import { useDash } from './api';
 import { StatusPill } from '@/components/booking/BookingScreen';
 import { ago, change, compact, date, dateTime, label, num, toneOf, usdc, usdcExact } from './format';
 import {
-  BarChart, Empty, ErrorBox, FilterRow, INK, KeyList, Loading, MUTED, PageTitle, Pager, Pill, SearchField, Section,
+  BarChart, Breakdown, Empty, ErrorBox, FilterRow, INK, KeyList, Loading, MUTED, PageTitle, Pager, Pill, SearchField, Section,
   Segmented, Select, StatusCounts, Table, Tile, TileGrid, type Point
 } from './ui';
 import { fillSeries } from './format';
@@ -61,6 +61,11 @@ interface Overview {
   };
   bookings: { byStatus: Record<string, number>; byPayment: Record<string, number>; new: number; newPrev: number; disputesOpen: number };
   projects: { byStatus: Record<string, number> };
+  audience: { countries: Record<string, number>; categories: Record<string, number>; signIn: Record<string, number>; onboarded: number };
+  top: {
+    creators: Array<{ id: string; name: string; email: string; earned: number; completed: number }>;
+    clients: Array<{ id: string; name: string; email: string; spent: number; payments: number }>;
+  };
   content: { posts: number; creatorsPosting: number; newPosts: number; views: number; messages: number; reviews: number; rating: number | null };
   ops: { settlements: Record<string, number>; withdrawals: Record<string, number>; funding: Record<string, number>; errors24h: number; transactionsNeedingReview: number };
   series: { signups: Point[]; gmv: Point[]; revenue: Point[]; bookings: Point[] };
@@ -102,6 +107,14 @@ export function OverviewPage({ go }: { go: Go }) {
                 </TileGrid>
               </Section>
 
+              <Section title="Who's on MyArteLab" line={`${num(d.audience.onboarded)} of ${num(d.users.total)} finished setting up their account`}>
+                <div className="grid lg:grid-cols-3 gap-3">
+                  <div><p className={cn('text-[14px] mb-2', MUTED)}>Countries</p><Breakdown counts={d.audience.countries} /></div>
+                  <div><p className={cn('text-[14px] mb-2', MUTED)}>Creator categories</p><Breakdown counts={d.audience.categories} /></div>
+                  <div><p className={cn('text-[14px] mb-2', MUTED)}>How they sign in</p><Breakdown counts={d.audience.signIn} /></div>
+                </div>
+              </Section>
+
               <Section title="Money" line="Revenue is MyArteLab's 10% of released bookings and projects, plus verification fees.">
                 <TileGrid>
                   <Tile label="Revenue" value={usdc(d.money.revenue)} trend={prev ? change(d.money.revenue, d.money.revenuePrev) : undefined} sub={prev} />
@@ -136,6 +149,21 @@ export function OverviewPage({ go }: { go: Go }) {
                 </div>
               </Section>
 
+              <Section title="Top creators and clients" line="All time.">
+                <div className="grid lg:grid-cols-2 gap-3">
+                  <Table rows={d.top.creators} rowKey={(r) => r.id} onRow={(r) => go(`users/${r.id}`)} empty="No creator has earned yet." columns={[
+                    { head: 'Creator', cell: (r) => <Person name={r.name} email={r.email} />, className: 'min-w-[180px]' },
+                    { head: 'Earned', cell: (r) => usdc(r.earned), align: 'right' },
+                    { head: 'Completed', cell: (r) => num(r.completed), align: 'right' }
+                  ]} />
+                  <Table rows={d.top.clients} rowKey={(r) => r.id} onRow={(r) => go(`users/${r.id}`)} empty="No client has paid yet." columns={[
+                    { head: 'Client', cell: (r) => <Person name={r.name} email={r.email} />, className: 'min-w-[180px]' },
+                    { head: 'Paid', cell: (r) => usdc(r.spent), align: 'right' },
+                    { head: 'Payments', cell: (r) => num(r.payments), align: 'right' }
+                  ]} />
+                </div>
+              </Section>
+
               <Section title="Bookings" line={`${num(totalBookings)} in total · ${num(d.bookings.new)} made in this period`} right={<button type="button" onClick={() => go('bookings')} className="text-[14px] font-medium text-[#9747FF] hover:underline cursor-pointer">See all</button>}>
                 <div className="grid lg:grid-cols-3 gap-3">
                   <div><p className={cn('text-[14px] mb-2', MUTED)}>By status</p><StatusCounts counts={d.bookings.byStatus} /></div>
@@ -146,7 +174,7 @@ export function OverviewPage({ go }: { go: Go }) {
 
               <Section title="Content and engagement">
                 <TileGrid>
-                  <Tile label="Posts" value={num(d.content.posts)} sub={`${num(d.content.newPosts)} new · ${plural(d.content.creatorsPosting, 'creator')} posting`} />
+                  <Tile onClick={() => go('content')} label="Posts" value={num(d.content.posts)} sub={`${num(d.content.newPosts)} new · ${plural(d.content.creatorsPosting, 'creator')} posting`} />
                   <Tile label="Post views" value={compact(d.content.views)} sub="In this period" />
                   <Tile label="Messages sent" value={compact(d.content.messages)} sub="In this period" />
                   <Tile label="Reviews" value={num(d.content.reviews)} sub={d.content.rating ? `${d.content.rating} average rating` : 'No ratings yet'} />
@@ -172,9 +200,10 @@ export function OverviewPage({ go }: { go: Go }) {
 
 interface ActivityEvent { kind: string; at: string; title: string; detail: string; userId?: string; bookingId?: string }
 const KIND_LABEL: Record<string, string> = {
-  signup: 'Sign-up', booking: 'Booking', payment: 'Payment', release: 'Released', dispute: 'Dispute', withdrawal: 'Withdrawal', deposit: 'Deposit', verification: 'Verification'
+  signup: 'Sign-up', booking: 'Booking', payment: 'Payment', release: 'Released', dispute: 'Dispute', withdrawal: 'Withdrawal', deposit: 'Deposit', verification: 'Verification',
+  project: 'Opportunity', application: 'Application', review: 'Review', post: 'Post'
 };
-const KIND_TONE: Record<string, string> = { signup: 'open', booking: 'pending', payment: 'paid', release: 'released', dispute: 'disputed', withdrawal: 'processing', deposit: 'completed', verification: 'completed' };
+const KIND_TONE: Record<string, string> = { signup: 'open', booking: 'pending', payment: 'paid', release: 'released', dispute: 'disputed', withdrawal: 'processing', deposit: 'completed', verification: 'completed', project: 'open', application: 'pending', review: 'completed', post: 'open' };
 
 export function ActivityPage({ go }: { go: Go }) {
   const [kind, setKind] = useState('all');
@@ -274,8 +303,12 @@ interface UserDetail {
     id: string; name: string; email: string; role: string; bio?: string; phone?: string; createdAt: string; lastActive: string | null; lastLogin: string | null;
     isVerified: boolean; isEmailVerified: boolean; isActive: boolean; isFounder: boolean; authProvider: string; country: string; city: string;
     category?: string[] | string; slug?: string; rating?: { average?: number; count?: number }; verificationExpires: string | null;
-    posts: Array<{ title: string; createdAt: string }>; messagesSent: number; solanaAddress: string | null;
+    posts: Array<{ id: string; title: string; createdAt: string; media: number; likes: number; comments: number; views: number }>; messagesSent: number; solanaAddress: string | null;
+    isOnboarded: boolean; profileCompletion: number | null;
   };
+  projects: Array<{ id: string; title: string; status: string; paymentStatus: string; budget: number; applicants: number; createdAt: string }>;
+  applications: Array<{ id: string; project: string; status: string; amount: number; createdAt: string }>;
+  reviews: { given: number; received: Array<{ id: string; rating: number; comment?: string; by: string; createdAt: string }> };
   wallet: { balance: number; escrow: number; pendingWithdrawal: number; earnings: number; ledgerBalance: number; ledgerCredits: number; ledgerDebits: number; matchesLedger: boolean };
   bookings: Array<{ id: string; bookingId: string; title: string; amount: number; networkFee: number; platformFee: number; status: string; paymentStatus: string; createdAt: string; side: string; other: string }>;
   transactions: Array<{ _id: string; transactionId: string; type: string; amount: number; networkFee?: number; status: string; description?: string; createdAt: string }>;
@@ -315,6 +348,7 @@ export function UserDetailPage({ id, go }: { id: string; go: Go }) {
               <div className="grid lg:grid-cols-2 gap-3 mt-3">
                 <KeyList rows={[
                   ['Status', u.isActive ? 'Active' : 'Deactivated'],
+                  ['Account set up', `${u.isOnboarded ? 'Yes' : 'Not finished'}${u.profileCompletion != null ? ` · profile ${u.profileCompletion}% complete` : ''}`],
                   ['Email confirmed', u.isEmailVerified ? 'Yes' : 'No'],
                   ['Verified badge', u.isVerified ? `Yes${u.verificationExpires ? `, until ${date(u.verificationExpires)}` : ''}` : 'No'],
                   ['Signs in with', label(u.authProvider)],
@@ -327,6 +361,7 @@ export function UserDetailPage({ id, go }: { id: string; go: Go }) {
                   ['Category', Array.isArray(u.category) ? u.category.join(', ') || '—' : u.category || '—'],
                   ['Rating', u.rating?.count ? `${u.rating.average} (${u.rating.count})` : '—'],
                   ['Posts · messages sent', `${num(u.posts.length)} · ${num(u.messagesSent)}`],
+                  ['Reviews received · given', `${num(d.reviews.received.length)} · ${num(d.reviews.given)}`],
                   ['Solana wallet', u.solanaAddress ? <span className="font-mono text-[13px] break-all">{u.solanaAddress}</span> : '—']
                 ]} />
               </div>
@@ -392,14 +427,45 @@ export function UserDetailPage({ id, go }: { id: string; go: Go }) {
                 ]} />
               </Section>
 
-              {u.posts.length > 0 && (
-                <Section title="Posts">
-                  <Table rows={u.posts} rowKey={(p, i) => `${p.createdAt}-${i}`} columns={[
-                    { head: 'Title', cell: (p) => p.title || 'Untitled' },
-                    { head: 'Posted', cell: (p) => <span className="whitespace-nowrap">{date(p.createdAt)}</span> }
-                  ]} />
-                </Section>
-              )}
+              <Section title="Opportunities posted">
+                <Table rows={d.projects} rowKey={(p) => p.id} empty="None posted." columns={[
+                  { head: 'Title', cell: (p) => p.title, className: 'min-w-[200px]' },
+                  { head: 'Status', cell: (p) => <Pill status={p.status} /> },
+                  { head: 'Payment', cell: (p) => <Pill status={p.paymentStatus} /> },
+                  { head: 'Budget', cell: (p) => usdc(p.budget), align: 'right' },
+                  { head: 'Applicants', cell: (p) => num(p.applicants), align: 'right' },
+                  { head: 'Posted', cell: (p) => <span className="whitespace-nowrap">{date(p.createdAt)}</span> }
+                ]} />
+              </Section>
+
+              <Section title="Applications sent">
+                <Table rows={d.applications} rowKey={(a) => a.id} empty="No applications." columns={[
+                  { head: 'Opportunity', cell: (a) => a.project, className: 'min-w-[200px]' },
+                  { head: 'Status', cell: (a) => <Pill status={a.status} /> },
+                  { head: 'Proposed', cell: (a) => usdc(a.amount), align: 'right' },
+                  { head: 'Sent', cell: (a) => <span className="whitespace-nowrap">{date(a.createdAt)}</span> }
+                ]} />
+              </Section>
+
+              <Section title="Posts">
+                <Table rows={u.posts} rowKey={(p, i) => `${p.id || p.createdAt}-${i}`} empty="No posts." columns={[
+                  { head: 'Title', cell: (p) => p.title || 'Untitled', className: 'min-w-[200px]' },
+                  { head: 'Photos and videos', cell: (p) => num(p.media), align: 'right' },
+                  { head: 'Views', cell: (p) => num(p.views), align: 'right' },
+                  { head: 'Likes', cell: (p) => num(p.likes), align: 'right' },
+                  { head: 'Comments', cell: (p) => num(p.comments), align: 'right' },
+                  { head: 'Posted', cell: (p) => <span className="whitespace-nowrap">{date(p.createdAt)}</span> }
+                ]} />
+              </Section>
+
+              <Section title="Reviews received">
+                <Table rows={d.reviews.received} rowKey={(r) => r.id} empty="No reviews yet." columns={[
+                  { head: 'From', cell: (r) => r.by },
+                  { head: 'Rating', cell: (r) => `${r.rating} / 5`, align: 'right' },
+                  { head: 'Comment', cell: (r) => <span className="text-[14px]">{r.comment || '—'}</span>, className: 'min-w-[220px]' },
+                  { head: 'When', cell: (r) => <span className="whitespace-nowrap">{date(r.createdAt)}</span> }
+                ]} />
+              </Section>
             </>
           );
         }}
@@ -458,7 +524,7 @@ export function BookingsPage({ go, initial }: { go: Go; initial: URLSearchParams
 // ---------------- Money ----------------
 
 type MoneyTab = 'transactions' | 'withdrawals' | 'deposits' | 'settlements';
-const TX_TYPES: Array<[string, string]> = [['', 'All types'], ['deposit', 'Deposits'], ['payment', 'Payments into escrow'], ['earning', 'Creator earnings'], ['refund', 'Refunds'], ['withdrawal', 'Withdrawals'], ['verification', 'Verification'], ['transfer_in', 'Transfers in'], ['transfer_out', 'Transfers out'], ['network_fee', 'Network fee (old rows)']];
+const TX_TYPES: Array<[string, string]> = [['', 'All types'], ['deposit', 'Deposits'], ['payment', 'Payments into escrow'], ['earning', 'Creator earnings'], ['refund', 'Refunds'], ['withdrawal', 'Withdrawals'], ['verification', 'Verification'], ['transfer_in', 'Transfers in'], ['transfer_out', 'Transfers out'], ['network_fee', 'Network fee (old rows)'], ['adjustment', 'Balance corrections']];
 const TX_STATUS: Array<[string, string]> = [['', 'Any status'], ['completed', 'Completed'], ['pending', 'Pending'], ['processing', 'Processing'], ['failed', 'Failed']];
 
 export function MoneyPage({ go, initial }: { go: Go; initial: URLSearchParams }) {
@@ -752,6 +818,97 @@ export function HealthPage({ go }: { go: Go }) {
               </div>
             </Section>
           </>
+        )}
+      </Guard>
+    </>
+  );
+}
+
+// ---------------- Opportunities ----------------
+
+interface ProjectRow {
+  id: string; title: string; category: string; status: string; paymentStatus: string; budget: string; accepted: number; platformFee: number; applicants: number; views: number;
+  client: { id: string; name: string; email: string }; creator: { id: string; name: string } | null; deadline?: string; createdAt: string;
+}
+
+export function ProjectsPage({ go, initial }: { go: Go; initial: URLSearchParams }) {
+  const [q, setQ] = useState(initial.get('q') || '');
+  const [status, setStatus] = useState(initial.get('status') || '');
+  const dq = useDebounced(q);
+  const [page, setPage] = usePageFor(JSON.stringify([dq, status]));
+  const state = useDash<{ total: number; page: number; limit: number; projects: ProjectRow[] }>('/projects', { q: dq, status, page });
+  return (
+    <>
+      <PageTitle title="Opportunities" line={state.data ? plural(state.data.total, 'opportunity', 'opportunities') : 'Projects clients post for creators to apply to.'} />
+      <FilterRow>
+        <SearchField value={q} onChange={setQ} placeholder="Search title" />
+        <Select ariaLabel="Status" value={status} onChange={setStatus} options={[['', 'All statuses'], ['open', 'Open'], ['in_review', 'Reviewing applicants'], ['awaiting_payment', 'Waiting for payment'], ['in_progress', 'In progress'], ['delivered', 'Delivered'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]} />
+      </FilterRow>
+      <Guard state={state}>
+        {(d) => (
+          <>
+            <Table rows={d.projects} rowKey={(p) => p.id} onRow={(p) => p.client.id && go(`users/${p.client.id}`)} empty="No opportunities match." columns={[
+              { head: 'Opportunity', cell: (p) => <Person name={p.title} email={label(p.category)} />, className: 'min-w-[220px]' },
+              { head: 'Posted by', cell: (p) => <Person name={p.client.name} email={p.client.email} /> },
+              { head: 'Hired', cell: (p) => p.creator?.name || '—' },
+              { head: 'Status', cell: (p) => <Pill status={p.status} /> },
+              { head: 'Payment', cell: (p) => <Pill status={p.paymentStatus} /> },
+              { head: 'Budget', cell: (p) => p.budget, align: 'right' },
+              { head: 'Agreed', cell: (p) => (p.accepted ? usdc(p.accepted) : '—'), align: 'right' },
+              { head: 'Applicants', cell: (p) => num(p.applicants), align: 'right' },
+              { head: 'Views', cell: (p) => num(p.views), align: 'right' },
+              { head: 'Posted', cell: (p) => <span className="whitespace-nowrap">{date(p.createdAt)}</span> }
+            ]} />
+            <Pager page={d.page} total={d.total} limit={d.limit} onPage={setPage} />
+          </>
+        )}
+      </Guard>
+    </>
+  );
+}
+
+// ---------------- Content ----------------
+
+interface PostRow { id: string; title: string; createdAt: string; media: number; likes: number; comments: number; views: number; creator: { id: string; name: string; email: string } }
+interface ReviewRow { id: string; rating: number; comment?: string; flagged: boolean; createdAt: string; by: { id: string; name: string }; about: { id: string; name: string } }
+
+export function ContentPage({ go }: { go: Go }) {
+  const [sort, setSort] = useState('newest');
+  const [tab, setTab] = useState<'posts' | 'reviews'>('posts');
+  const [page, setPage] = usePageFor(sort);
+  const state = useDash<{ total: number; page: number; limit: number; posts: PostRow[]; reviews: ReviewRow[] }>('/content', { sort, page });
+  return (
+    <>
+      <PageTitle title="Content" line="Posts creators share and the reviews clients leave." right={
+        <Segmented ariaLabel="Content view" value={tab} onChange={setTab} options={[['posts', 'Posts'], ['reviews', 'Reviews']]} />
+      } />
+      {tab === 'posts' && (
+        <FilterRow>
+          <Select ariaLabel="Sort" value={sort} onChange={setSort} options={[['newest', 'Newest'], ['likes', 'Most liked'], ['comments', 'Most comments']]} />
+        </FilterRow>
+      )}
+      <Guard state={state}>
+        {(d) => tab === 'posts' ? (
+          <>
+            <Table rows={d.posts} rowKey={(p) => p.id} onRow={(p) => window.open(`/post/${p.id}`, '_blank', 'noopener')} empty="No posts yet." columns={[
+              { head: 'Post', cell: (p) => p.title || 'Untitled', className: 'min-w-[220px]' },
+              { head: 'Creator', cell: (p) => <button type="button" className="text-left hover:text-[#9747FF] cursor-pointer" onClick={(e) => { e.stopPropagation(); go(`users/${p.creator.id}`); }}><Person name={p.creator.name} email={p.creator.email} /></button> },
+              { head: 'Photos and videos', cell: (p) => num(p.media), align: 'right' },
+              { head: 'Views', cell: (p) => num(p.views), align: 'right' },
+              { head: 'Likes', cell: (p) => num(p.likes), align: 'right' },
+              { head: 'Comments', cell: (p) => num(p.comments), align: 'right' },
+              { head: 'Posted', cell: (p) => <span className="whitespace-nowrap">{date(p.createdAt)}</span> }
+            ]} />
+            <Pager page={d.page} total={d.total} limit={d.limit} onPage={setPage} />
+          </>
+        ) : (
+          <Table rows={d.reviews} rowKey={(r) => r.id} onRow={(r) => r.about.id && go(`users/${r.about.id}`)} empty="No reviews yet." columns={[
+            { head: 'From', cell: (r) => r.by.name },
+            { head: 'About', cell: (r) => r.about.name },
+            { head: 'Rating', cell: (r) => `${r.rating} / 5`, align: 'right' },
+            { head: 'Comment', cell: (r) => <span className="text-[14px]">{r.comment || '—'}{r.flagged ? ' · Flagged' : ''}</span>, className: 'min-w-[240px]' },
+            { head: 'When', cell: (r) => <span className="whitespace-nowrap">{date(r.createdAt)}</span> }
+          ]} />
         )}
       </Guard>
     </>

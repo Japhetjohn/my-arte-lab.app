@@ -23,6 +23,7 @@ const SolanaDeposit = require('../models/SolanaDeposit');
 const SwitchWallet = require('../models/SwitchWallet');
 const Message = require('../models/Message');
 const Review = require('../models/Review');
+const Application = require('../models/Application');
 const PostView = require('../models/PostView');
 const ErrorLog = require('../models/ErrorLog');
 const { catchAsync } = require('../utils/errorHandler');
@@ -200,6 +201,26 @@ router.get('/overview', catchAsync(async (req, res) => {
   for (const r of [...revenueBookingSeries, ...revenueVerificationSeries]) revMap.set(r.t, round2((revMap.get(r.t) || 0) + r.v));
   const revenueSeries = [...revMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([t, v]) => ({ t, v }));
 
+  const [byCountry, byCategory, byProvider, onboarded, topCreators, topClients] = await Promise.all([
+    User.aggregate([{ $group: { _id: { $ifNull: ['$location.country', { $ifNull: ['$countryCode', 'Not set'] }] }, n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 10 }]),
+    User.aggregate([{ $match: { role: 'creator' } }, { $unwind: { path: '$category', preserveNullAndEmptyArrays: true } }, { $group: { _id: { $ifNull: ['$category', 'Not set'] }, n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 10 }]),
+    User.aggregate([{ $group: { _id: { $ifNull: ['$authProvider', 'local'] }, n: { $sum: 1 } } }]),
+    User.countDocuments({ isOnboarded: true }),
+    User.find({ role: 'creator', totalEarnings: { $gt: 0 } }).sort({ totalEarnings: -1 }).limit(5).select('firstName lastName email totalEarnings completedBookings').lean(),
+    Transaction.aggregate([
+      { $match: { type: 'payment', status: 'completed' } },
+      { $group: { _id: '$user', spent: { $sum: { $add: ['$amount', { $ifNull: ['$networkFee', 0] }] } }, n: { $sum: 1 } } },
+      { $sort: { spent: -1 } }, { $limit: 5 },
+      { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'u', pipeline: [{ $project: { firstName: 1, lastName: 1, email: 1 } }] } }
+    ])
+  ]);
+  const countryName = (c) => (c && c.length === 2 ? (new Intl.DisplayNames(['en'], { type: 'region' }).of(c.toUpperCase()) || c) : c);
+  const merge = (rows) => {
+    const m = new Map();
+    for (const r of rows) { const k = countryName(r._id) || 'Not set'; m.set(k, (m.get(k) || 0) + r.n); }
+    return Object.fromEntries([...m.entries()].sort((a, b) => b[1] - a[1]));
+  };
+
   const w = walletTotals[0] || {};
   res.json({
     success: true,
@@ -222,6 +243,16 @@ router.get('/overview', catchAsync(async (req, res) => {
       },
       bookings: { byStatus: bookingsByStatus, byPayment: paymentsByStatus, new: bookingsNew, newPrev: bookingsNewPrev, disputesOpen },
       projects: { byStatus: projectsByStatus },
+      audience: {
+        countries: merge(byCountry),
+        categories: Object.fromEntries(byCategory.map((r) => [r._id ? String(r._id).replace(/[_-]/g, ' ').replace(/^\w/, (c) => c.toUpperCase()) : 'Not set', r.n])),
+        signIn: Object.fromEntries(byProvider.map((r) => [r._id === 'local' ? 'Email and password' : r._id === 'google' ? 'Google' : r._id, r.n])),
+        onboarded
+      },
+      top: {
+        creators: topCreators.map((u) => ({ id: u._id, name: fullName(u), email: u.email, earned: round6(u.totalEarnings), completed: u.completedBookings || 0 })),
+        clients: topClients.map((r) => ({ id: r._id, name: fullName(r.u?.[0]), email: r.u?.[0]?.email, spent: round6(r.spent), payments: r.n }))
+      },
       content: {
         posts: postsAgg[0]?.n || 0, creatorsPosting: postsAgg[0]?.creatorsPosting || 0, newPosts: postsNew[0]?.n || 0,
         views, messages, reviews: reviewsAgg[0]?.n || 0, rating: reviewsAgg[0]?.avg ? round2(reviewsAgg[0].avg) : null
@@ -280,9 +311,18 @@ router.get('/users', catchAsync(async (req, res) => {
 router.get('/users/:id', catchAsync(async (req, res) => {
   const id = oid(req.params.id);
   if (!id) return res.status(404).json({ success: false, error: 'User not found' });
-  const u = await User.findById(id).select(USER_LIST_FIELDS + ' bio phoneNumber services.title services.createdAt rating verificationSubscription lastLogin seoSlug').lean();
+  const u = await User.findById(id).select(USER_LIST_FIELDS + ' bio phoneNumber services._id services.title services.createdAt services.images services.likes services.comments rating verificationSubscription lastLogin seoSlug isOnboarded profileCompletion').lean();
   if (!u) return res.status(404).json({ success: false, error: 'User not found' });
   const ledgerService = require('../services/ledgerService');
+  const postIds = (u.services || []).map((x) => x._id).filter(Boolean);
+  const [projectsPosted, applications, reviewsReceived, reviewsGiven, postViews] = await Promise.all([
+    Project.find({ clientId: id }).sort({ createdAt: -1 }).limit(20).select('title status paymentStatus budget acceptedAmount applicationsCount createdAt').lean(),
+    Application.find({ creatorId: id }).sort({ createdAt: -1 }).limit(20).select('projectId status proposedBudget createdAt').populate('projectId', 'title').lean(),
+    Review.find({ creator: id }).sort({ createdAt: -1 }).limit(20).select('rating comment reviewer createdAt').populate('reviewer', 'firstName lastName').lean(),
+    Review.countDocuments({ reviewer: id }),
+    postIds.length ? PostView.aggregate([{ $match: { post: { $in: postIds } } }, { $group: { _id: '$post', n: { $sum: 1 } } }]) : []
+  ]);
+  const viewsByPost = new Map(postViews.map((r) => [String(r._id), r.n]));
   const [ledger, bookings, transactions, withdrawals, deposits, wallet, settlements, messagesSent] = await Promise.all([
     ledgerService.calculateAuthoritativeBalance(id),
     Booking.find({ $or: [{ client: id }, { creator: id }] }).sort({ createdAt: -1 }).limit(30)
@@ -304,7 +344,8 @@ router.get('/users/:id', catchAsync(async (req, res) => {
         isVerified: !!u.isVerified, isEmailVerified: !!u.isEmailVerified, isActive: u.isActive !== false, isFounder: !!u.isFounder,
         authProvider: u.authProvider || 'local', country: u.location?.country || u.countryCode || '', city: u.location?.city || '',
         category: u.category, slug: u.seoSlug, rating: u.rating, verificationExpires: u.verificationSubscription?.expiresAt || null,
-        posts: (u.services || []).map((s) => ({ title: s.title, createdAt: s.createdAt })), messagesSent,
+        posts: (u.services || []).map((s) => ({ id: s._id, title: s.title, createdAt: s.createdAt, media: (s.images || []).length, likes: (s.likes || []).length, comments: (s.comments || []).length, views: viewsByPost.get(String(s._id)) || 0 })),
+        messagesSent, isOnboarded: u.isOnboarded !== false, profileCompletion: typeof u.profileCompletion === 'number' ? u.profileCompletion : u.profileCompletion?.percentage ?? null,
         solanaAddress: wallet?.solanaAddress || null
       },
       wallet: {
@@ -318,7 +359,10 @@ router.get('/users/:id', catchAsync(async (req, res) => {
         side: String(b.client?._id) === String(id) ? 'client' : 'creator',
         other: String(b.client?._id) === String(id) ? fullName(b.creator) : fullName(b.client)
       })),
-      transactions, withdrawals, deposits, settlements
+      transactions, withdrawals, deposits, settlements,
+      projects: projectsPosted.map((p) => ({ id: p._id, title: p.title, status: p.status, paymentStatus: p.paymentStatus, budget: p.acceptedAmount || p.budget?.max || p.budget?.min || 0, applicants: p.applicationsCount || 0, createdAt: p.createdAt })),
+      applications: applications.map((a) => ({ id: a._id, project: a.projectId?.title || 'Removed', status: a.status, amount: a.proposedBudget?.amount || 0, createdAt: a.createdAt })),
+      reviews: { given: reviewsGiven, received: reviewsReceived.map((r) => ({ id: r._id, rating: r.rating, comment: r.comment, by: fullName(r.reviewer), createdAt: r.createdAt })) }
     }
   });
 }));
@@ -351,6 +395,71 @@ router.get('/bookings', catchAsync(async (req, res) => {
         creator: { id: b.creator?._id, name: fullName(b.creator), email: b.creator?.email },
         createdAt: b.createdAt, dueAt: b.endDate, releasedAt: b.fundsReleasedAt, disputeReason: b.disputeReason
       }))
+    }
+  });
+}));
+
+// ---------- Opportunities (projects) ----------
+
+router.get('/projects', catchAsync(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+  const match = {};
+  if (req.query.status) match.status = String(req.query.status);
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q) match.title = new RegExp(escapeRegex(q), 'i');
+  const [rows, total] = await Promise.all([
+    Project.find(match).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
+      .select('title category status paymentStatus budget acceptedAmount platformFee networkFee applicationsCount viewsCount clientId selectedCreatorId deadline createdAt')
+      .populate('clientId selectedCreatorId', 'firstName lastName email').lean(),
+    Project.countDocuments(match)
+  ]);
+  res.json({
+    success: true,
+    data: {
+      total, page, limit,
+      projects: rows.map((p) => ({
+        id: p._id, title: p.title, category: p.category, status: p.status, paymentStatus: p.paymentStatus,
+        budget: p.budget ? `${p.budget.min ?? ''}${p.budget.max ? `–${p.budget.max}` : ''} ${p.budget.currency || 'USDC'}`.trim() : '—',
+        accepted: p.acceptedAmount || 0, platformFee: p.platformFee || 0, applicants: p.applicationsCount || 0, views: p.viewsCount || 0,
+        client: { id: p.clientId?._id, name: fullName(p.clientId), email: p.clientId?.email },
+        creator: p.selectedCreatorId ? { id: p.selectedCreatorId._id, name: fullName(p.selectedCreatorId) } : null,
+        deadline: p.deadline, createdAt: p.createdAt
+      }))
+    }
+  });
+}));
+
+// ---------- Content: posts and reviews ----------
+
+router.get('/content', catchAsync(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = 25;
+  const sortKey = req.query.sort === 'likes' ? 'likes' : req.query.sort === 'comments' ? 'comments' : 'createdAt';
+  const base = [
+    { $match: { 'services.0': { $exists: true } } },
+    { $unwind: '$services' },
+    { $project: {
+      creatorId: '$_id', firstName: 1, lastName: 1, email: 1,
+      id: '$services._id', title: '$services.title', createdAt: '$services.createdAt',
+      media: { $size: { $ifNull: ['$services.images', []] } },
+      likes: { $size: { $ifNull: ['$services.likes', []] } },
+      comments: { $size: { $ifNull: ['$services.comments', []] } }
+    } }
+  ];
+  const [rows, totalAgg, reviews] = await Promise.all([
+    User.aggregate([...base, { $sort: { [sortKey]: -1, createdAt: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit }]),
+    User.aggregate([...base, { $count: 'n' }]),
+    Review.find({}).sort({ createdAt: -1 }).limit(50).select('rating comment reviewer creator isFlagged createdAt').populate('reviewer creator', 'firstName lastName').lean()
+  ]);
+  const views = rows.length ? await PostView.aggregate([{ $match: { post: { $in: rows.map((r) => r.id) } } }, { $group: { _id: '$post', n: { $sum: 1 } } }]) : [];
+  const viewMap = new Map(views.map((v) => [String(v._id), v.n]));
+  res.json({
+    success: true,
+    data: {
+      total: totalAgg[0]?.n || 0, page, limit,
+      posts: rows.map((r) => ({ id: r.id, title: r.title, createdAt: r.createdAt, media: r.media, likes: r.likes, comments: r.comments, views: viewMap.get(String(r.id)) || 0, creator: { id: r.creatorId, name: fullName(r), email: r.email } })),
+      reviews: reviews.map((r) => ({ id: r._id, rating: r.rating, comment: r.comment, flagged: !!r.isFlagged, createdAt: r.createdAt, by: { id: r.reviewer?._id, name: fullName(r.reviewer) }, about: { id: r.creator?._id, name: fullName(r.creator) } }))
     }
   });
 }));
@@ -473,6 +582,13 @@ router.get('/activity', catchAsync(async (req, res) => {
     Transaction.find({ type: 'verification', status: 'completed' }).sort({ createdAt: -1 }).limit(limit).select('amount user createdAt').populate('user', 'firstName lastName').lean(),
     Booking.find({ paymentStatus: 'released' }).sort({ fundsReleasedAt: -1 }).limit(limit).select('bookingId serviceTitle amount platformFee fundsReleasedAt updatedAt creator').populate('creator', 'firstName lastName').lean()
   ]);
+  const [projects, applications, reviews, posts] = await Promise.all([
+    Project.find({}).sort({ createdAt: -1 }).limit(limit).select('title budget clientId createdAt').populate('clientId', 'firstName lastName').lean(),
+    Application.find({}).sort({ createdAt: -1 }).limit(limit).select('projectId creatorId proposedBudget createdAt').populate('projectId', 'title').populate('creatorId', 'firstName lastName').lean(),
+    Review.find({}).sort({ createdAt: -1 }).limit(limit).select('rating reviewer creator createdAt').populate('reviewer creator', 'firstName lastName').lean(),
+    User.aggregate([{ $match: { 'services.0': { $exists: true } } }, { $unwind: '$services' }, { $sort: { 'services.createdAt': -1 } }, { $limit: limit },
+      { $project: { firstName: 1, lastName: 1, email: 1, title: '$services.title', createdAt: '$services.createdAt' } }])
+  ]);
   const ev = [
     ...users.map((u) => ({ kind: 'signup', at: u.createdAt, title: `${fullName(u)} joined`, detail: `${u.role === 'creator' ? 'Creator' : 'Client'} · ${u.email}`, userId: u._id })),
     ...bookings.map((b) => ({ kind: 'booking', at: b.createdAt, title: `${fullName(b.client)} booked ${fullName(b.creator)}`, detail: `${b.serviceTitle} · ${b.amount} USDC`, bookingId: b.bookingId })),
@@ -481,8 +597,12 @@ router.get('/activity', catchAsync(async (req, res) => {
     ...disputes.map((b) => ({ kind: 'dispute', at: b.disputedAt, title: `${fullName(b.client)} opened a dispute`, detail: `${b.serviceTitle} · ${b.disputeReason || ''}`, bookingId: b.bookingId })),
     ...withdrawals.map((t) => ({ kind: 'withdrawal', at: t.createdAt, title: `${fullName(t.user)} withdrew`, detail: `${t.amount} USDC · ${t.status}`, userId: t.user?._id })),
     ...deposits.map((t) => ({ kind: 'deposit', at: t.createdAt, title: `${fullName(t.user)} added funds`, detail: `${t.amount} ${t.currency || 'USDC'}`, userId: t.user?._id })),
+    ...projects.map((p) => ({ kind: 'project', at: p.createdAt, title: `${fullName(p.clientId)} posted an opportunity`, detail: `${p.title}${p.budget?.max ? ` · up to ${p.budget.max} ${p.budget.currency || 'USDC'}` : ''}`, userId: p.clientId?._id })),
+    ...applications.map((a) => ({ kind: 'application', at: a.createdAt, title: `${fullName(a.creatorId)} applied`, detail: `${a.projectId?.title || 'Opportunity'} · ${a.proposedBudget?.amount ?? ''} ${a.proposedBudget?.currency || 'USDC'}`, userId: a.creatorId?._id })),
+    ...reviews.map((r) => ({ kind: 'review', at: r.createdAt, title: `${fullName(r.reviewer)} reviewed ${fullName(r.creator)}`, detail: `${r.rating} out of 5`, userId: r.creator?._id })),
+    ...posts.map((p) => ({ kind: 'post', at: p.createdAt, title: `${fullName(p)} posted`, detail: p.title || '', userId: p._id })),
     ...verifications.map((t) => ({ kind: 'verification', at: t.createdAt, title: `${fullName(t.user)} got verified`, detail: `${t.amount} USDC`, userId: t.user?._id }))
-  ].filter((e) => e.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 150);
+  ].filter((e) => e.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 200);
   res.json({ success: true, data: { events: ev } });
 }));
 
@@ -492,7 +612,7 @@ router.get('/health', catchAsync(async (req, res) => {
   const dayAgo = new Date(Date.now() - 864e5);
   // Ledger per user in one pass: credits minus debits (each debit includes its own network fee).
   const CREDIT = ['deposit', 'earning', 'bonus', 'onramp', 'refund', 'transfer_in'];
-  const DEBIT = ['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out', 'network_fee'];
+  const DEBIT = ['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out', 'network_fee', 'adjustment'];
   const ledgerRows = await Transaction.aggregate([
     { $match: { status: 'completed', $or: [{ currency: 'USDC' }, { currency: 'usdc' }, { currency: null }] } },
     { $group: {

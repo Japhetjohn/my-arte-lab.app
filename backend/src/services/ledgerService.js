@@ -594,7 +594,7 @@ class LedgerService {
 
       if (['deposit', 'earning', 'bonus', 'onramp', 'refund', 'transfer_in'].includes(tx.type)) {
         totalCredits += amt;
-      } else if (['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out', 'network_fee'].includes(tx.type)) {
+      } else if (['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out', 'network_fee', 'adjustment'].includes(tx.type)) {
         totalDebits += amt + fee;
       }
     }

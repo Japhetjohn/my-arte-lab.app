@@ -121,6 +121,7 @@ export function TransactionDetailsModal({
 
   // One short line, only where it helps. The status label already says the rest.
   const getResultMessage = (): string | null => {
+    if (currentTx.type === 'adjustment') return 'Removes an amount that was shown in your balance but never reached your wallet.';
     if (isCompleted && isDirectSolanaWithdrawal(currentTx)) return 'Sent on Solana.';
     if (isCompleted && (currentTx.type === 'payment' || currentTx.type === 'escrow')) {
       return 'Released when the work is approved. Refunded if cancelled.';

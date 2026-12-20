@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Activity, Calendar, Chart, EmptyWallet, Logout, Profile2User, ShieldTick, type Icon } from 'iconsax-reactjs';
+import { Activity, Briefcase, Calendar, Chart, EmptyWallet, Gallery, Logout, Profile2User, ShieldTick, type Icon } from 'iconsax-reactjs';
 import { PanelLeft } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
@@ -14,7 +14,7 @@ import {
 } from '@/components/auth/authFormStyles';
 import { cn } from '@/lib/utils';
 import { clearSession, dash, errorText, readSession, saveSession } from './api';
-import { ActivityPage, BookingsPage, HealthPage, MoneyPage, OverviewPage, UserDetailPage, UsersPage } from './pages';
+import { ActivityPage, BookingsPage, ContentPage, HealthPage, MoneyPage, OverviewPage, ProjectsPage, UserDetailPage, UsersPage } from './pages';
 
 /*
  * MyArteLab analytics dashboard, at /analystics. Owner-only, read-only.
@@ -26,7 +26,9 @@ const NAV: Array<{ id: string; label: string; icon: Icon }> = [
   { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'users', label: 'Users', icon: Profile2User },
   { id: 'bookings', label: 'Bookings', icon: Calendar },
+  { id: 'projects', label: 'Opportunities', icon: Briefcase },
   { id: 'money', label: 'Money', icon: EmptyWallet },
+  { id: 'content', label: 'Content', icon: Gallery },
   { id: 'health', label: 'Health', icon: ShieldTick }
 ];
 
@@ -153,6 +155,8 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
       case 'users': return id ? <UserDetailPage key={id} id={id} go={go} /> : <UsersPage key={raw} go={go} initial={params} />;
       case 'bookings': return <BookingsPage key={raw} go={go} initial={params} />;
       case 'money': return <MoneyPage key={raw} go={go} initial={params} />;
+      case 'projects': return <ProjectsPage key={raw} go={go} initial={params} />;
+      case 'content': return <ContentPage go={go} />;
       case 'health': return <HealthPage go={go} />;
       default: return <OverviewPage go={go} />;
     }

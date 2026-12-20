@@ -29,7 +29,8 @@ const transactionSchema = new mongoose.Schema({
       'verification',
       'transfer_in',
       'transfer_out',
-      'network_fee'
+      'network_fee',
+      'adjustment'      // Owner-approved balance correction (debit): removes money that was never received
     ],
     required: true
   },
