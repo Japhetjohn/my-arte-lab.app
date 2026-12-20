@@ -977,3 +977,25 @@ describe('Escrow auto-refund: never twice', () => {
     assert.equal(after.status, 'cancelled');
   });
 });
+
+describe('Profile posts: a creator\'s posts load by id, slug and post id', () => {
+  const servicesApp = () => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api/services', require(path.join(SRC, 'routes/servicesRoutes')));
+    return app;
+  };
+
+  it('returns the creator\'s posts (ids are cast for the aggregation)', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    await User.updateOne({ _id: creator._id }, { $set: { seoSlug: `faruq-${creator._id}` }, $push: { services: { $each: [{ title: 'One', description: 'First' }, { title: 'Two', description: 'Second' }] } } });
+    const fresh = await User.findById(creator._id);
+    const byId = await request(servicesApp()).get(`/api/services/feed?creatorId=${creator._id}`);
+    assert.equal(byId.status, 200);
+    assert.equal(byId.body.data.posts.length, 2, 'by id');
+    const bySlug = await request(servicesApp()).get(`/api/services/feed?creatorId=faruq-${creator._id}`);
+    assert.equal(bySlug.body.data.posts.length, 2, 'by slug');
+    const one = await request(servicesApp()).get(`/api/services/feed?serviceId=${fresh.services[1]._id}`);
+    assert.ok(one.body.data.posts.some((p) => String(p._id) === String(fresh.services[1]._id)), 'single post');
+  });
+});

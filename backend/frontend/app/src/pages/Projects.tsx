@@ -852,10 +852,12 @@ export function Projects() {
               return (
                 <li key={app._id} className="py-2" data-testid="proposal">
                   <div className="flex items-center gap-3">
-                    <Avatar src={app.creatorId?.avatar ? getAvatarUrl(app.creatorId.avatar) : undefined} name={name} size={44} />
+                    <a href={creatorId ? `/creator/${creatorId}` : undefined} aria-label={`${name}'s profile`} className="shrink-0">
+                      <Avatar src={app.creatorId?.avatar ? getAvatarUrl(app.creatorId.avatar) : undefined} name={name} size={44} />
+                    </a>
                     <div className="flex-1 min-w-0">
                       <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-gray-100 min-w-0">
-                        <span className="truncate">{name}</span>
+                        <a href={creatorId ? `/creator/${creatorId}` : undefined} className="truncate hover:underline" data-testid="proposal-profile">{name}</a>
                         {app.creatorId?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
                       </p>
                       <p className="text-[14px] text-gray-500 dark:text-gray-400 truncate">

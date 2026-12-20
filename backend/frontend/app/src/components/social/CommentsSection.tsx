@@ -12,6 +12,8 @@ export interface CommentItem {
   _id?: string;
   user?: string;
   userName?: string;
+  /** The author's public profile, when they are a creator. */
+  userProfile?: string | null;
   userAvatar?: string;
   isVerified?: boolean;
   text: string;
@@ -221,12 +223,22 @@ export function CommentsSection({ serviceId, onCommentsCountChange, className }:
 
   const renderComment = (c: CommentItem, topId: string, isReply: boolean) => (
     <li key={c._id} data-testid={isReply ? 'comment-reply' : 'comment'} className="flex items-start gap-3">
-      <Initial src={c.userAvatar} name={c.userName} size={isReply ? 28 : 36} />
+      {c.userProfile ? (
+        <a href={c.userProfile} aria-label={`${c.userName || 'Member'}'s profile`} className="shrink-0">
+          <Initial src={c.userAvatar} name={c.userName} size={isReply ? 28 : 36} />
+        </a>
+      ) : (
+        <Initial src={c.userAvatar} name={c.userName} size={isReply ? 28 : 36} />
+      )}
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">
             <p className="flex items-center gap-1 min-w-0 text-[15px] leading-tight">
-              <span className="font-semibold text-[#111827] dark:text-gray-100 truncate">{c.userName || 'Member'}</span>
+              {c.userProfile ? (
+                <a href={c.userProfile} className="font-semibold text-[#111827] dark:text-gray-100 truncate hover:underline">{c.userName || 'Member'}</a>
+              ) : (
+                <span className="font-semibold text-[#111827] dark:text-gray-100 truncate">{c.userName || 'Member'}</span>
+              )}
               {c.isVerified && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" showTooltip={false} />}
               <span className="shrink-0 text-gray-500 dark:text-gray-400 font-normal">· {shortTime(c.createdAt)}</span>
             </p>

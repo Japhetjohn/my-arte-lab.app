@@ -275,6 +275,11 @@ function AppContent() {
       return <NavigateToHome />;
     }
 
+    // There is no page per opportunity; an old or shared link opens the opportunities list.
+    if (/^\/(projects|opportunities)\/./.test(normalizedPath)) {
+      return <Projects />;
+    }
+
     switch (normalizedPath) {
       case '/':
       case '/home':

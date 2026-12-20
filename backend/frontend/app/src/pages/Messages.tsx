@@ -595,13 +595,24 @@ export function Messages() {
           >
             <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
           </button>
-          <button type="button" onClick={() => setIsMenuOpen(true)} className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer outline-none">
-            <PersonAvatar person={selected.otherUser} size={40} />
-            <span className="min-w-0 flex items-center gap-1">
-              <span className="text-[17px] font-semibold text-[#111827] dark:text-gray-50 truncate">{otherName}</span>
-              {selected.otherUser?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
-            </span>
-          </button>
+          {/* A creator's name and photo open their profile; anyone else's open the chat options. */}
+          {(() => {
+            const inner = (
+              <>
+                <PersonAvatar person={selected.otherUser} size={40} />
+                <span className="min-w-0 flex items-center gap-1">
+                  <span className="text-[17px] font-semibold text-[#111827] dark:text-gray-50 truncate">{otherName}</span>
+                  {selected.otherUser?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
+                </span>
+              </>
+            );
+            const cls = 'flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer outline-none';
+            return profileHref ? (
+              <a href={profileHref} className={cls} data-testid="chat-profile-link">{inner}</a>
+            ) : (
+              <button type="button" onClick={() => setIsMenuOpen(true)} className={cls}>{inner}</button>
+            );
+          })()}
           <button
             type="button"
             onClick={() => setIsMenuOpen(true)}

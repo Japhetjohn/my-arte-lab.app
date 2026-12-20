@@ -169,11 +169,12 @@ exports.getFeed = catchAsync(async (req, res, next) => {
     'services.0': { $exists: true }
   };
 
+  // Ids are cast here because an aggregation, unlike find(), does not turn strings into ObjectIds.
   if (serviceId && /^[0-9a-fA-F]{24}$/.test(serviceId)) {
-    query['services._id'] = serviceId;
+    query['services._id'] = new mongoose.Types.ObjectId(serviceId);
   } else if (creatorId) {
     if (/^[0-9a-fA-F]{24}$/.test(creatorId)) {
-      query._id = creatorId;
+      query._id = new mongoose.Types.ObjectId(creatorId);
     } else {
       query.$or = [{ seoSlug: creatorId }, { username: creatorId }];
     }
@@ -472,7 +473,7 @@ exports.getComments = catchAsync(async (req, res, next) => {
   const userMap = new Map();
   if (userIds.length > 0) {
     const authors = await User.find({ _id: { $in: userIds } })
-      .select('_id name email isVerified isFounder verificationSubscription')
+      .select('_id name email role seoSlug avatar isVerified isFounder verificationSubscription')
       .lean();
     authors.forEach(u => userMap.set(u._id.toString(), u));
   }
@@ -486,7 +487,9 @@ exports.getComments = catchAsync(async (req, res, next) => {
       _id: c._id,
       user: c.user,
       userName: c.userName,
-      userAvatar: c.userAvatar,
+      userAvatar: c.userAvatar || author?.avatar || '',
+      // Where the name and photo link: a creator's public profile (clients have none).
+      userProfile: author && author.role === 'creator' ? `/creator/${author.seoSlug || author._id}` : null,
       isVerified: isCommenterVerified,
       text: c.text,
       parentId: c.parentId || null,

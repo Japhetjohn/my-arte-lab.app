@@ -567,7 +567,13 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
           {/* Who and what */}
           <div className="mt-5 flex items-center gap-4">
-            <Avatar src={other?.avatar ? getAvatarUrl(other.avatar) : undefined} name={other?.name} size={64} />
+            {role !== 'creator' && other?._id ? (
+              <a href={`/creator/${other._id}`} aria-label={`${other?.name || 'Creator'}'s profile`} className="shrink-0">
+                <Avatar src={other?.avatar ? getAvatarUrl(other.avatar) : undefined} name={other?.name} size={64} />
+              </a>
+            ) : (
+              <Avatar src={other?.avatar ? getAvatarUrl(other.avatar) : undefined} name={other?.name} size={64} />
+            )}
             <div className="min-w-0">
               <h1 className="text-[22px] leading-[1.25] font-semibold text-[#111827] dark:text-gray-50 break-words">{booking.serviceTitle}</h1>
               <p className="mt-1 flex items-center gap-1 text-[14px] text-gray-500 dark:text-gray-400 min-w-0">

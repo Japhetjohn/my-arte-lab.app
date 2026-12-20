@@ -1,5 +1,20 @@
 const express = require('express');
 const router = express.Router();
+
+/**
+ * Bad input (a value the form should not have sent, or a malformed id) is the caller's mistake: 400 with
+ * the reason. Anything else is ours: 500 with a plain message and no internal details.
+ */
+function sendFailure(res, error, message) {
+  if (error && error.name === 'ValidationError') {
+    const reason = Object.values(error.errors || {}).map((e) => e.message).join(', ');
+    return res.status(400).json({ success: false, message: reason || message });
+  }
+  if (error && error.name === 'CastError') {
+    return res.status(400).json({ success: false, message: 'Invalid ID format' });
+  }
+  return res.status(500).json({ success: false, message });
+}
 const mongoose = require('mongoose');
 const { protect, optionalAuth } = require('../middleware/auth');
 const Project = require('../models/Project');
@@ -43,10 +58,7 @@ router.get('/', optionalAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching projects:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch projects'
-    });
+    sendFailure(res, error, 'Failed to fetch projects');
   }
 });
 
@@ -70,10 +82,7 @@ router.get('/my/posted', protect, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching my projects:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch projects'
-    });
+    sendFailure(res, error, 'Failed to fetch projects');
   }
 });
 
@@ -88,10 +97,7 @@ router.get('/my/applications', protect, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching applications:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch applications'
-    });
+    sendFailure(res, error, 'Failed to fetch applications');
   }
 });
 
@@ -204,10 +210,7 @@ router.patch('/applications/:id', protect, async (req, res) => {
     }
   } catch (error) {
     console.error('Error updating application:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to update application'
-    });
+    sendFailure(res, error, 'Failed to update application');
   }
 });
 
@@ -261,11 +264,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching project:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch project',
-      error: error.message
-    });
+    sendFailure(res, error, 'Failed to fetch project');
   }
 });
 
@@ -318,11 +317,7 @@ router.post('/', protect, async (req, res) => {
     });
   } catch (error) {
     console.error('Error creating project:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to create project',
-      error: error.message
-    });
+    sendFailure(res, error, 'Failed to create project');
   }
 });
 
@@ -368,10 +363,7 @@ router.patch('/:id', protect, async (req, res) => {
     });
   } catch (error) {
     console.error('Error updating project:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to update project'
-    });
+    sendFailure(res, error, 'Failed to update project');
   }
 });
 
@@ -417,10 +409,7 @@ router.get('/:id/applications', protect, async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching applications:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch applications'
-    });
+    sendFailure(res, error, 'Failed to fetch applications');
   }
 });
 
@@ -519,10 +508,7 @@ router.post('/:id/apply', protect, async (req, res) => {
       });
     }
 
-    res.status(500).json({
-      success: false,
-      message: 'Failed to submit application'
-    });
+    sendFailure(res, error, 'Failed to submit application');
   }
 });
 
@@ -702,10 +688,7 @@ router.post('/:id/messages', protect, async (req, res) => {
     });
   } catch (error) {
     console.error('Error adding project message:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to send message'
-    });
+    sendFailure(res, error, 'Failed to send message');
   }
 });
 
