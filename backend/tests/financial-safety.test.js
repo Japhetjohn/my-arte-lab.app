@@ -1425,3 +1425,92 @@ describe('Escrow and fees must be backed by real USDC; one arrival is never coun
     assert.equal((await wallet(u._id)).balance, 25);
   });
 });
+
+describe('Analytics dashboard: owner-only sign-in, read-only numbers that add up', () => {
+  const bcryptjs = require('bcryptjs');
+  const jwt = require('jsonwebtoken');
+  const dashApp = () => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api/analystics', require(path.join(SRC, 'routes/dashboardRoutes')));
+    return app;
+  };
+  const OWNER = 'owner@example.test';
+  const PASS = 'correct-horse-battery';
+  let app;
+  before(() => {
+    process.env.DASHBOARD_ADMIN_EMAIL = OWNER;
+    process.env.DASHBOARD_ADMIN_PASSWORD_HASH = bcryptjs.hashSync(PASS, 4);
+    app = dashApp();
+  });
+  after(() => { delete process.env.DASHBOARD_ADMIN_EMAIL; delete process.env.DASHBOARD_ADMIN_PASSWORD_HASH; });
+  const signIn = async () => (await request(app).post('/api/analystics/login').send({ email: OWNER, password: PASS })).body.data.token;
+
+  it('only the owner email + password signs in; everything else is refused', async () => {
+    assert.equal((await request(app).post('/api/analystics/login').send({ email: OWNER, password: 'wrong' })).status, 401);
+    assert.equal((await request(app).post('/api/analystics/login').send({ email: 'someone@example.test', password: PASS })).status, 401);
+    assert.equal((await request(app).get('/api/analystics/overview')).status, 401);
+    // A normal app session token is not a dashboard token.
+    const userToken = jwt.sign({ id: new mongoose.Types.ObjectId().toString() }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    assert.equal((await request(app).get('/api/analystics/overview').set('Authorization', `Bearer ${userToken}`)).status, 401);
+    const token = await signIn();
+    assert.ok(token);
+    assert.equal((await request(app).get('/api/analystics/session').set('Authorization', `Bearer ${token}`)).status, 200);
+  });
+
+  it('overview: revenue is the 10% fee on released bookings, GMV is what clients paid', async () => {
+    settlementService.fixedNetworkFeeForTests = 0;
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 100 });
+    const b = await makeBooking({ client, creator, amount: 40 });
+    await bookingService.processBookingPayment(b._id, client._id);
+    await Booking.updateOne({ _id: b._id }, { $set: { status: 'delivered' } });
+    await bookingService.releaseFundsWithTransaction(b._id, client._id);
+    const res = await request(app).get('/api/analystics/overview?range=30d').set('Authorization', `Bearer ${await signIn()}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const d = res.body.data;
+    assert.ok(d.money.revenue >= 4, `revenue ${d.money.revenue}`);
+    assert.ok(d.money.revenueBreakdown.bookings >= 4);
+    assert.ok(d.money.gmv >= 40);
+    assert.ok(d.users.total >= 2);
+    assert.ok(Array.isArray(d.series.signups) && Array.isArray(d.series.revenue));
+  });
+
+  it('health flags balances that do not match the ledger and paid bookings with no escrow', async () => {
+    const ghost = await makeUser({ balance: 1485 }); // money with no ledger rows behind it
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 0, escrow: 0 });
+    await makeBooking({ client, creator, amount: 25, status: 'in_progress', paymentStatus: 'paid' });
+    const res = await request(app).get('/api/analystics/health').set('Authorization', `Bearer ${await signIn()}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const bad = res.body.data.balanceMismatches.find((r) => String(r.id) === String(ghost._id));
+    assert.deepEqual([bad.stored, bad.ledger, bad.difference], [1485, 0, 1485]);
+    const esc = res.body.data.escrowMismatches.find((r) => String(r.id) === String(client._id));
+    assert.deepEqual([esc.stored, esc.expected], [0, 25]);
+  });
+
+  it('users list searches by name/email and shows wallet totals; user detail compares stored vs ledger', async () => {
+    const u = await makeUser({ balance: 12 });
+    const token = await signIn();
+    const list = await request(app).get(`/api/analystics/users?q=${u.email}`).set('Authorization', `Bearer ${token}`);
+    assert.equal(list.body.data.total, 1);
+    assert.equal(list.body.data.users[0].balance, 12);
+    const detail = await request(app).get(`/api/analystics/users/${u._id}`).set('Authorization', `Bearer ${token}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.body.data.wallet.matchesLedger, false);
+  });
+
+  it('admin emails are off, and server errors are recorded for the dashboard instead', async () => {
+    const admin = require(path.join(SRC, 'services/adminNotificationService'));
+    assert.equal((await admin.notifyNewUserRegistration({ name: 'x' })).skipped, true);
+    const { errorMiddleware } = require(path.join(SRC, 'utils/errorHandler'));
+    const ErrorLog = require(path.join(SRC, 'models/ErrorLog'));
+    const res = { status() { return this; }, json() { return this; } };
+    const err = new Error('boom in test');
+    await errorMiddleware(err, { method: 'GET', originalUrl: '/api/bookings/6b283a7a974bfd83575a9c07' }, res, () => {});
+    await errorMiddleware(err, { method: 'GET', originalUrl: '/api/bookings/6b283a7a974bfd83575a9c08' }, res, () => {});
+    const row = await ErrorLog.findOne({ message: 'boom in test' });
+    assert.equal(row.count, 2);
+    assert.equal(row.path, '/api/bookings/:id');
+  });
+});

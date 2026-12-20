@@ -1,0 +1,554 @@
+/**
+ * Analytics dashboard API (read-only). Mounted at /api/analystics.
+ *
+ * Sign-in is separate from user accounts: one owner email and a bcrypt password hash, both only in the
+ * server environment (DASHBOARD_ADMIN_EMAIL, DASHBOARD_ADMIN_PASSWORD_HASH). Nothing here changes data.
+ */
+const express = require('express');
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+const rateLimit = require('express-rate-limit');
+let bcrypt;
+try { bcrypt = require('bcrypt'); } catch { bcrypt = require('bcryptjs'); }
+
+const User = require('../models/User');
+const Booking = require('../models/Booking');
+const Project = require('../models/Project');
+const Transaction = require('../models/Transaction');
+const Settlement = require('../models/Settlement');
+const WithdrawalTransaction = require('../models/WithdrawalTransaction');
+const FundingTransaction = require('../models/FundingTransaction');
+const SolanaDeposit = require('../models/SolanaDeposit');
+const SwitchWallet = require('../models/SwitchWallet');
+const Message = require('../models/Message');
+const Review = require('../models/Review');
+const PostView = require('../models/PostView');
+const ErrorLog = require('../models/ErrorLog');
+const { catchAsync } = require('../utils/errorHandler');
+
+const router = express.Router();
+const AUDIENCE = 'myartelab-analytics';
+const TOKEN_HOURS = 12;
+const HELD_BOOKING_STATUSES = ['confirmed', 'in_progress', 'delivered', 'disputed'];
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const round6 = (n) => Math.round((Number(n) || 0) * 1e6) / 1e6;
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const oid = (id) => (mongoose.Types.ObjectId.isValid(id) ? new mongoose.Types.ObjectId(String(id)) : null);
+const fullName = (u) => (u ? [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || 'Unknown' : 'Deleted user');
+
+// ---------- Sign in ----------
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ success: false, error: 'Too many attempts. Try again in 15 minutes.' })
+});
+
+const safeEqual = (a, b) => {
+  const x = crypto.createHash('sha256').update(String(a)).digest();
+  const y = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(x, y);
+};
+
+router.post('/login', loginLimiter, catchAsync(async (req, res) => {
+  const ownerEmail = (process.env.DASHBOARD_ADMIN_EMAIL || '').trim().toLowerCase();
+  const hash = process.env.DASHBOARD_ADMIN_PASSWORD_HASH || '';
+  if (!ownerEmail || !hash || !process.env.JWT_SECRET) {
+    return res.status(503).json({ success: false, error: 'Dashboard sign-in is not set up on the server.' });
+  }
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
+  // Always run the hash check so a wrong email and a wrong password take the same time.
+  const passwordOk = await bcrypt.compare(password, hash);
+  if (!safeEqual(email, ownerEmail) || !passwordOk) {
+    console.warn(`[SECURITY] Failed analytics dashboard sign-in from IP: ${req.ip}`);
+    return res.status(401).json({ success: false, error: 'Wrong email or password.' });
+  }
+  const token = jwt.sign({ sub: 'dashboard-owner', email: ownerEmail }, process.env.JWT_SECRET, { audience: AUDIENCE, expiresIn: `${TOKEN_HOURS}h` });
+  res.json({ success: true, data: { token, email: ownerEmail, expiresIn: TOKEN_HOURS * 3600 } });
+}));
+
+const requireOwner = (req, res, next) => {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return res.status(401).json({ success: false, error: 'Sign in required.' });
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET, { audience: AUDIENCE });
+    const ownerEmail = (process.env.DASHBOARD_ADMIN_EMAIL || '').trim().toLowerCase();
+    if (payload.sub !== 'dashboard-owner' || !ownerEmail || payload.email !== ownerEmail) throw new Error('not owner');
+    res.set('Cache-Control', 'no-store');
+    next();
+  } catch {
+    return res.status(401).json({ success: false, error: 'Session expired. Sign in again.' });
+  }
+};
+
+router.use(requireOwner);
+router.get('/session', (req, res) => res.json({ success: true, data: { ok: true } }));
+
+// ---------- Helpers ----------
+
+const RANGES = { '7d': 7, '30d': 30, '90d': 90, '365d': 365 };
+function rangeOf(q) {
+  const key = RANGES[q] ? q : q === 'all' ? 'all' : '30d';
+  const now = new Date();
+  if (key === 'all') return { key, since: new Date(0), prevSince: new Date(0), now, days: null };
+  const days = RANGES[key];
+  const since = new Date(now.getTime() - days * 864e5);
+  return { key, since, prevSince: new Date(since.getTime() - days * 864e5), now, days };
+}
+
+const sumOf = async (Model, match, field) => {
+  const [r] = await Model.aggregate([{ $match: match }, { $group: { _id: null, total: { $sum: { $ifNull: [field, 0] } }, count: { $sum: 1 } } }]);
+  return { total: round6(r?.total), count: r?.count || 0 };
+};
+
+const countBy = async (Model, field, match = {}) => {
+  const rows = await Model.aggregate([{ $match: match }, { $group: { _id: `$${field}`, n: { $sum: 1 } } }]);
+  return Object.fromEntries(rows.map((r) => [r._id || 'unknown', r.n]));
+};
+
+/** Daily buckets (or monthly for a year / all time) for one dated value. */
+async function series(Model, match, dateField, valueExpr, range) {
+  const unit = range.key === '365d' || range.key === 'all' ? 'month' : 'day';
+  const fmt = unit === 'month' ? '%Y-%m' : '%Y-%m-%d';
+  const rows = await Model.aggregate([
+    { $match: { ...match, [dateField]: { $gte: range.since } } },
+    { $group: { _id: { $dateToString: { format: fmt, date: `$${dateField}` } }, v: { $sum: valueExpr } } },
+    { $sort: { _id: 1 } }
+  ]);
+  return rows.map((r) => ({ t: r._id, v: round2(r.v) }));
+}
+
+/** Platform revenue rows (10% booking/project fees on release + verification fees), each with a date. */
+const revenueSources = (since, until = new Date()) => ({
+  bookings: sumOf(Booking, { paymentStatus: 'released', $or: [{ fundsReleasedAt: { $gte: since, $lt: until } }, { fundsReleasedAt: null, updatedAt: { $gte: since, $lt: until } }] }, '$platformFee'),
+  projects: sumOf(Project, { paymentStatus: 'released', updatedAt: { $gte: since, $lt: until } }, '$platformFee'),
+  verification: sumOf(Transaction, { type: 'verification', status: 'completed', createdAt: { $gte: since, $lt: until } }, '$amount')
+});
+
+async function revenueBetween(since, until) {
+  const s = revenueSources(since, until);
+  const [b, p, v] = await Promise.all([s.bookings, s.projects, s.verification]);
+  return { total: round6(b.total + p.total + v.total), bookings: b.total, projects: p.total, verification: v.total };
+}
+
+// ---------- Overview ----------
+
+router.get('/overview', catchAsync(async (req, res) => {
+  const range = rangeOf(req.query.range);
+  const { since, prevSince, now } = range;
+  const inRange = { $gte: since };
+  const prevRange = { $gte: prevSince, $lt: since };
+
+  const [
+    usersTotal, usersByRole, newUsers, newUsersPrev, activeUsers, verifiedCreators, emailVerified, founders,
+    walletTotals, revenue, revenuePrev, gmv, gmvPrev, bookingsByStatus, bookingsNew, bookingsNewPrev, paymentsByStatus,
+    projectsByStatus, deposits, withdrawals, refunds, networkFees, legacyNetworkFees,
+    settlementsByStatus, platformFeesSent, withdrawalsByStatus, fundingByStatus,
+    postsAgg, postsNew, views, messages, reviewsAgg, errors24h, needsReview, disputesOpen
+  ] = await Promise.all([
+    User.countDocuments({}),
+    countBy(User, 'role'),
+    User.countDocuments({ createdAt: inRange }),
+    User.countDocuments({ createdAt: prevRange }),
+    User.countDocuments({ lastActive: inRange }),
+    User.countDocuments({ role: 'creator', isVerified: true }),
+    User.countDocuments({ isEmailVerified: true }),
+    User.countDocuments({ isFounder: true }),
+    User.aggregate([{ $group: { _id: null, balance: { $sum: { $ifNull: ['$wallet.balance', 0] } }, escrow: { $sum: { $ifNull: ['$wallet.pendingBalance', 0] } }, pendingWithdrawal: { $sum: { $ifNull: ['$wallet.pendingWithdrawal', 0] } }, earnings: { $sum: { $ifNull: ['$totalEarnings', 0] } } } }]),
+    revenueBetween(since, now),
+    revenueBetween(prevSince, since),
+    sumOf(Transaction, { type: 'payment', status: 'completed', createdAt: inRange }, '$amount'),
+    sumOf(Transaction, { type: 'payment', status: 'completed', createdAt: prevRange }, '$amount'),
+    countBy(Booking, 'status'),
+    Booking.countDocuments({ createdAt: inRange }),
+    Booking.countDocuments({ createdAt: prevRange }),
+    countBy(Booking, 'paymentStatus'),
+    countBy(Project, 'status'),
+    sumOf(Transaction, { type: { $in: ['deposit', 'onramp'] }, status: 'completed', currency: 'USDC', createdAt: inRange }, '$amount'),
+    sumOf(Transaction, { type: { $in: ['withdrawal', 'offramp'] }, status: 'completed', createdAt: inRange }, '$amount'),
+    sumOf(Transaction, { type: 'refund', status: 'completed', createdAt: inRange }, '$amount'),
+    sumOf(Transaction, { status: 'completed', networkFee: { $gt: 0 }, createdAt: inRange }, '$networkFee'),
+    sumOf(Transaction, { type: 'network_fee', status: 'completed', createdAt: inRange }, '$amount'),
+    countBy(Settlement, 'status'),
+    sumOf(Settlement, { status: 'completed', createdAt: inRange }, '$platformFee'),
+    countBy(WithdrawalTransaction, 'status'),
+    countBy(FundingTransaction, 'status'),
+    User.aggregate([{ $project: { n: { $size: { $ifNull: ['$services', []] } } } }, { $group: { _id: null, n: { $sum: '$n' }, creatorsPosting: { $sum: { $cond: [{ $gt: ['$n', 0] }, 1, 0] } } } }]),
+    User.aggregate([{ $unwind: '$services' }, { $match: { 'services.createdAt': inRange } }, { $count: 'n' }]),
+    PostView.countDocuments({ createdAt: inRange }),
+    Message.countDocuments({ createdAt: inRange }),
+    Review.aggregate([{ $group: { _id: null, n: { $sum: 1 }, avg: { $avg: '$rating' } } }]),
+    ErrorLog.aggregate([{ $match: { lastAt: { $gte: new Date(Date.now() - 864e5) } } }, { $group: { _id: null, n: { $sum: '$count' } } }]),
+    Transaction.countDocuments({ 'metadata.needsReview': true }),
+    Booking.countDocuments({ status: 'disputed' })
+  ]);
+
+  const [signupSeries, gmvSeries, bookingSeries, revenueBookingSeries, revenueVerificationSeries] = await Promise.all([
+    series(User, {}, 'createdAt', 1, range),
+    series(Transaction, { type: 'payment', status: 'completed' }, 'createdAt', '$amount', range),
+    series(Booking, {}, 'createdAt', 1, range),
+    series(Booking, { paymentStatus: 'released' }, 'fundsReleasedAt', '$platformFee', range),
+    series(Transaction, { type: 'verification', status: 'completed' }, 'createdAt', '$amount', range)
+  ]);
+  const revMap = new Map();
+  for (const r of [...revenueBookingSeries, ...revenueVerificationSeries]) revMap.set(r.t, round2((revMap.get(r.t) || 0) + r.v));
+  const revenueSeries = [...revMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([t, v]) => ({ t, v }));
+
+  const w = walletTotals[0] || {};
+  res.json({
+    success: true,
+    data: {
+      range: range.key,
+      unit: range.key === '365d' || range.key === 'all' ? 'month' : 'day',
+      users: {
+        total: usersTotal, creators: usersByRole.creator || 0, clients: usersByRole.client || 0, admins: usersByRole.admin || 0,
+        new: newUsers, newPrev: newUsersPrev, active: activeUsers, verifiedCreators, emailVerified, founders
+      },
+      money: {
+        revenue: revenue.total, revenuePrev: revenuePrev.total, revenueBreakdown: revenue,
+        platformFeesSentOnChain: platformFeesSent.total,
+        gmv: gmv.total, gmvPrev: gmvPrev.total, payments: gmv.count,
+        deposits: deposits.total, depositsCount: deposits.count,
+        withdrawals: withdrawals.total, withdrawalsCount: withdrawals.count,
+        refunds: refunds.total, refundsCount: refunds.count,
+        networkFeesPaidByUsers: round6(networkFees.total + legacyNetworkFees.total),
+        userBalances: round6(w.balance), escrowHeld: round6(w.escrow), pendingWithdrawals: round6(w.pendingWithdrawal), creatorEarnings: round6(w.earnings)
+      },
+      bookings: { byStatus: bookingsByStatus, byPayment: paymentsByStatus, new: bookingsNew, newPrev: bookingsNewPrev, disputesOpen },
+      projects: { byStatus: projectsByStatus },
+      content: {
+        posts: postsAgg[0]?.n || 0, creatorsPosting: postsAgg[0]?.creatorsPosting || 0, newPosts: postsNew[0]?.n || 0,
+        views, messages, reviews: reviewsAgg[0]?.n || 0, rating: reviewsAgg[0]?.avg ? round2(reviewsAgg[0].avg) : null
+      },
+      ops: {
+        settlements: settlementsByStatus, withdrawals: withdrawalsByStatus, funding: fundingByStatus,
+        errors24h: errors24h[0]?.n || 0, transactionsNeedingReview: needsReview
+      },
+      series: { signups: signupSeries, gmv: gmvSeries, revenue: revenueSeries, bookings: bookingSeries }
+    }
+  });
+}));
+
+// ---------- Users ----------
+
+const USER_LIST_FIELDS = 'firstName lastName email role avatar createdAt lastActive lastLogin isVerified isEmailVerified isActive isFounder authProvider countryCode location wallet.balance wallet.pendingBalance wallet.pendingWithdrawal totalEarnings completedBookings category';
+
+router.get('/users', catchAsync(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+  const match = {};
+  if (['creator', 'client', 'admin'].includes(req.query.role)) match.role = req.query.role;
+  if (req.query.filter === 'verified') match.isVerified = true;
+  if (req.query.filter === 'unverified_email') match.isEmailVerified = { $ne: true };
+  if (req.query.filter === 'with_balance') match['wallet.balance'] = { $gt: 0 };
+  if (req.query.filter === 'new') match.createdAt = { $gte: new Date(Date.now() - 7 * 864e5) };
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q) {
+    const rx = new RegExp(escapeRegex(q), 'i');
+    const or = [{ firstName: rx }, { lastName: rx }, { email: rx }];
+    if (oid(q)) or.push({ _id: oid(q) });
+    match.$or = or;
+  }
+  const SORTS = { newest: { createdAt: -1 }, oldest: { createdAt: 1 }, balance: { 'wallet.balance': -1 }, active: { lastActive: -1 }, earnings: { totalEarnings: -1 } };
+  const sort = SORTS[req.query.sort] || SORTS.newest;
+  const [rows, total] = await Promise.all([
+    User.find(match).select(USER_LIST_FIELDS + ' services').sort(sort).skip((page - 1) * limit).limit(limit).lean(),
+    User.countDocuments(match)
+  ]);
+  res.json({
+    success: true,
+    data: {
+      total, page, limit,
+      users: rows.map((u) => ({
+        id: u._id, name: fullName(u), email: u.email, role: u.role, avatar: u.avatar, createdAt: u.createdAt,
+        lastActive: u.lastActive || u.lastLogin || null, isVerified: !!u.isVerified, isEmailVerified: !!u.isEmailVerified,
+        isActive: u.isActive !== false, isFounder: !!u.isFounder, authProvider: u.authProvider || 'local',
+        country: u.location?.country || u.countryCode || '', posts: (u.services || []).length,
+        balance: round6(u.wallet?.balance), escrow: round6(u.wallet?.pendingBalance), pendingWithdrawal: round6(u.wallet?.pendingWithdrawal),
+        earnings: round6(u.totalEarnings), completedBookings: u.completedBookings || 0
+      }))
+    }
+  });
+}));
+
+router.get('/users/:id', catchAsync(async (req, res) => {
+  const id = oid(req.params.id);
+  if (!id) return res.status(404).json({ success: false, error: 'User not found' });
+  const u = await User.findById(id).select(USER_LIST_FIELDS + ' bio phoneNumber services.title services.createdAt rating verificationSubscription lastLogin seoSlug').lean();
+  if (!u) return res.status(404).json({ success: false, error: 'User not found' });
+  const ledgerService = require('../services/ledgerService');
+  const [ledger, bookings, transactions, withdrawals, deposits, wallet, settlements, messagesSent] = await Promise.all([
+    ledgerService.calculateAuthoritativeBalance(id),
+    Booking.find({ $or: [{ client: id }, { creator: id }] }).sort({ createdAt: -1 }).limit(30)
+      .select('bookingId serviceTitle amount networkFee platformFee creatorAmount status paymentStatus client creator createdAt').populate('client creator', 'firstName lastName email').lean(),
+    Transaction.find({ user: id }).sort({ createdAt: -1 }).limit(60).select('transactionId type amount networkFee currency status description reference createdAt metadata.needsReview').lean(),
+    WithdrawalTransaction.find({ user: id }).sort({ createdAt: -1 }).limit(20).select('reference amountUsdc networkFeeUsdc destinationAmount destinationCurrency status failureReason beneficiary.bankName createdAt').lean(),
+    FundingTransaction.find({ user: id }).sort({ createdAt: -1 }).limit(20).select('reference fiatAmount fiatCurrency quotedUsdcAmount status isCredited createdAt').lean(),
+    SwitchWallet.findOne({ user: id }).select('solanaAddress').lean(),
+    Settlement.find({ $or: [{ client: id }, { creator: id }] }).sort({ createdAt: -1 }).limit(20).select('kind amount creatorAmount platformFee networkFee status lastError createdAt').lean(),
+    Message.countDocuments({ senderId: id })
+  ]);
+  const stored = round6(u.wallet?.balance);
+  res.json({
+    success: true,
+    data: {
+      user: {
+        id: u._id, name: fullName(u), email: u.email, role: u.role, avatar: u.avatar, bio: u.bio, phone: u.phoneNumber,
+        createdAt: u.createdAt, lastActive: u.lastActive || null, lastLogin: u.lastLogin || null,
+        isVerified: !!u.isVerified, isEmailVerified: !!u.isEmailVerified, isActive: u.isActive !== false, isFounder: !!u.isFounder,
+        authProvider: u.authProvider || 'local', country: u.location?.country || u.countryCode || '', city: u.location?.city || '',
+        category: u.category, slug: u.seoSlug, rating: u.rating, verificationExpires: u.verificationSubscription?.expiresAt || null,
+        posts: (u.services || []).map((s) => ({ title: s.title, createdAt: s.createdAt })), messagesSent,
+        solanaAddress: wallet?.solanaAddress || null
+      },
+      wallet: {
+        balance: stored, escrow: round6(u.wallet?.pendingBalance), pendingWithdrawal: round6(u.wallet?.pendingWithdrawal), earnings: round6(u.totalEarnings),
+        ledgerBalance: ledger.calculatedBalance, ledgerCredits: ledger.totalCredits, ledgerDebits: ledger.totalDebits,
+        matchesLedger: Math.abs(round2(stored) - ledger.calculatedBalance) < 0.01
+      },
+      bookings: bookings.map((b) => ({
+        id: b._id, bookingId: b.bookingId, title: b.serviceTitle, amount: b.amount, networkFee: b.networkFee || 0, platformFee: b.platformFee,
+        status: b.status, paymentStatus: b.paymentStatus, createdAt: b.createdAt,
+        side: String(b.client?._id) === String(id) ? 'client' : 'creator',
+        other: String(b.client?._id) === String(id) ? fullName(b.creator) : fullName(b.client)
+      })),
+      transactions, withdrawals, deposits, settlements
+    }
+  });
+}));
+
+// ---------- Bookings ----------
+
+router.get('/bookings', catchAsync(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+  const match = {};
+  if (req.query.status) match.status = String(req.query.status);
+  if (req.query.payment) match.paymentStatus = String(req.query.payment);
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q) match.$or = [{ bookingId: new RegExp(escapeRegex(q), 'i') }, { serviceTitle: new RegExp(escapeRegex(q), 'i') }];
+  const [rows, total, totals] = await Promise.all([
+    Booking.find(match).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
+      .select('bookingId serviceTitle category amount networkFee platformFee creatorAmount status paymentStatus client creator createdAt endDate disputeReason fundsReleasedAt')
+      .populate('client creator', 'firstName lastName email').lean(),
+    Booking.countDocuments(match),
+    Booking.aggregate([{ $match: match }, { $group: { _id: null, amount: { $sum: '$amount' }, fees: { $sum: '$platformFee' } } }])
+  ]);
+  res.json({
+    success: true,
+    data: {
+      total, page, limit, sumAmount: round6(totals[0]?.amount), sumFees: round6(totals[0]?.fees),
+      bookings: rows.map((b) => ({
+        id: b._id, bookingId: b.bookingId, title: b.serviceTitle, category: b.category, amount: b.amount, networkFee: b.networkFee || 0,
+        platformFee: b.platformFee, creatorAmount: b.creatorAmount, status: b.status, paymentStatus: b.paymentStatus,
+        client: { id: b.client?._id, name: fullName(b.client), email: b.client?.email },
+        creator: { id: b.creator?._id, name: fullName(b.creator), email: b.creator?.email },
+        createdAt: b.createdAt, dueAt: b.endDate, releasedAt: b.fundsReleasedAt, disputeReason: b.disputeReason
+      }))
+    }
+  });
+}));
+
+// ---------- Money ----------
+
+router.get('/transactions', catchAsync(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 30));
+  const match = {};
+  if (req.query.type) match.type = String(req.query.type);
+  if (req.query.status) match.status = String(req.query.status);
+  if (req.query.review === '1') match['metadata.needsReview'] = true;
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q) match.$or = [{ transactionId: new RegExp(escapeRegex(q), 'i') }, { reference: new RegExp(escapeRegex(q), 'i') }];
+  const [rows, total, sum] = await Promise.all([
+    Transaction.find(match).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit)
+      .select('transactionId user type amount networkFee currency status description reference createdAt metadata.needsReview metadata.reviewReason')
+      .populate('user', 'firstName lastName email').lean(),
+    Transaction.countDocuments(match),
+    Transaction.aggregate([{ $match: match }, { $group: { _id: null, amount: { $sum: '$amount' }, fees: { $sum: { $ifNull: ['$networkFee', 0] } } } }])
+  ]);
+  res.json({
+    success: true,
+    data: {
+      total, page, limit, sumAmount: round6(sum[0]?.amount), sumNetworkFees: round6(sum[0]?.fees),
+      transactions: rows.map((t) => ({
+        id: t._id, transactionId: t.transactionId, type: t.type, amount: t.amount, networkFee: t.networkFee || 0, currency: t.currency,
+        status: t.status, description: t.description, reference: t.reference, createdAt: t.createdAt,
+        needsReview: !!t.metadata?.needsReview, reviewReason: t.metadata?.reviewReason,
+        user: { id: t.user?._id, name: fullName(t.user), email: t.user?.email }
+      }))
+    }
+  });
+}));
+
+router.get('/withdrawals', catchAsync(async (req, res) => {
+  const match = req.query.status ? { status: String(req.query.status) } : {};
+  const [bank, solana] = await Promise.all([
+    WithdrawalTransaction.find(match).sort({ createdAt: -1 }).limit(100)
+      .select('reference user amountUsdc networkFeeUsdc destinationAmount destinationCurrency payoutChannel status switchStatus failureReason beneficiary.bankName beneficiary.accountName createdAt completedAt')
+      .populate('user', 'firstName lastName email').lean(),
+    Transaction.find({ type: 'withdrawal', 'metadata.provider': 'switch_wallet', ...(req.query.status ? { status: String(req.query.status) } : {}) })
+      .sort({ createdAt: -1 }).limit(100).select('transactionId user amount networkFee status toAddress createdAt').populate('user', 'firstName lastName email').lean()
+  ]);
+  res.json({
+    success: true,
+    data: {
+      withdrawals: [
+        ...bank.map((w) => ({
+          id: w._id, kind: 'bank', reference: w.reference, amount: w.amountUsdc, networkFee: w.networkFeeUsdc || 0,
+          payout: w.destinationAmount ? `${Number(w.destinationAmount).toLocaleString('en-US')} ${w.destinationCurrency || ''}`.trim() : '',
+          destination: [w.beneficiary?.bankName, w.beneficiary?.accountName].filter(Boolean).join(' · '),
+          status: w.status, providerStatus: w.switchStatus, failureReason: w.failureReason, createdAt: w.createdAt,
+          user: { id: w.user?._id, name: fullName(w.user), email: w.user?.email }
+        })),
+        ...solana.map((t) => ({
+          id: t._id, kind: 'solana', reference: t.transactionId, amount: t.amount, networkFee: t.networkFee || 0, payout: `${t.amount} USDC`,
+          destination: t.toAddress ? `${t.toAddress.slice(0, 4)}…${t.toAddress.slice(-4)}` : '', status: t.status, createdAt: t.createdAt,
+          user: { id: t.user?._id, name: fullName(t.user), email: t.user?.email }
+        }))
+      ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    }
+  });
+}));
+
+router.get('/deposits', catchAsync(async (req, res) => {
+  const [fiat, chain] = await Promise.all([
+    FundingTransaction.find(req.query.status ? { status: String(req.query.status) } : {}).sort({ createdAt: -1 }).limit(100)
+      .select('reference user fiatAmount fiatCurrency quotedUsdcAmount channel status isCredited createdAt').populate('user', 'firstName lastName email').lean(),
+    SolanaDeposit.find({}).sort({ createdAt: -1 }).limit(100)
+      .select('signature user amountUsdc status isCredited fromAddress createdAt errorReason').populate('user', 'firstName lastName email').lean()
+  ]);
+  res.json({
+    success: true,
+    data: {
+      deposits: [
+        ...fiat.map((f) => ({
+          id: f._id, kind: 'bank', reference: f.reference, amount: f.quotedUsdcAmount, paid: f.fiatAmount ? `${Number(f.fiatAmount).toLocaleString('en-US')} ${f.fiatCurrency || ''}`.trim() : '',
+          status: f.status, credited: !!f.isCredited, createdAt: f.createdAt, user: { id: f.user?._id, name: fullName(f.user), email: f.user?.email }
+        })),
+        ...chain.map((d) => ({
+          id: d._id, kind: 'solana', reference: d.signature, amount: d.amountUsdc, paid: `${d.amountUsdc} USDC`,
+          status: d.status, credited: !!d.isCredited, note: d.errorReason, createdAt: d.createdAt, user: { id: d.user?._id, name: fullName(d.user), email: d.user?.email }
+        }))
+      ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    }
+  });
+}));
+
+router.get('/settlements', catchAsync(async (req, res) => {
+  const match = req.query.status ? { status: String(req.query.status) } : {};
+  const rows = await Settlement.find(match).sort({ createdAt: -1 }).limit(150)
+    .select('kind ref client creator amount creatorAmount platformFee networkFee status attempts lastError createdAt creatorTransfer feeTransfer')
+    .populate('client creator', 'firstName lastName email').lean();
+  res.json({
+    success: true,
+    data: {
+      settlements: rows.map((s) => ({
+        id: s._id, kind: s.kind, amount: s.amount, creatorAmount: s.creatorAmount, platformFee: s.platformFee, networkFee: s.networkFee || 0,
+        status: s.status, attempts: s.attempts, lastError: s.lastError, createdAt: s.createdAt,
+        creatorHash: s.creatorTransfer?.hash || null, feeHash: s.feeTransfer?.hash || null,
+        client: { id: s.client?._id, name: fullName(s.client) }, creator: { id: s.creator?._id, name: fullName(s.creator) }
+      }))
+    }
+  });
+}));
+
+// ---------- Activity (what the admin emails used to say) ----------
+
+router.get('/activity', catchAsync(async (req, res) => {
+  const limit = 80;
+  const [users, bookings, payments, disputes, withdrawals, deposits, verifications, releases] = await Promise.all([
+    User.find({}).sort({ createdAt: -1 }).limit(limit).select('firstName lastName email role createdAt').lean(),
+    Booking.find({}).sort({ createdAt: -1 }).limit(limit).select('bookingId serviceTitle amount client creator createdAt').populate('client creator', 'firstName lastName').lean(),
+    Transaction.find({ type: 'payment', status: 'completed' }).sort({ createdAt: -1 }).limit(limit).select('amount networkFee description user createdAt').populate('user', 'firstName lastName').lean(),
+    Booking.find({ disputedAt: { $ne: null } }).sort({ disputedAt: -1 }).limit(limit).select('bookingId serviceTitle disputeReason disputedAt client').populate('client', 'firstName lastName').lean(),
+    Transaction.find({ type: 'withdrawal' }).sort({ createdAt: -1 }).limit(limit).select('amount networkFee status user createdAt').populate('user', 'firstName lastName').lean(),
+    Transaction.find({ type: { $in: ['deposit', 'onramp'] }, status: 'completed' }).sort({ createdAt: -1 }).limit(limit).select('amount currency user createdAt').populate('user', 'firstName lastName').lean(),
+    Transaction.find({ type: 'verification', status: 'completed' }).sort({ createdAt: -1 }).limit(limit).select('amount user createdAt').populate('user', 'firstName lastName').lean(),
+    Booking.find({ paymentStatus: 'released' }).sort({ fundsReleasedAt: -1 }).limit(limit).select('bookingId serviceTitle amount platformFee fundsReleasedAt updatedAt creator').populate('creator', 'firstName lastName').lean()
+  ]);
+  const ev = [
+    ...users.map((u) => ({ kind: 'signup', at: u.createdAt, title: `${fullName(u)} joined`, detail: `${u.role === 'creator' ? 'Creator' : 'Client'} · ${u.email}`, userId: u._id })),
+    ...bookings.map((b) => ({ kind: 'booking', at: b.createdAt, title: `${fullName(b.client)} booked ${fullName(b.creator)}`, detail: `${b.serviceTitle} · ${b.amount} USDC`, bookingId: b.bookingId })),
+    ...payments.map((t) => ({ kind: 'payment', at: t.createdAt, title: `${fullName(t.user)} paid into escrow`, detail: `${round6(t.amount + (t.networkFee || 0))} USDC${t.networkFee ? ` (incl. ${t.networkFee} network fee)` : ''}`, userId: t.user?._id })),
+    ...releases.map((b) => ({ kind: 'release', at: b.fundsReleasedAt || b.updatedAt, title: `Payment released to ${fullName(b.creator)}`, detail: `${b.serviceTitle} · ${b.amount} USDC · MyArteLab fee ${b.platformFee} USDC`, bookingId: b.bookingId })),
+    ...disputes.map((b) => ({ kind: 'dispute', at: b.disputedAt, title: `${fullName(b.client)} opened a dispute`, detail: `${b.serviceTitle} · ${b.disputeReason || ''}`, bookingId: b.bookingId })),
+    ...withdrawals.map((t) => ({ kind: 'withdrawal', at: t.createdAt, title: `${fullName(t.user)} withdrew`, detail: `${t.amount} USDC · ${t.status}`, userId: t.user?._id })),
+    ...deposits.map((t) => ({ kind: 'deposit', at: t.createdAt, title: `${fullName(t.user)} added funds`, detail: `${t.amount} ${t.currency || 'USDC'}`, userId: t.user?._id })),
+    ...verifications.map((t) => ({ kind: 'verification', at: t.createdAt, title: `${fullName(t.user)} got verified`, detail: `${t.amount} USDC`, userId: t.user?._id }))
+  ].filter((e) => e.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 150);
+  res.json({ success: true, data: { events: ev } });
+}));
+
+// ---------- Health: anything that doesn't add up ----------
+
+router.get('/health', catchAsync(async (req, res) => {
+  const dayAgo = new Date(Date.now() - 864e5);
+  // Ledger per user in one pass: credits minus debits (each debit includes its own network fee).
+  const CREDIT = ['deposit', 'earning', 'bonus', 'onramp', 'refund', 'transfer_in'];
+  const DEBIT = ['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out', 'network_fee'];
+  const ledgerRows = await Transaction.aggregate([
+    { $match: { status: 'completed', $or: [{ currency: 'USDC' }, { currency: 'usdc' }, { currency: null }] } },
+    { $group: {
+      _id: '$user',
+      credits: { $sum: { $cond: [{ $in: ['$type', CREDIT] }, '$amount', 0] } },
+      debits: { $sum: { $cond: [{ $in: ['$type', DEBIT] }, { $add: ['$amount', { $ifNull: ['$networkFee', 0] }] }, 0] } }
+    } }
+  ]);
+  const ledgerByUser = new Map(ledgerRows.map((r) => [String(r._id), Math.max(0, round2(r.credits - r.debits))]));
+  const usersWithMoney = await User.find({ $or: [{ 'wallet.balance': { $ne: 0 } }, { _id: { $in: ledgerRows.map((r) => r._id) } }] })
+    .select('firstName lastName email wallet.balance wallet.pendingBalance').lean();
+  const balanceMismatches = usersWithMoney
+    .map((u) => ({ id: u._id, name: fullName(u), email: u.email, stored: round6(u.wallet?.balance), ledger: ledgerByUser.get(String(u._id)) ?? 0 }))
+    .filter((r) => Math.abs(round2(r.stored) - r.ledger) >= 0.01)
+    .map((r) => ({ ...r, difference: round6(r.stored - r.ledger) }))
+    .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
+
+  // Escrow held per client vs paid bookings/projects still in escrow.
+  const [heldBookings, heldProjects] = await Promise.all([
+    Booking.aggregate([{ $match: { paymentStatus: 'paid', status: { $in: HELD_BOOKING_STATUSES } } }, { $group: { _id: '$client', held: { $sum: { $add: ['$amount', { $ifNull: ['$networkFee', 0] }] } }, n: { $sum: 1 } } }]),
+    Project.aggregate([{ $match: { paymentStatus: 'paid', status: { $in: ['in_progress', 'delivered'] } } }, { $group: { _id: '$clientId', held: { $sum: { $add: [{ $ifNull: ['$acceptedAmount', 0] }, { $ifNull: ['$networkFee', 0] }] } }, n: { $sum: 1 } } }])
+  ]);
+  const expected = new Map();
+  for (const r of [...heldBookings, ...heldProjects]) expected.set(String(r._id), round6((expected.get(String(r._id)) || 0) + r.held));
+  const escrowUsers = await User.find({ $or: [{ 'wallet.pendingBalance': { $gt: 0 } }, { _id: { $in: [...expected.keys()].map(oid).filter(Boolean) } }] })
+    .select('firstName lastName email wallet.pendingBalance').lean();
+  const escrowMismatches = escrowUsers
+    .map((u) => ({ id: u._id, name: fullName(u), email: u.email, stored: round6(u.wallet?.pendingBalance), expected: expected.get(String(u._id)) || 0 }))
+    .filter((r) => Math.abs(r.stored - r.expected) >= 0.01)
+    .map((r) => ({ ...r, difference: round6(r.stored - r.expected) }));
+
+  const [negative, settlementsStuck, withdrawalsStuck, depositsStuck, reviewTx, disputes, errors] = await Promise.all([
+    User.find({ $or: [{ 'wallet.balance': { $lt: 0 } }, { 'wallet.pendingBalance': { $lt: 0 } }, { 'wallet.pendingWithdrawal': { $lt: 0 } }] }).select('firstName lastName email wallet').lean(),
+    Settlement.find({ $or: [{ status: { $in: ['failed', 'needs_review'] } }, { status: { $in: ['pending', 'processing', 'creator_sent'] }, createdAt: { $lt: dayAgo } }] })
+      .select('kind amount platformFee status attempts lastError createdAt client').populate('client', 'firstName lastName').lean(),
+    WithdrawalTransaction.find({ status: { $in: ['reserved', 'processing'] }, createdAt: { $lt: dayAgo } }).select('reference amountUsdc status switchStatus createdAt user').populate('user', 'firstName lastName email').lean(),
+    FundingTransaction.find({ status: 'completed', isCredited: { $ne: true } }).select('reference quotedUsdcAmount status createdAt user').populate('user', 'firstName lastName email').lean(),
+    Transaction.find({ 'metadata.needsReview': true }).select('transactionId type amount status metadata.reviewReason createdAt user').populate('user', 'firstName lastName email').lean(),
+    Booking.find({ status: 'disputed' }).select('bookingId serviceTitle amount disputeReason disputedAt client creator').populate('client creator', 'firstName lastName').lean(),
+    ErrorLog.find({}).sort({ lastAt: -1 }).limit(100).lean()
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      balanceMismatches,
+      escrowMismatches,
+      negativeBalances: negative.map((u) => ({ id: u._id, name: fullName(u), email: u.email, balance: u.wallet?.balance, escrow: u.wallet?.pendingBalance, pendingWithdrawal: u.wallet?.pendingWithdrawal })),
+      settlements: settlementsStuck.map((s) => ({ id: s._id, kind: s.kind, amount: s.amount, platformFee: s.platformFee, status: s.status, attempts: s.attempts, lastError: s.lastError, createdAt: s.createdAt, client: fullName(s.client) })),
+      withdrawalsStuck: withdrawalsStuck.map((w) => ({ id: w._id, reference: w.reference, amount: w.amountUsdc, status: w.status, providerStatus: w.switchStatus, createdAt: w.createdAt, user: { id: w.user?._id, name: fullName(w.user), email: w.user?.email } })),
+      depositsNotCredited: depositsStuck.map((d) => ({ id: d._id, reference: d.reference, amount: d.quotedUsdcAmount, createdAt: d.createdAt, user: { id: d.user?._id, name: fullName(d.user), email: d.user?.email } })),
+      transactionsNeedingReview: reviewTx.map((t) => ({ id: t._id, transactionId: t.transactionId, type: t.type, amount: t.amount, status: t.status, reason: t.metadata?.reviewReason, createdAt: t.createdAt, user: { id: t.user?._id, name: fullName(t.user), email: t.user?.email } })),
+      disputes: disputes.map((b) => ({ id: b._id, bookingId: b.bookingId, title: b.serviceTitle, amount: b.amount, reason: b.disputeReason, at: b.disputedAt, client: fullName(b.client), creator: fullName(b.creator) })),
+      errors: errors.map((e) => ({ id: e._id, message: e.message, method: e.method, path: e.path, statusCode: e.statusCode, count: e.count, firstAt: e.firstAt, lastAt: e.lastAt, stack: e.stack }))
+    }
+  });
+}));
+
+module.exports = router;

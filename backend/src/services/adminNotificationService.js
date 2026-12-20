@@ -752,4 +752,13 @@ class AdminNotificationService {
   }
 }
 
-module.exports = new AdminNotificationService();
+const adminNotificationService = new AdminNotificationService();
+
+// Admin emails are switched off: everything they reported (sign-ups, bookings, payments, disputes, withdrawals,
+// fees, daily summaries) is tracked in the analytics dashboard instead. Callers keep working; nothing is sent.
+for (const name of ['notifyNewUserRegistration', 'notifyNewBooking', 'notifyPaymentReceived', 'notifyWithdrawal',
+  'sendDailySummary', 'notifyAccumulatedFees', 'notifyFeeWithdrawn', 'notifyNewDispute']) {
+  adminNotificationService[name] = async () => ({ skipped: true, reason: 'tracked in the analytics dashboard' });
+}
+
+module.exports = adminNotificationService;

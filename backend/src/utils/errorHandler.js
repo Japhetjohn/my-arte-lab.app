@@ -48,30 +48,27 @@ const errorMiddleware = async (err, req, res, next) => {
   const statusCode = err.statusCode || err.status || 500;
   const isClientError = statusCode >= 400 && statusCode < 500;
 
-  // Send email notification for critical unexpected errors in production (exclude normal 4xx client errors)
-  if (process.env.NODE_ENV === 'production' && !isClientError) {
-    const shouldNotify =
-      !err.isOperational || // Unexpected errors
-      statusCode >= 500 || // Server errors
-      err.name === 'MongoError' || // Database errors
-      err.message?.includes('payment') || // Payment-related system errors
-      err.message?.includes('wallet') || // Wallet-related system errors
-      err.message?.includes('escrow'); // Escrow-related system errors
-
-    if (shouldNotify) {
-      try {
-        const emailService = require('../services/emailService');
-        await emailService.sendErrorNotification({
-          error: err,
-          req,
-          additionalInfo: {
-            environment: process.env.NODE_ENV,
-            timestamp: new Date().toISOString()
-          }
-        });
-      } catch (emailError) {
-        console.error('Failed to send error notification:', emailError.message);
-      }
+  // Server errors are recorded for the analytics dashboard (grouped by route and message), not emailed.
+  if (!isClientError) {
+    try {
+      const ErrorLog = require('../models/ErrorLog');
+      const crypto = require('crypto');
+      const path = String(req?.originalUrl || req?.url || '').split('?')[0]
+        .replace(/[0-9a-f]{24}/gi, ':id').replace(/\b[0-9a-f-]{36}\b/gi, ':uuid').slice(0, 200);
+      const message = String(err.message || 'Unknown error').slice(0, 500);
+      const key = crypto.createHash('sha1').update(`${req?.method}|${path}|${message}`).digest('hex');
+      const now = new Date();
+      await ErrorLog.updateOne(
+        { key },
+        {
+          $inc: { count: 1 },
+          $set: { lastAt: now, statusCode, name: err.name, stack: String(err.stack || '').slice(0, 4000), ...(req?.user?._id ? { lastUser: req.user._id } : {}) },
+          $setOnInsert: { key, message, method: req?.method, path, firstAt: now }
+        },
+        { upsert: true }
+      );
+    } catch (logError) {
+      console.error('Failed to record server error:', logError.message);
     }
   }
 

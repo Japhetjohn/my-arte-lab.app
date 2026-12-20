@@ -45,6 +45,7 @@ const projectRoutes = require('./routes/projects');
 const messagesRoutes = require('./routes/messagesRoutes');
 const blockRoutes = require('./routes/blockRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const dashboardRoutes = require('./routes/dashboardRoutes');
 const verificationRoutes = require('./routes/verificationRoutes');
 const User = require('./models/User');
 
@@ -332,6 +333,8 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/messages', messagesRoutes);
 app.use('/api/blocks', blockRoutes);
 app.use('/api/admin', adminLimiter, verifyAdminAuth, adminRoutes);
+// Owner analytics dashboard (read-only; own sign-in, see routes/dashboardRoutes.js).
+app.use('/api/analystics', dashboardRoutes);
 app.use('/api/verification', verificationRoutes);
 
 app.get('/api', (req, res) => {
