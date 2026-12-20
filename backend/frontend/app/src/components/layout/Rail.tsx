@@ -14,7 +14,7 @@ import { SidebarNav } from './Sidebar';
  */
 
 export const RAIL_HEADING_CLASS =
-  'text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-gray-400';
+  'text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-[#71767b]';
 
 interface RailSectionProps {
   title?: string;
@@ -51,11 +51,11 @@ export function RailSection({ title, action, children, className }: RailSectionP
 export function RailStat({ label, value, emphasis = false }: { label: string; value: ReactNode; emphasis?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <span className="text-sm text-gray-500 dark:text-gray-400">{label}</span>
+      <span className="text-sm text-gray-500 dark:text-[#71767b]">{label}</span>
       <span
         className={cn(
           'text-sm tabular-nums text-right',
-          emphasis ? 'font-semibold text-gray-900 dark:text-gray-100' : 'font-medium text-gray-800 dark:text-gray-200'
+          emphasis ? 'font-semibold text-gray-900 dark:text-[#e7e9ea]' : 'font-medium text-gray-800 dark:text-[#e7e9ea]'
         )}
       >
         {value}
@@ -66,7 +66,7 @@ export function RailStat({ label, value, emphasis = false }: { label: string; va
 
 /** Short explanatory copy. */
 export function RailText({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn('text-sm leading-relaxed text-gray-600 dark:text-gray-400', className)}>{children}</p>;
+  return <p className={cn('text-sm leading-relaxed text-gray-600 dark:text-[#71767b]', className)}>{children}</p>;
 }
 
 /** Plain list of short points (no icons). */
@@ -74,7 +74,7 @@ export function RailList({ items }: { items: string[] }) {
   return (
     <ul className="space-y-2">
       {items.map((item) => (
-        <li key={item} className="text-sm leading-snug text-gray-600 dark:text-gray-400">
+        <li key={item} className="text-sm leading-snug text-gray-600 dark:text-[#71767b]">
           {item}
         </li>
       ))}
@@ -95,13 +95,13 @@ export function RailLink({ href, children }: { href: string; children: ReactNode
 export function RailAvatar({ src, name, size = 36 }: { src?: string; name?: string; size?: number }) {
   return (
     <span
-      className="rounded-full overflow-hidden bg-gray-100 dark:bg-white/10 flex items-center justify-center shrink-0"
+      className="rounded-full overflow-hidden bg-gray-100 dark:bg-[#26292d] flex items-center justify-center shrink-0"
       style={{ width: size, height: size }}
     >
       {src ? (
         <img src={getAvatarUrl(src)} alt="" className="w-full h-full object-cover" />
       ) : (
-        <span className="text-gray-600 dark:text-gray-300 font-semibold" style={{ fontSize: Math.round(size * 0.4) }}>
+        <span className="text-gray-600 dark:text-[#e7e9ea] font-semibold" style={{ fontSize: Math.round(size * 0.4) }}>
           {(name || '?').trim().charAt(0).toUpperCase()}
         </span>
       )}

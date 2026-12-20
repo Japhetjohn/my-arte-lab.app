@@ -38,7 +38,7 @@ export function MobileWallet({
   };
 
   return (
-    <section aria-label="Wallet" className="max-w-xl mx-auto px-1 pt-2 pb-10 flex flex-col gap-8 text-gray-900 dark:text-gray-100">
+    <section aria-label="Wallet" className="max-w-xl mx-auto px-1 pt-2 pb-10 flex flex-col gap-8 text-gray-900 dark:text-[#e7e9ea]">
       <WalletBalanceSummary
         availableBalance={availableBalance}
         firstName={firstName}

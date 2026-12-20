@@ -99,7 +99,7 @@ export function ImageUploader({
 
   return (
     <div className={cn('transition-all', className)} data-testid="image-uploader">
-      <p className="text-[14px] text-gray-500 dark:text-gray-400">
+      <p className="text-[14px] text-gray-500 dark:text-[#71767b]">
         {images.length} of {maxImages} photos
       </p>
 
@@ -126,7 +126,7 @@ export function ImageUploader({
           }}
           className={cn(
             'mt-3 rounded-[18px] py-9 px-6 text-center cursor-pointer flex flex-col items-center justify-center outline-none transition-colors',
-            isDragging ? 'bg-purple-50 dark:bg-purple-950/40' : 'bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.06]'
+            isDragging ? 'bg-purple-50 dark:bg-purple-950/40' : 'bg-black/[0.04] dark:bg-[#202327] hover:bg-black/[0.06] dark:hover:bg-[#26292d]'
           )}
         >
           <input
@@ -142,18 +142,18 @@ export function ImageUploader({
               }
             }}
           />
-          <span className="w-12 h-12 rounded-full bg-white dark:bg-white/10 text-[#9747FF] flex items-center justify-center">
+          <span className="w-12 h-12 rounded-full bg-white dark:bg-[#26292d] text-[#9747FF] flex items-center justify-center">
             <ImageIcon className="w-6 h-6" />
           </span>
-          <p className="mt-3 text-[16px] font-medium text-[#111827] dark:text-gray-100">Add photos</p>
-          <p className="mt-1 text-[14px] text-gray-500 dark:text-gray-400">JPG, PNG or WEBP, up to {maxSizeMB} MB</p>
+          <p className="mt-3 text-[16px] font-medium text-[#111827] dark:text-[#e7e9ea]">Add photos</p>
+          <p className="mt-1 text-[14px] text-gray-500 dark:text-[#71767b]">JPG, PNG or WEBP, up to {maxSizeMB} MB</p>
         </div>
       )}
 
       {images.length > 0 && (
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 mt-4">
           {images.map((item, index) => (
-            <div key={item.id} className="relative aspect-square rounded-[14px] overflow-hidden bg-black/[0.04]">
+            <div key={item.id} className="relative aspect-square rounded-[14px] overflow-hidden bg-black/[0.04] dark:bg-[#202327]">
               <img src={item.url} alt={`Photo ${index + 1}`} className="w-full h-full object-cover" />
               <button
                 type="button"

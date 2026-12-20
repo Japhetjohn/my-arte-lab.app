@@ -23,7 +23,7 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
 
   if (count === 1) {
     return (
-      <div className="mt-3 rounded-[18px] overflow-hidden bg-gray-100 dark:bg-white/[0.04]">
+      <div className="mt-3 rounded-[18px] overflow-hidden bg-gray-100 dark:bg-[#16181c]">
         <button type="button" onClick={() => setViewing(0)} className="block w-full cursor-zoom-in" aria-label="Open photo">
           <img src={getImageUrl(images[0])} alt={alt} className="w-full h-auto max-h-[560px] object-cover" loading="lazy" />
         </button>
@@ -51,7 +51,7 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
 
   return (
     <div className="mt-3" data-testid="post-gallery">
-      <div className="group relative rounded-[18px] overflow-hidden bg-gray-100 dark:bg-white/[0.04]">
+      <div className="group relative rounded-[18px] overflow-hidden bg-gray-100 dark:bg-[#16181c]">
         <div
           ref={trackRef}
           onScroll={onScroll}
@@ -100,7 +100,7 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
         {images.map((_, i) => (
           <span
             key={i}
-            className={cn('h-1.5 rounded-full transition-all duration-200', i === index ? 'w-4 bg-[#9747FF]' : 'w-1.5 bg-gray-300 dark:bg-gray-600')}
+            className={cn('h-1.5 rounded-full transition-all duration-200', i === index ? 'w-4 bg-[#9747FF]' : 'w-1.5 bg-gray-300 dark:bg-[#333639]')}
           />
         ))}
       </div>

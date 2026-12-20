@@ -40,8 +40,8 @@ const TIMINGS: Array<[string, string]> = [
 
 const FIELD = 'h-[52px] text-[16px]';
 const SELECT =
-  'w-full h-[52px] px-4 bg-black/[0.04] dark:bg-white/[0.06] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:outline-none cursor-pointer';
-const LABEL = 'block text-[13px] text-gray-500 dark:text-gray-400';
+  'w-full h-[52px] px-4 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none cursor-pointer';
+const LABEL = 'block text-[13px] text-gray-500 dark:text-[#71767b]';
 
 /** Post an opportunity: a full page on phones, a popup on desktop, the button at the bottom. */
 export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportunityModalProps) {

@@ -45,6 +45,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         root.classList.remove('dark');
         root.style.colorScheme = 'light';
       }
+      // Phone status bar follows the theme: black in dark (like X), brand purple in light.
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolvedIsDark ? '#000000' : '#9842FD');
     };
 
     applyTheme(theme);

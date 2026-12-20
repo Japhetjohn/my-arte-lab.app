@@ -321,7 +321,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#121212] text-gray-900 dark:text-gray-100 transition-colors duration-150">
+    <div className="min-h-screen bg-gray-50 dark:bg-black text-gray-900 dark:text-[#e7e9ea] transition-colors duration-150">
       {/* One minimal header on every page (menu, name, avatar). No bottom bar: navigation lives in the side menu. */}
       <UnreadContext.Provider value={{ messages: unreadMessages, notifications: unreadNotifications }}>
         <div className="pt-[env(safe-area-inset-top)]">

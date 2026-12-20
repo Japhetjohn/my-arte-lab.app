@@ -108,7 +108,7 @@ export function LikeButton({
       aria-pressed={liked}
       className={cn(
         'inline-flex items-center gap-1.5 min-h-[36px] cursor-pointer select-none transition-colors',
-        liked ? 'text-[#9747FF]' : 'text-gray-500 dark:text-gray-400 hover:text-[#9747FF]',
+        liked ? 'text-[#9747FF]' : 'text-gray-500 dark:text-[#71767b] hover:text-[#9747FF]',
         className,
       )}
     >
@@ -235,20 +235,20 @@ export function CommentsSection({ serviceId, onCommentsCountChange, className }:
           <div className="flex-1 min-w-0">
             <p className="flex items-center gap-1 min-w-0 text-[15px] leading-tight">
               {c.userProfile ? (
-                <a href={c.userProfile} className="font-semibold text-[#111827] dark:text-gray-100 truncate hover:underline">{c.userName || 'Member'}</a>
+                <a href={c.userProfile} className="font-semibold text-[#111827] dark:text-[#e7e9ea] truncate hover:underline">{c.userName || 'Member'}</a>
               ) : (
-                <span className="font-semibold text-[#111827] dark:text-gray-100 truncate">{c.userName || 'Member'}</span>
+                <span className="font-semibold text-[#111827] dark:text-[#e7e9ea] truncate">{c.userName || 'Member'}</span>
               )}
               {c.isVerified && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" showTooltip={false} />}
-              <span className="shrink-0 text-gray-500 dark:text-gray-400 font-normal">· {shortTime(c.createdAt)}</span>
+              <span className="shrink-0 text-gray-500 dark:text-[#71767b] font-normal">· {shortTime(c.createdAt)}</span>
             </p>
-            <p className="mt-1 text-[15px] leading-[1.5] text-[#111827] dark:text-gray-200 whitespace-pre-line break-words">
+            <p className="mt-1 text-[15px] leading-[1.5] text-[#111827] dark:text-[#e7e9ea] whitespace-pre-line break-words">
               {withMentions(c.text)}
             </p>
             <button
               type="button"
               onClick={() => startReply(c, topId)}
-              className="mt-1 min-h-[32px] text-[14px] font-medium text-gray-500 dark:text-gray-400 hover:text-[#9747FF] cursor-pointer"
+              className="mt-1 min-h-[32px] text-[14px] font-medium text-gray-500 dark:text-[#71767b] hover:text-[#9747FF] cursor-pointer"
             >
               Reply
             </button>
@@ -273,9 +273,9 @@ export function CommentsSection({ serviceId, onCommentsCountChange, className }:
     <div className={cn('w-full', className)} data-testid="comments">
       <form onSubmit={submit}>
         {replyTo && (
-          <p className="mb-2 flex items-center gap-2 text-[14px] text-gray-500 dark:text-gray-400" data-testid="replying-to">
+          <p className="mb-2 flex items-center gap-2 text-[14px] text-gray-500 dark:text-[#71767b]" data-testid="replying-to">
             <span className="truncate">
-              Replying to <span className="font-medium text-[#111827] dark:text-gray-100">{replyTo.name}</span>
+              Replying to <span className="font-medium text-[#111827] dark:text-[#e7e9ea]">{replyTo.name}</span>
             </span>
             <button
               type="button"
@@ -289,7 +289,7 @@ export function CommentsSection({ serviceId, onCommentsCountChange, className }:
         )}
         <div className="flex items-end gap-2.5">
           <Initial src={user?.avatar} name={user?.firstName || user?.name} size={36} />
-          <div className="flex-1 min-w-0 flex items-end gap-1 rounded-[22px] bg-gray-100 dark:bg-white/[0.06] pl-4 pr-1 py-1">
+          <div className="flex-1 min-w-0 flex items-end gap-1 rounded-[22px] bg-gray-100 dark:bg-[#202327] pl-4 pr-1 py-1">
             <textarea
               ref={inputRef}
               value={text}
@@ -305,7 +305,7 @@ export function CommentsSection({ serviceId, onCommentsCountChange, className }:
               aria-label={replyTo ? 'Write a reply' : 'Add a comment'}
               rows={1}
               maxLength={1000}
-              className="flex-1 min-w-0 resize-none bg-transparent border-0 py-[7px] text-[16px] leading-[22px] text-[#111827] dark:text-gray-100 placeholder:text-gray-500 outline-none focus:outline-none focus-visible:outline-none"
+              className="flex-1 min-w-0 resize-none bg-transparent border-0 py-[7px] text-[16px] leading-[22px] text-[#111827] dark:text-[#e7e9ea] placeholder:text-gray-500 outline-none focus:outline-none focus-visible:outline-none dark:placeholder:text-[#71767b]"
             />
             <button
               type="submit"
@@ -329,14 +329,14 @@ export function CommentsSection({ serviceId, onCommentsCountChange, className }:
           <Spinner size="sm" variant="primary" />
         </div>
       ) : loadError ? (
-        <p className="py-5 text-[15px] text-gray-500 dark:text-gray-400">
+        <p className="py-5 text-[15px] text-gray-500 dark:text-[#71767b]">
           Couldn't load comments.{' '}
           <button type="button" onClick={load} className="text-[#9747FF] font-medium cursor-pointer">
             Try again
           </button>
         </p>
       ) : comments.length === 0 ? (
-        <p className="py-5 text-[15px] text-gray-500 dark:text-gray-400">No comments yet</p>
+        <p className="py-5 text-[15px] text-gray-500 dark:text-[#71767b]">No comments yet</p>
       ) : (
         <ul className="mt-5 flex flex-col gap-5">{comments.map((c) => renderComment(c, c._id || '', false))}</ul>
       )}

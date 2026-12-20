@@ -25,7 +25,7 @@ interface CreatorProfileProps {
   isOwnProfile?: boolean;
 }
 
-const LABEL = 'block text-[13px] text-gray-500 dark:text-gray-400';
+const LABEL = 'block text-[13px] text-gray-500 dark:text-[#71767b]';
 const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(CATEGORIES);
 
 const toCategories = (c: unknown): string[] => (Array.isArray(c) ? c : c ? [String(c)] : []).filter(Boolean);
@@ -49,7 +49,7 @@ function IconAction({
   testId?: string;
 }) {
   const cls =
-    'flex flex-col items-center justify-center gap-1.5 min-h-[76px] rounded-[12px] text-[14px] text-[#111827] dark:text-gray-100 hover:bg-[#9747FF]/[0.06] active:bg-[#9747FF]/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
+    'flex flex-col items-center justify-center gap-1.5 min-h-[76px] rounded-[12px] text-[14px] text-[#111827] dark:text-[#e7e9ea] hover:bg-[#9747FF]/[0.06] active:bg-[#9747FF]/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
   const inner = (
     <>
       <span className="w-8 h-8 flex items-center justify-center text-[#9747FF]">{icon}</span>
@@ -338,7 +338,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
   if (loadError) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
-        <p className="text-[15px] text-gray-500 dark:text-gray-400">We couldn't load this profile.</p>
+        <p className="text-[15px] text-gray-500 dark:text-[#71767b]">We couldn't load this profile.</p>
         <button type="button" onClick={() => routeId && fetchCreatorData(routeId)} className={cn(SECONDARY_BUTTON, 'mt-4 w-auto px-6 h-[44px]')}>
           Try again
         </button>
@@ -375,11 +375,11 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           {/* Who they are */}
           <section className="flex flex-col items-center text-center pt-4" data-testid="profile-header">
             <div className="relative">
-              <span className="w-[88px] h-[88px] rounded-full overflow-hidden bg-gray-200/70 dark:bg-gray-800 flex items-center justify-center">
+              <span className="w-[88px] h-[88px] rounded-full overflow-hidden bg-gray-200/70 dark:bg-[#16181c] flex items-center justify-center">
                 {creator.avatar ? (
                   <img src={getAvatarUrl(creator.avatar)} alt="" className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-[30px] font-semibold text-gray-600 dark:text-gray-300">{creatorDisplayName[0]?.toUpperCase()}</span>
+                  <span className="text-[30px] font-semibold text-gray-600 dark:text-[#e7e9ea]">{creatorDisplayName[0]?.toUpperCase()}</span>
                 )}
               </span>
               {isOwner && (
@@ -389,7 +389,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isUploading}
                     aria-label="Change photo"
-                    className="absolute -bottom-1 -right-1 w-[36px] h-[36px] rounded-full bg-[#9747FF] text-white flex items-center justify-center border-[3px] border-gray-50 dark:border-[#121212] hover:bg-[#8534f0] cursor-pointer disabled:opacity-60"
+                    className="absolute -bottom-1 -right-1 w-[36px] h-[36px] rounded-full bg-[#9747FF] text-white flex items-center justify-center border-[3px] border-gray-50 dark:border-black hover:bg-[#8534f0] cursor-pointer disabled:opacity-60"
                   >
                     {isUploading ? <Spinner size="xs" variant="white" /> : <Camera size={16} color="currentColor" variant="Linear" />}
                   </button>
@@ -407,18 +407,18 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               )}
             </div>
 
-            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-gray-50 flex items-center justify-center gap-1.5 leading-tight">
+            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-center justify-center gap-1.5 leading-tight">
               <span>{creatorDisplayName}</span>
               {isVerifiedLive && <VerifiedBadge size="lg" expiresAt={creator.verificationSubscription?.expiresAt} showTooltip={false} />}
             </h1>
-            {categoryText && <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">{categoryText}</p>}
+            {categoryText && <p className="mt-1 text-[15px] text-gray-500 dark:text-[#71767b]">{categoryText}</p>}
 
             {(ratingCount > 0 || locationText) && (
-              <p className="mt-2 flex items-center justify-center flex-wrap gap-x-3 gap-y-1 text-[14px] text-gray-500 dark:text-gray-400">
+              <p className="mt-2 flex items-center justify-center flex-wrap gap-x-3 gap-y-1 text-[14px] text-gray-500 dark:text-[#71767b]">
                 {ratingCount > 0 && (
                   <span className="inline-flex items-center gap-1" data-testid="profile-rating">
                     <Star1 size={16} color="currentColor" variant="Bold" className="text-amber-400" />
-                    <span className="font-medium text-[#111827] dark:text-gray-100">{ratingAverage.toFixed(1)}</span>
+                    <span className="font-medium text-[#111827] dark:text-[#e7e9ea]">{ratingAverage.toFixed(1)}</span>
                     <span>({ratingCount})</span>
                   </span>
                 )}
@@ -432,13 +432,13 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
             )}
 
             {creator.bio && (
-              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-line break-words">{creator.bio}</p>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-gray-600 dark:text-[#e7e9ea] whitespace-pre-line break-words">{creator.bio}</p>
             )}
 
             {(creator.skills || []).length > 0 && (
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {(creator.skills || []).map((skill) => (
-                  <span key={skill} className="h-[30px] px-3 inline-flex items-center rounded-full border border-[#d5d8dd] dark:border-[#2f3032] text-[13px] text-[#111827] dark:text-gray-200">
+                  <span key={skill} className="h-[30px] px-3 inline-flex items-center rounded-full border border-[#d5d8dd] dark:border-[#2f3336] text-[13px] text-[#111827] dark:text-[#e7e9ea]">
                     {skill}
                   </span>
                 ))}
@@ -491,14 +491,14 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           {/* Work */}
           <section className="pt-8">
             <div className="flex items-baseline justify-between pb-2">
-              <h2 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50 pb-2">Work</h2>
-              {posts.length > 0 && <span className="text-[13px] text-gray-500 dark:text-gray-400">{posts.length}</span>}
+              <h2 className="text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea] pb-2">Work</h2>
+              {posts.length > 0 && <span className="text-[13px] text-gray-500 dark:text-[#71767b]">{posts.length}</span>}
             </div>
             {isLoadingPosts ? (
               <PostSkeleton count={2} className="mt-4" />
             ) : posts.length === 0 ? (
               <div className="py-12 flex flex-col items-center text-center" data-testid="profile-empty">
-                <p className="text-[15px] text-gray-500 dark:text-gray-400">No posts yet</p>
+                <p className="text-[15px] text-gray-500 dark:text-[#71767b]">No posts yet</p>
                 {isOwner && (
                   <a href="/home" className={cn(SECONDARY_BUTTON, 'mt-4 w-auto px-6 h-[44px]')}>
                     Create a post
@@ -548,7 +548,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                         'h-[36px] px-3.5 rounded-full border text-[14px] cursor-pointer transition-colors',
                         on
                           ? 'bg-[#9747FF] border-[#9747FF] text-white'
-                          : 'border-[#d5d8dd] dark:border-[#2f3032] text-[#111827] dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/[0.04]'
+                          : 'border-[#d5d8dd] dark:border-[#2f3336] text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-50 dark:hover:bg-white/[0.04]'
                       )}
                     >
                       {label}
@@ -568,7 +568,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               onChange={(e) => setProfileForm((p) => ({ ...p, bio: e.target.value }))}
               maxLength={500}
               rows={4}
-              className="w-full px-4 py-3 bg-black/[0.04] dark:bg-white/[0.06] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:outline-none resize-none"
+              className="w-full px-4 py-3 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none resize-none"
             />
           </label>
           <label>
@@ -606,8 +606,8 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           <span className="w-[88px] h-[88px] rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center">
             <Verify size={40} color="currentColor" variant="Bold" />
           </span>
-          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-gray-50">Get verified</p>
-          <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-gray-400">
+          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-[#e7e9ea]">Get verified</p>
+          <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b]">
             A purple badge on your profile and more visibility. 1 USDC a month from your wallet.
           </p>
         </div>

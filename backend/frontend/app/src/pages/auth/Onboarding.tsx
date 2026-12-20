@@ -87,7 +87,7 @@ export function Onboarding() {
     <AuthLayout minimal title="Set up your profile" subtitle="A few details so we can show you the right work.">
       <form onSubmit={handleSubmit} className={AUTH_FORM_CLASS} noValidate data-testid="onboarding">
         {/* Account type: the same switch as sign-up */}
-        <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[14px]">
+        <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[14px] dark:bg-[#202327]">
           {([
             ['client', 'Client (hire talent)'],
             ['creator', 'Creator (get booked)'],
@@ -100,7 +100,7 @@ export function Onboarding() {
               onClick={() => { setRole(value); setError(''); }}
               className={cn(
                 'h-[48px] px-[8px] rounded-[11px] text-[14px] leading-[1.25] text-center transition-all cursor-pointer',
-                role === value ? 'bg-white text-gray-900 font-semibold shadow-sm' : 'text-gray-500 font-medium hover:text-gray-800'
+                role === value ? 'bg-white text-gray-900 font-semibold shadow-sm dark:bg-black dark:text-[#e7e9ea]' : 'text-gray-500 font-medium hover:text-gray-800 dark:text-[#71767b] dark:hover:text-[#e7e9ea]'
               )}
             >
               {label}
@@ -126,7 +126,7 @@ export function Onboarding() {
                     onClick={() => toggleField(cat.id)}
                     className={cn(
                       'min-h-[40px] px-[14px] rounded-full text-[14px] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
-                      on ? 'bg-[#9747FF] text-white font-medium' : 'bg-black/[0.04] text-gray-700 hover:bg-black/[0.07]'
+                      on ? 'bg-[#9747FF] text-white font-medium' : 'bg-black/[0.04] text-gray-700 hover:bg-black/[0.07] dark:bg-[#202327] dark:text-[#e7e9ea] dark:hover:bg-[#26292d]'
                     )}
                   >
                     {cat.name}

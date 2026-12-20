@@ -29,12 +29,12 @@ export function AppHeader({ desktopSidebar = true }: { desktopSidebar?: boolean 
             aria-label={hasUnread ? 'Open menu (new activity)' : 'Open menu'}
             data-testid="mobile-menu-trigger"
             className={cn(
-              'relative w-[44px] h-[44px] -ml-[10px] flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
+              'relative w-[44px] h-[44px] -ml-[10px] flex items-center justify-center rounded-full text-gray-800 dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40',
               desktopSidebar && 'lg:hidden'
             )}
           >
             <PanelLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
-            {hasUnread && <span className="absolute top-[10px] right-[9px] w-2 h-2 rounded-full bg-[#9747FF] ring-2 ring-gray-50 dark:ring-[#121212]" aria-hidden="true" />}
+            {hasUnread && <span className="absolute top-[10px] right-[9px] w-2 h-2 rounded-full bg-[#9747FF] ring-2 ring-gray-50 dark:ring-black" aria-hidden="true" />}
           </button>
           <a href="/home" aria-label="MyArteLab home" className={cn('h-[44px] inline-flex items-center outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded', desktopSidebar && 'lg:pl-3')}>
             <Wordmark className="block text-[20px] lg:text-[22px]" />
@@ -47,12 +47,12 @@ export function AppHeader({ desktopSidebar = true }: { desktopSidebar?: boolean 
             aria-label="Profile & Settings"
             className="w-[44px] h-[44px] -mr-[4px] flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
           >
-            <img src={getAvatarUrl(user.avatar)} alt="" className="w-[36px] h-[36px] rounded-full object-cover border border-gray-200 dark:border-gray-700" />
+            <img src={getAvatarUrl(user.avatar)} alt="" className="w-[36px] h-[36px] rounded-full object-cover border border-gray-200 dark:border-[#2f3336]" />
           </a>
         )}
 
         <Drawer open={open} onOpenChange={setOpen} direction="left">
-          <DrawerContent className="data-[vaul-drawer-direction=left]:w-[288px] data-[vaul-drawer-direction=left]:max-w-[85vw] data-[vaul-drawer-direction=left]:sm:max-w-[288px] data-[vaul-drawer-direction=left]:border-r-0 h-full rounded-none bg-white dark:bg-[#18191a] shadow-xl pt-[env(safe-area-inset-top)] pb-[max(16px,env(safe-area-inset-bottom))]">
+          <DrawerContent className="data-[vaul-drawer-direction=left]:w-[288px] data-[vaul-drawer-direction=left]:max-w-[85vw] data-[vaul-drawer-direction=left]:sm:max-w-[288px] data-[vaul-drawer-direction=left]:border-r-0 h-full rounded-none bg-white dark:bg-black shadow-xl pt-[env(safe-area-inset-top)] pb-[max(16px,env(safe-area-inset-bottom))]">
             <DrawerTitle className="sr-only">Menu</DrawerTitle>
             <DrawerDescription className="sr-only">Go to another page</DrawerDescription>
             <div className="px-7 pt-6 pb-8">

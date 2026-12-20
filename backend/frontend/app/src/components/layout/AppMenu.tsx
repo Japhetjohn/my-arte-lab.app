@@ -11,7 +11,7 @@ import { useUnread } from './unread';
  */
 const ROW =
   'w-full flex items-center gap-4 h-12 px-3 text-[16px] leading-none text-left transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-[10px] cursor-pointer';
-const IDLE = 'text-[#414651] dark:text-gray-300 hover:text-[#9747FF]';
+const IDLE = 'text-[#414651] dark:text-[#e7e9ea] hover:text-[#9747FF]';
 const ACTIVE = 'text-[#9747FF] font-semibold';
 
 function Row({

@@ -376,7 +376,6 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         done({
           tone: 'success',
           title: 'Payment released',
-          line: `Released to ${otherFirst}’s wallet. Track it in History.`,
         });
       } else {
         done({ tone: 'success', title: 'Approved' });
@@ -406,7 +405,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
   if (error || !booking) {
     return (
       <div className="max-w-xl mx-auto py-16 px-4 text-center">
-        <p className="text-[16px] text-[#4b5563] dark:text-gray-300">Booking not found</p>
+        <p className="text-[16px] text-[#4b5563] dark:text-[#e7e9ea]">Booking not found</p>
         <a href="/bookings" className={cn(SECONDARY_BUTTON, 'mt-6')}>
           Back to bookings
         </a>
@@ -554,14 +553,14 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           <a
             href="/bookings"
             aria-label="Back to bookings"
-            className="w-[44px] h-[44px] -ml-[10px] flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06]"
+            className="w-[44px] h-[44px] -ml-[10px] flex items-center justify-center rounded-full text-gray-800 dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/[0.06]"
           >
             <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
           </a>
 
           {/* ID and status */}
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="text-[14px] text-gray-500 dark:text-gray-400 truncate">#{ref}</span>
+            <span className="text-[14px] text-gray-500 dark:text-[#71767b] truncate">#{ref}</span>
             <StatusDot tone={view.tone} label={view.label} />
           </div>
 
@@ -575,8 +574,8 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               <Avatar src={other?.avatar ? getAvatarUrl(other.avatar) : undefined} name={other?.name} size={64} />
             )}
             <div className="min-w-0">
-              <h1 className="text-[22px] leading-[1.25] font-semibold text-[#111827] dark:text-gray-50 break-words">{booking.serviceTitle}</h1>
-              <p className="mt-1 flex items-center gap-1 text-[14px] text-gray-500 dark:text-gray-400 min-w-0">
+              <h1 className="text-[22px] leading-[1.25] font-semibold text-[#111827] dark:text-[#e7e9ea] break-words">{booking.serviceTitle}</h1>
+              <p className="mt-1 flex items-center gap-1 text-[14px] text-gray-500 dark:text-[#71767b] min-w-0">
                 <span className="truncate">
                   {booking.category ? `${formatCategory(booking.category)} · ` : ''}
                   {other?.name || (role === 'creator' ? 'Client' : 'Creator')}
@@ -606,7 +605,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               value={ref}
               chevron={false}
               onClick={() => copyId(ref)}
-              trailing={<Copy size={18} color="currentColor" variant="Linear" className="shrink-0 text-gray-500" />}
+              trailing={<Copy size={18} color="currentColor" variant="Linear" className="shrink-0 text-gray-500 dark:text-[#71767b]" />}
             />
             <MenuRow icon={DocumentText} label="Brief" onClick={() => setPanel('brief')} testId="row-brief" />
             {submissions.length > 0 && (
@@ -644,22 +643,22 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
 
       <ActionScreen open={panel === 'brief'} onClose={() => setPanel(null)} title="Brief">
         <div className="flex flex-col gap-7 text-[15px]">
-          <p className="whitespace-pre-wrap leading-relaxed text-[#111827] dark:text-gray-100">{booking.serviceDescription || 'No brief added.'}</p>
+          <p className="whitespace-pre-wrap leading-relaxed text-[#111827] dark:text-[#e7e9ea]">{booking.serviceDescription || 'No brief added.'}</p>
           {booking.metadata?.notes && (
             <div>
-              <p className="text-[13px] text-gray-500 dark:text-gray-400">Notes</p>
-              <p className="mt-1 whitespace-pre-wrap text-[#111827] dark:text-gray-100">{booking.metadata.notes}</p>
+              <p className="text-[13px] text-gray-500 dark:text-[#71767b]">Notes</p>
+              <p className="mt-1 whitespace-pre-wrap text-[#111827] dark:text-[#e7e9ea]">{booking.metadata.notes}</p>
             </div>
           )}
           {deliverables.length > 0 && (
             <div>
-              <p className="text-[13px] text-gray-500 dark:text-gray-400">Deliverables</p>
+              <p className="text-[13px] text-gray-500 dark:text-[#71767b]">Deliverables</p>
               <ul className="mt-2 flex flex-col gap-3">
                 {deliverables.map((d) => (
                   <li key={d.id}>
-                    <p className="font-medium text-[#111827] dark:text-gray-100">{d.title}</p>
+                    <p className="font-medium text-[#111827] dark:text-[#e7e9ea]">{d.title}</p>
                     {(d.format || d.description) && (
-                      <p className="text-[14px] text-gray-500 dark:text-gray-400">{[d.format, d.description].filter(Boolean).join(' · ')}</p>
+                      <p className="text-[14px] text-gray-500 dark:text-[#71767b]">{[d.format, d.description].filter(Boolean).join(' · ')}</p>
                     )}
                   </li>
                 ))}
@@ -668,7 +667,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           )}
           {referenceImages.length > 0 && (
             <div>
-              <p className="text-[13px] text-gray-500 dark:text-gray-400">References</p>
+              <p className="text-[13px] text-gray-500 dark:text-[#71767b]">References</p>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {referenceImages.map((img, i) => (
                   <button
@@ -676,7 +675,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                     type="button"
                     onClick={() => setPreviewImageUrl(getImageUrl(img))}
                     aria-label={`View reference ${i + 1}`}
-                    className="aspect-square overflow-hidden rounded-[10px] bg-gray-100 dark:bg-gray-800 cursor-pointer"
+                    className="aspect-square overflow-hidden rounded-[10px] bg-gray-100 dark:bg-[#16181c] cursor-pointer"
                   >
                     <img src={getImageUrl(img)} alt="" className="w-full h-full object-cover" />
                   </button>
@@ -695,11 +694,11 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             const named = sub.title && !['Delivery', 'Deliverable Submitted'].includes(sub.title);
             return (
               <div key={sub.id || idx}>
-                <p className="text-[13px] text-gray-500 dark:text-gray-400">
+                <p className="text-[13px] text-gray-500 dark:text-[#71767b]">
                   Version {sub.version || submissions.length - idx} · {shortDate(sub.uploadedAt)}
                 </p>
-                {named && <p className="mt-1 text-[16px] font-semibold text-[#111827] dark:text-gray-100">{sub.title}</p>}
-                {sub.description && <p className="mt-1 text-[15px] whitespace-pre-wrap text-[#111827] dark:text-gray-200">{sub.description}</p>}
+                {named && <p className="mt-1 text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">{sub.title}</p>}
+                {sub.description && <p className="mt-1 text-[15px] whitespace-pre-wrap text-[#111827] dark:text-[#e7e9ea]">{sub.description}</p>}
                 {(files.length > 0 || links.length > 0) && (
                   <div className="mt-2 flex flex-col">
                     {links.map((link, l) => (
@@ -717,14 +716,14 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
       </ActionScreen>
 
       <ActionScreen open={panel === 'changes'} onClose={() => setPanel(null)} title="Changes requested">
-        <p className="text-[13px] text-gray-500 dark:text-gray-400">{latestRevision ? shortDate(latestRevision.requestedAt) : ''}</p>
-        <p className="mt-1 text-[15px] whitespace-pre-wrap leading-relaxed text-[#111827] dark:text-gray-100">{latestRevision?.notes}</p>
+        <p className="text-[13px] text-gray-500 dark:text-[#71767b]">{latestRevision ? shortDate(latestRevision.requestedAt) : ''}</p>
+        <p className="mt-1 text-[15px] whitespace-pre-wrap leading-relaxed text-[#111827] dark:text-[#e7e9ea]">{latestRevision?.notes}</p>
       </ActionScreen>
 
       <ActionScreen open={panel === 'payment'} onClose={() => setPanel(null)} title="Payment">
         <div className="flex flex-col items-center text-center pt-2 pb-6">
-          <p className="text-[36px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.total, cur)}</p>
-          <p className="mt-2 text-[15px] font-medium text-gray-600 dark:text-gray-300">{escrow.label}</p>
+          <p className="text-[36px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea]">{formatMoney(breakdown.total, cur)}</p>
+          <p className="mt-2 text-[15px] font-medium text-gray-600 dark:text-[#e7e9ea]">{escrow.label}</p>
         </div>
         <div className="text-[15px]">
           {/* Clients pay the price only. The platform's share comes out of the creator's payout when the booking completes. */}
@@ -737,24 +736,24 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             : [['You pay', formatMoney(breakdown.total, cur)]]
           ).map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3 min-h-[48px]">
-              <span className="text-gray-500 dark:text-gray-400">{k}</span>
-              <span className="font-medium text-[#111827] dark:text-gray-100">{v}</span>
+              <span className="text-gray-500 dark:text-[#71767b]">{k}</span>
+              <span className="font-medium text-[#111827] dark:text-[#e7e9ea]">{v}</span>
             </div>
           ))}
         </div>
         {transactions.length > 0 && (
           <div className="mt-6">
-            <p className="text-[13px] text-gray-500 dark:text-gray-400">Transactions</p>
+            <p className="text-[13px] text-gray-500 dark:text-[#71767b]">Transactions</p>
             <div className="mt-1">
               {transactions.map((t) => (
                 <div key={t.transactionId} className="flex items-center justify-between gap-3 min-h-[56px]">
                   <span className="min-w-0">
-                    <span className="block text-[15px] text-[#111827] dark:text-gray-100">{TRANSACTION_LABEL[t.type] || formatCategory(t.type)}</span>
-                    <span className="block text-[13px] text-gray-500 dark:text-gray-400">
+                    <span className="block text-[15px] text-[#111827] dark:text-[#e7e9ea]">{TRANSACTION_LABEL[t.type] || formatCategory(t.type)}</span>
+                    <span className="block text-[13px] text-gray-500 dark:text-[#71767b]">
                       {formatCategory(t.status)} · {shortDate(t.completedAt || t.createdAt)}
                     </span>
                   </span>
-                  <span className="text-[15px] font-semibold tabular-nums text-[#111827] dark:text-gray-100 whitespace-nowrap">{formatMoney(t.amount, t.currency)}</span>
+                  <span className="text-[15px] font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea] whitespace-nowrap">{formatMoney(t.amount, t.currency)}</span>
                 </div>
               ))}
             </div>
@@ -772,7 +771,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               <Star key={s} className={cn('w-7 h-7', s <= (booking.review?.rating || 0) ? 'fill-amber-400 text-amber-400' : 'text-gray-300 dark:text-gray-700')} />
             ))}
           </div>
-          {booking.review?.comment && <p className="mt-4 text-[15px] text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{booking.review.comment}</p>}
+          {booking.review?.comment && <p className="mt-4 text-[15px] text-gray-700 dark:text-[#e7e9ea] whitespace-pre-wrap">{booking.review.comment}</p>}
         </div>
       </ActionScreen>
 
@@ -803,12 +802,12 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         }
       >
         <div className="flex flex-col items-center text-center pt-4 pb-6">
-          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.total, cur)}</p>
-          <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">Held until you approve the work.</p>
+          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea]">{formatMoney(breakdown.total, cur)}</p>
+          <p className="mt-3 text-[15px] text-gray-500 dark:text-[#71767b]">Held until you approve the work.</p>
         </div>
         <div className="text-[15px]">
           <div className="flex items-center justify-between gap-3 min-h-[48px]">
-            <span className="text-gray-500 dark:text-gray-400">Your balance</span>
+            <span className="text-gray-500 dark:text-[#71767b]">Your balance</span>
             <span className="font-medium" aria-live="polite">
               {isLoadingWallet ? 'Checking…' : walletAvailableBalance !== null ? formatMoney(walletAvailableBalance, cur) : 'Unavailable'}
             </span>
@@ -819,7 +818,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             You need {formatMoney(Math.round((booking.amount - (walletAvailableBalance || 0)) * 100) / 100, cur)} more.
           </p>
         )}
-        {walletCheckFailed && !isLoadingWallet && <p className="mt-4 text-[14px] text-gray-500 dark:text-gray-400">Balance unavailable. It's checked again when you pay.</p>}
+        {walletCheckFailed && !isLoadingWallet && <p className="mt-4 text-[14px] text-gray-500 dark:text-[#71767b]">Balance unavailable. It's checked again when you pay.</p>}
         {fundingError && <ErrorLine>{fundingError}</ErrorLine>}
       </ActionScreen>
 
@@ -835,7 +834,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           </button>
         }
       >
-        <p className="text-[15px] text-gray-500 dark:text-gray-400">Upload your files to Google Drive or Dropbox, then paste the share link.</p>
+        <p className="text-[15px] text-gray-500 dark:text-[#71767b]">Upload your files to Google Drive or Dropbox, then paste the share link.</p>
         <div className="mt-6 flex flex-col gap-6">
           <Input
             variant="line"
@@ -890,8 +889,8 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
       >
         {booking.status === 'delivered' && (
           <div className="flex flex-col items-center text-center pt-2 pb-6" data-testid="release-breakdown">
-            <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(breakdown.total, cur)}</p>
-            <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">
+            <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea]">{formatMoney(breakdown.total, cur)}</p>
+            <p className="mt-3 text-[15px] text-gray-500 dark:text-[#71767b]">
               To {otherFirst}. This can't be undone.
             </p>
           </div>
@@ -936,13 +935,13 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               value={counterAmount}
               onChange={(e) => setCounterAmount(e.target.value)}
               aria-label={`Your price in ${cur}`}
-              className="w-[180px] bg-transparent text-center text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="w-[180px] bg-transparent text-center text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
-            <span className="text-[18px] font-medium text-gray-500">{cur}</span>
+            <span className="text-[18px] font-medium text-gray-500 dark:text-[#71767b]">{cur}</span>
           </div>
-          <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">Was {formatMoney(booking.amount, cur)}</p>
+          <p className="mt-3 text-[15px] text-gray-500 dark:text-[#71767b]">Was {formatMoney(booking.amount, cur)}</p>
           {Number(counterAmount) > 0 && (
-            <p className="mt-1 text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
+            <p className="mt-1 text-[14px] text-gray-500 dark:text-[#71767b]" aria-live="polite">
               You receive {formatMoney(Math.round(Number(counterAmount) * (100 - breakdown.rate)) / 100, cur)}
             </p>
           )}
@@ -979,7 +978,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           </button>
         }
       >
-        <p className="text-[15px] text-gray-500 dark:text-gray-400">Nothing was charged. This can't be undone.</p>
+        <p className="text-[15px] text-gray-500 dark:text-[#71767b]">Nothing was charged. This can't be undone.</p>
         <Textarea variant="line" rows={3} placeholder="Reason (optional)" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} className={cn(LINE_FIELD, 'mt-4 resize-none')} aria-label="Reason" />
         {actionError && <ErrorLine>{actionError}</ErrorLine>}
       </ActionScreen>

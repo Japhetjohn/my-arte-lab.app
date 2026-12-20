@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
  */
 
 export function Bone({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  return <span aria-hidden="true" style={style} className={cn('block bg-gray-200/80 dark:bg-white/[0.07] rounded-full animate-pulse motion-reduce:animate-none', className)} />;
+  return <span aria-hidden="true" style={style} className={cn('block bg-gray-200/80 dark:bg-[#202327] rounded-full animate-pulse motion-reduce:animate-none', className)} />;
 }
 
 function Busy({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {

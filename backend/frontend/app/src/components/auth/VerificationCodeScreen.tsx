@@ -171,8 +171,8 @@ export function VerificationCodeScreen({
   const isComplete = code.join('').length === 6;
 
   return (
-    <div className="min-h-[100dvh] w-full bg-white sm:bg-gray-50 flex flex-col justify-between sm:justify-center sm:items-center sm:p-6 transition-colors">
-      <div className="w-full sm:max-w-md bg-white sm:rounded-3xl sm:shadow-sm sm:border sm:border-gray-100 flex flex-col flex-1 sm:flex-initial min-h-[100dvh] sm:min-h-[620px] justify-between p-6 sm:p-10">
+    <div className="min-h-[100dvh] w-full bg-white sm:bg-gray-50 flex flex-col justify-between sm:justify-center sm:items-center sm:p-6 transition-colors dark:bg-black dark:sm:bg-[#16181c]">
+      <div className="w-full sm:max-w-md bg-white sm:rounded-3xl sm:shadow-sm sm:border sm:border-gray-100 flex flex-col flex-1 sm:flex-initial min-h-[100dvh] sm:min-h-[620px] justify-between p-6 sm:p-10 dark:bg-black dark:sm:border-[#2f3336]">
         {/* Top Header Section */}
         <div>
           {/* Back button if supported */}
@@ -180,7 +180,7 @@ export function VerificationCodeScreen({
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center min-h-[44px] text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors mb-2 cursor-pointer -ml-1 group"
+              className="inline-flex items-center min-h-[44px] text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors mb-2 cursor-pointer -ml-1 group dark:text-[#71767b] dark:hover:text-[#e7e9ea]"
               aria-label="Go back"
             >
               <ArrowLeft className="w-4 h-4 mr-1.5 transition-transform group-hover:-translate-x-0.5" />
@@ -205,9 +205,9 @@ export function VerificationCodeScreen({
           </h1>
 
           {/* Subheading / Email */}
-          <p className="text-sm sm:text-base text-gray-600 font-normal mt-2.5 break-all text-center sm:text-left">
+          <p className="text-sm sm:text-base text-gray-600 font-normal mt-2.5 break-all text-center sm:text-left dark:text-[#71767b]">
             {subheadingPrefix}
-            <span className="text-gray-900 font-semibold">{email || 'your email'}</span>
+            <span className="text-gray-900 font-semibold dark:text-[#e7e9ea]">{email || 'your email'}</span>
           </p>
 
           {/* Verification Code Inputs (6 boxes in a horizontal row) */}

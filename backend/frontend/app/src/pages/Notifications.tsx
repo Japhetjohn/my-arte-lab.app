@@ -176,7 +176,7 @@ export function Notifications() {
   const tabBtn = (active: boolean) =>
     cn(
       'h-[40px] px-4 rounded-full text-[15px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
-      active ? 'bg-[#9747FF] text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
+      active ? 'bg-[#9747FF] text-white' : 'text-gray-600 dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/[0.06]'
     );
 
   return (
@@ -189,7 +189,7 @@ export function Notifications() {
         <section aria-label="Notifications" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto px-1 lg:px-0 pb-16 flex flex-col">
           {/* Title + one action */}
           <div className="flex items-center justify-between gap-3 pt-2 min-h-[40px]">
-            <h1 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50 lg:text-[30px] lg:font-normal">Notifications</h1>
+            <h1 className="text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea] lg:text-[30px] lg:font-normal">Notifications</h1>
             {unreadCount > 0 ? (
               <button type="button" onClick={markAllAsRead} className="h-[40px] px-1 text-[15px] font-medium text-[#9747FF] cursor-pointer">
                 Read all
@@ -201,7 +201,7 @@ export function Notifications() {
                   setClearError('');
                   setIsClearOpen(true);
                 }}
-                className="h-[40px] px-1 text-[15px] font-medium text-gray-500 dark:text-gray-400 cursor-pointer"
+                className="h-[40px] px-1 text-[15px] font-medium text-gray-500 dark:text-[#71767b] cursor-pointer"
               >
                 Clear
               </button>
@@ -224,7 +224,7 @@ export function Notifications() {
               <RowListSkeleton className="mt-4" />
             ) : loadFailed && notifications.length === 0 ? (
               <div className="py-20 text-center" role="alert">
-                <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">Couldn't load notifications</p>
+                <p className="text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">Couldn't load notifications</p>
                 <button type="button" onClick={fetchNotifications} className="mt-3 text-[15px] font-medium text-[#9747FF] cursor-pointer">
                   Try again
                 </button>
@@ -234,14 +234,14 @@ export function Notifications() {
                 <span className="w-16 h-16 rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center">
                   <BellIcon size={28} color="currentColor" variant="Linear" />
                 </span>
-                <p className="mt-4 text-[16px] font-semibold text-[#111827] dark:text-gray-100">
+                <p className="mt-4 text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">
                   {tab === 'unread' && notifications.length > 0 ? "You're all caught up" : 'No notifications yet'}
                 </p>
               </div>
             ) : (
               groups.map(([group, items]) => (
                 <div key={group} className="mt-7 first:mt-4">
-                  <h2 className="text-[15px] font-medium text-gray-500 dark:text-gray-400">{group}</h2>
+                  <h2 className="text-[15px] font-medium text-gray-500 dark:text-[#71767b]">{group}</h2>
                   <ul className="mt-2 flex flex-col gap-3">
                     {items.map((n) => {
                       const [I, tone] = iconFor(n.type);
@@ -262,15 +262,15 @@ export function Notifications() {
                             )}
                             <span className="flex-1 min-w-0">
                               <span className="flex items-start justify-between gap-3">
-                                <span className={cn('text-[17px] leading-snug text-[#111827] dark:text-gray-100 line-clamp-2', n.read ? 'font-medium' : 'font-semibold')}>
+                                <span className={cn('text-[17px] leading-snug text-[#111827] dark:text-[#e7e9ea] line-clamp-2', n.read ? 'font-medium' : 'font-semibold')}>
                                   {n.title}
                                 </span>
                                 <span className="flex items-center gap-1.5 shrink-0 pt-0.5">
-                                  <span className="text-[14px] text-gray-500 dark:text-gray-400">{timeLabel(n.createdAt)}</span>
+                                  <span className="text-[14px] text-gray-500 dark:text-[#71767b]">{timeLabel(n.createdAt)}</span>
                                   {!n.read && <span className="w-2.5 h-2.5 rounded-full bg-[#9747FF]" aria-label="Unread" />}
                                 </span>
                               </span>
-                              {n.message && <span className="mt-1 block text-[15px] leading-normal text-gray-500 dark:text-gray-400 line-clamp-2">{n.message}</span>}
+                              {n.message && <span className="mt-1 block text-[15px] leading-normal text-gray-500 dark:text-[#71767b] line-clamp-2">{n.message}</span>}
                             </span>
                           </button>
                         </li>
@@ -300,7 +300,7 @@ export function Notifications() {
           </button>
         }
       >
-        <p className="text-[15px] text-gray-500 dark:text-gray-400">This removes all your notifications. It can’t be undone.</p>
+        <p className="text-[15px] text-gray-500 dark:text-[#71767b]">This removes all your notifications. It can’t be undone.</p>
         {clearError && <ErrorLine>{clearError}</ErrorLine>}
       </ActionScreen>
     </div>

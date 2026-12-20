@@ -64,7 +64,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     return (
       <div className="space-y-2">
         {label && (
-          <label htmlFor={props.id} className="block text-[15px] leading-[1.3] font-semibold text-gray-800">
+          <label htmlFor={props.id} className="block text-[15px] leading-[1.3] font-semibold text-gray-800 dark:text-[#e7e9ea]">
             {label}
           </label>
         )}
@@ -115,7 +115,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         {showStrength && password.length > 0 && (
           <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-500">Password strength:</span>
+              <span className="text-gray-500 dark:text-[#71767b]">Password strength:</span>
               <span className={cn(
                 'font-medium',
                 getStrength() <= 40 ? 'text-red-500' :
@@ -124,7 +124,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
                 {getStrengthLabel()}
               </span>
             </div>
-            <div className="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
+            <div className="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden dark:bg-[#2f3336]">
               <div
                 className={cn('h-full transition-all duration-300', getStrengthColor())}
                 style={{ width: `${getStrength()}%` }}

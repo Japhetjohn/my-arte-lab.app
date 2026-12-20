@@ -68,11 +68,11 @@ export function Wallet() {
   if (isInitialLoad && walletError && totalBalanceUSD === 0) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
-        <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mb-3">
+        <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mb-3 dark:bg-red-500/10">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-gray-900 mb-1">Unable to load wallet</h2>
-        <p className="text-sm text-gray-500 max-w-sm mb-4">{walletError}</p>
+        <h2 className="text-lg font-bold text-gray-900 mb-1 dark:text-[#e7e9ea]">Unable to load wallet</h2>
+        <p className="text-sm text-gray-500 max-w-sm mb-4 dark:text-[#71767b]">{walletError}</p>
         <button
           type="button"
           onClick={() => {

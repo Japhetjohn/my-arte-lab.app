@@ -52,8 +52,8 @@ function StatusBadge({ tone }: { tone: TxTone }) {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 min-h-[48px] py-2">
-      <span className="text-gray-500 dark:text-gray-400 shrink-0">{label}</span>
-      <span className="min-w-0 text-right text-gray-900 dark:text-gray-100 font-medium">{children}</span>
+      <span className="text-gray-500 dark:text-[#71767b] shrink-0">{label}</span>
+      <span className="min-w-0 text-right text-gray-900 dark:text-[#e7e9ea] font-medium">{children}</span>
     </div>
   );
 }
@@ -161,21 +161,21 @@ export function TransactionDetailsModal({
 
   // Same sheet layout as Add funds / Withdraw: title row, big amount, a few rows. No borders, no dividers.
   const content = (
-    <div className="flex flex-col h-full max-h-[100dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-gray-100">
-      <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-[#1a1b1c]">
+    <div className="flex flex-col h-full max-h-[100dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-[#e7e9ea]">
+      <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-black">
         <div className="flex items-center gap-2">
           {isMobile && (
-            <button type="button" onClick={onClose} aria-label="Back" className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer">
+            <button type="button" onClick={onClose} aria-label="Back" className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center text-gray-800 dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer">
               <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
             </button>
           )}
-          <h2 className="text-[20px] font-semibold text-gray-900 dark:text-gray-100">{view.title}</h2>
+          <h2 className="text-[20px] font-semibold text-gray-900 dark:text-[#e7e9ea]">{view.title}</h2>
         </div>
         {!isMobile && (
         <button
           type="button"
           onClick={onClose}
-          className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-[#16181c] transition-colors cursor-pointer"
           aria-label="Close"
         >
           <X className="w-5 h-5" />
@@ -187,13 +187,13 @@ export function TransactionDetailsModal({
         {/* Status first, like a result screen: big badge, bold status, plain amount (no + / −). */}
         <div className="flex flex-col items-center text-center pt-2 pb-4">
           <StatusBadge tone={view.tone} />
-          <p data-testid="tx-detail-status" className="mt-5 text-[24px] leading-8 font-bold text-[#111827] dark:text-gray-50">
+          <p data-testid="tx-detail-status" className="mt-5 text-[24px] leading-8 font-bold text-[#111827] dark:text-[#e7e9ea]">
             {view.statusLabel}
           </p>
-          <p className="mt-1 text-[17px] font-medium text-gray-600 dark:text-gray-300 tabular-nums">
+          <p className="mt-1 text-[17px] font-medium text-gray-600 dark:text-[#e7e9ea] tabular-nums">
             {formatUsdcNumber(rawAmount)} {currency}
           </p>
-          {message && <p className="mt-2 px-6 text-[14px] text-gray-500 dark:text-gray-400">{message}</p>}
+          {message && <p className="mt-2 px-6 text-[14px] text-gray-500 dark:text-[#71767b]">{message}</p>}
         </div>
 
         <div className="px-1 text-[15px]">
@@ -223,7 +223,7 @@ export function TransactionDetailsModal({
                 <button
                   type="button"
                   onClick={() => handleCopy(reference, 'Reference')}
-                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer dark:text-[#71767b]"
                   aria-label={copiedField === 'Reference' ? 'Reference copied' : 'Copy reference'}
                 >
                   {copiedField === 'Reference' ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
@@ -269,7 +269,7 @@ export function TransactionDetailsModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
-        className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-[24px] max-h-[85vh] sm:max-w-[440px] flex flex-col p-6 pb-0 border-0 shadow-xl focus:outline-none z-[150]"
+        className="bg-white dark:bg-black text-gray-900 dark:text-[#e7e9ea] rounded-[24px] max-h-[85vh] sm:max-w-[440px] flex flex-col p-6 pb-0 border-0 shadow-xl focus:outline-none z-[150]"
       >
         <DialogTitle className="sr-only">Transaction details</DialogTitle>
         <DialogDescription className="sr-only">

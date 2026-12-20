@@ -21,7 +21,7 @@ const variantClasses: Record<NonNullable<SpinnerProps['variant']>, string> = {
   primary: 'text-[#9747FF]',
   white: 'text-white',
   current: 'text-current',
-  muted: 'text-gray-400 dark:text-gray-500',
+  muted: 'text-gray-400 dark:text-[#71767b]',
 };
 
 /**
@@ -61,7 +61,7 @@ export function Spinner({
 /** While the app starts: the shape of the app (a top bar and posts) in soft pulsing grey. */
 export function SplashScreen() {
   return (
-    <div className="fixed inset-0 z-[90] bg-[#fafafa] dark:bg-[#121212] overflow-hidden" data-testid="app-skeleton">
+    <div className="fixed inset-0 z-[90] bg-[#fafafa] dark:bg-black overflow-hidden" data-testid="app-skeleton">
       <div className="h-[64px] px-4 lg:px-8 flex items-center justify-between pt-[env(safe-area-inset-top)]">
         <Bone className="h-6 w-32" />
         <Bone className="w-9 h-9" />
@@ -107,12 +107,12 @@ export function LoadingState({
       >
         <Spinner size={resolvedSize} variant={spinnerVariant} />
         {message && (
-          <p className="mt-4 text-sm font-medium text-gray-600 dark:text-gray-300">
+          <p className="mt-4 text-sm font-medium text-gray-600 dark:text-[#e7e9ea]">
             {message}
           </p>
         )}
         {subMessage && (
-          <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+          <p className="mt-1 text-xs text-gray-400 dark:text-[#71767b]">
             {subMessage}
           </p>
         )}
@@ -128,7 +128,7 @@ export function LoadingState({
       >
         <Spinner size={resolvedSize} variant={spinnerVariant} />
         {message && (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
+          <span className="text-xs text-gray-500 dark:text-[#71767b]">
             {message}
           </span>
         )}
@@ -147,12 +147,12 @@ export function LoadingState({
     >
       <Spinner size={resolvedSize} variant={spinnerVariant} />
       {message && (
-        <p className="mt-3 text-sm font-medium text-gray-500 dark:text-gray-400">
+        <p className="mt-3 text-sm font-medium text-gray-500 dark:text-[#71767b]">
           {message}
         </p>
       )}
       {subMessage && (
-        <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+        <p className="mt-1 text-xs text-gray-400 dark:text-[#71767b]">
           {subMessage}
         </p>
       )}

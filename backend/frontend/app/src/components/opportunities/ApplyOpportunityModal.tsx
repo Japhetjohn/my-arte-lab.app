@@ -10,7 +10,7 @@ import type { Project } from '@/types';
 
 const MIN_PROPOSAL_LENGTH = 20;
 const FIELD = 'h-[44px] text-[16px]';
-const LABEL = 'block text-[13px] text-gray-500 dark:text-gray-400';
+const LABEL = 'block text-[13px] text-gray-500 dark:text-[#71767b]';
 
 interface ApplyOpportunityModalProps {
   isOpen: boolean;
@@ -108,7 +108,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
         </button>
       }
     >
-      <p className="text-[15px] text-gray-500 dark:text-gray-400">
+      <p className="text-[15px] text-gray-500 dark:text-[#71767b]">
         {project.title} · {budgetLabel(project.budget)}
       </p>
       <div className="mt-6 flex flex-col gap-6">

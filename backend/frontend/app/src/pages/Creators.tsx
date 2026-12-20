@@ -154,9 +154,9 @@ export function Creators() {
 
         {/* CENTRE: search, filters and the creator list */}
         <main className="col-span-1 lg:col-span-9 xl:col-span-6 w-full max-w-xl mx-auto flex flex-col pb-16 px-1 lg:px-0">
-          <h1 className="pt-2 text-[18px] font-semibold text-[#111827] dark:text-gray-50 lg:text-[30px] lg:font-normal">Creators</h1>
+          <h1 className="pt-2 text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea] lg:text-[30px] lg:font-normal">Creators</h1>
 
-          <label className="mt-4 h-[48px] flex items-center gap-3 px-4 rounded-full bg-white dark:bg-[#18191a] cursor-text">
+          <label className="mt-4 h-[48px] flex items-center gap-3 px-4 rounded-full bg-white dark:bg-[#202327] cursor-text">
             <SearchNormal1 size={20} color="currentColor" variant="Linear" className="shrink-0 text-gray-400" />
             <input
               type="search"
@@ -164,7 +164,7 @@ export function Creators() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search name, skill or city"
               aria-label="Search creators"
-              className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus-visible:outline-none text-[16px] text-[#111827] dark:text-gray-100 placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden"
+              className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus-visible:outline-none text-[16px] text-[#111827] dark:text-[#e7e9ea] placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
               <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-gray-400 cursor-pointer">
@@ -175,15 +175,15 @@ export function Creators() {
 
           {!isLoading && !loadError && directory.length > 0 && (
             <div className="mt-4 flex items-center justify-between gap-3">
-              <p className="text-[14px] text-gray-500 dark:text-gray-400" aria-live="polite">
+              <p className="text-[14px] text-gray-500 dark:text-[#71767b]" aria-live="polite">
                 {results.length === directory.length ? `${directory.length} ${directory.length === 1 ? 'creator' : 'creators'}` : `${results.length} of ${directory.length}`}
               </p>
-              <label className="flex items-center gap-1 text-[14px] text-gray-500 dark:text-gray-400">
+              <label className="flex items-center gap-1 text-[14px] text-gray-500 dark:text-[#71767b]">
                 <span className="sr-only">Sort creators</span>
                 <select
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortKey)}
-                  className="h-[36px] bg-transparent border-0 outline-none focus:outline-none text-[14px] font-medium text-[#111827] dark:text-gray-100 text-right cursor-pointer"
+                  className="h-[36px] bg-transparent border-0 outline-none focus:outline-none text-[14px] font-medium text-[#111827] dark:text-[#e7e9ea] text-right cursor-pointer"
                 >
                   {SORT_OPTIONS.map((o) => (
                     <option key={o.key} value={o.key}>
@@ -200,14 +200,14 @@ export function Creators() {
             <CardListSkeleton className="mt-4" />
           ) : loadError ? (
             <div className="py-16 flex flex-col items-center text-center" role="alert">
-              <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">Couldn't load creators</p>
+              <p className="text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">Couldn't load creators</p>
               <button type="button" onClick={fetchCreators} className={cn(SECONDARY_BUTTON, 'mt-4 w-auto px-6 h-[44px]')}>
                 Try again
               </button>
             </div>
           ) : results.length === 0 ? (
             <div className="py-16 flex flex-col items-center text-center" data-testid="creators-empty">
-              <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">
+              <p className="text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">
                 {directory.length === 0 ? 'No creators yet' : 'No matches'}
               </p>
               {directory.length > 0 && (
@@ -242,7 +242,7 @@ export function Creators() {
                 return (
                   <li key={creatorId(creator)}>
                     <article className={cn('relative', CARD_OUTLINE)} data-testid="creator-row">
-                      <p className="pb-3 text-[15px] text-[#111827] dark:text-gray-100 truncate">{specialtyText}</p>
+                      <p className="pb-3 text-[15px] text-[#111827] dark:text-[#e7e9ea] truncate">{specialtyText}</p>
                       <div className="flex items-start gap-4">
                         <span className="relative shrink-0">
                           <Thumb name={name} />
@@ -258,7 +258,7 @@ export function Creators() {
                           )}
                         </span>
                         <div className="flex-1 min-w-0">
-                          <h2 className="text-[18px] leading-snug font-semibold text-[#111827] dark:text-gray-50 flex items-center gap-1.5 min-w-0">
+                          <h2 className="text-[18px] leading-snug font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-center gap-1.5 min-w-0">
                             <a
                               href={profileUrl}
                               className="truncate outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[12px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40"
@@ -268,7 +268,7 @@ export function Creators() {
                             {creator.isVerified && <VerifiedBadge size="md" showTooltip={false} />}
                           </h2>
                           {location && (
-                            <p className="mt-1 flex items-center gap-1.5 text-[14px] text-gray-500 dark:text-gray-400 min-w-0">
+                            <p className="mt-1 flex items-center gap-1.5 text-[14px] text-gray-500 dark:text-[#71767b] min-w-0">
                               <Location size={16} color="currentColor" variant="Linear" className="shrink-0" />
                               <span className="truncate">{location}</span>
                             </p>
@@ -280,7 +280,7 @@ export function Creators() {
                           </dl>
                         </div>
                       </div>
-                      {creator.bio && <p className="mt-3 text-[15px] leading-relaxed text-gray-500 dark:text-gray-400 line-clamp-2">{creator.bio}</p>}
+                      {creator.bio && <p className="mt-3 text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b] line-clamp-2">{creator.bio}</p>}
                       <div className="relative z-10 pt-4 grid grid-cols-2 gap-3">
                         <a href={profileUrl} className={CARD_SECONDARY} aria-label={`View ${name}'s profile`}>
                           Profile

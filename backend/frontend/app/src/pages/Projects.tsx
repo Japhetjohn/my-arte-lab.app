@@ -97,8 +97,8 @@ function shortDeadline(deadline?: string): string | null {
 
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="flex items-center justify-between gap-3 min-h-[48px] text-[15px]">
-    <span className="text-gray-500 dark:text-gray-400 shrink-0">{label}</span>
-    <span className="min-w-0 text-right font-medium text-[#111827] dark:text-gray-100">{children}</span>
+    <span className="text-gray-500 dark:text-[#71767b] shrink-0">{label}</span>
+    <span className="min-w-0 text-right font-medium text-[#111827] dark:text-[#e7e9ea]">{children}</span>
   </div>
 );
 
@@ -325,13 +325,12 @@ export function Projects() {
   // ----- Client: approve and release -----
   const handleRelease = async () => {
     if (!approveProject) return;
-    const creatorFirst = personName(approveProject.selectedCreatorId).split(' ')[0] || 'The creator';
     try {
       setBusy(true);
       setActionError('');
       await projectService.releaseProjectFunds(approveProject._id);
       setApproveProject(null);
-      done({ tone: 'success', title: 'Payment released', line: `Released to ${creatorFirst}’s wallet. Track it in History.` });
+      done({ tone: 'success', title: 'Payment released' });
     } catch (err) {
       setActionError(serverError(err, 'The payment was not released.', 'No connection. Nothing was released.'));
     } finally {
@@ -582,7 +581,7 @@ export function Projects() {
 
   const empty = (title: string, action?: React.ReactNode) => (
     <div className="py-20 text-center">
-      <p className="text-[16px] font-semibold text-[#111827] dark:text-gray-100">{title}</p>
+      <p className="text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">{title}</p>
       {action && <div className="mt-5 max-w-[260px] mx-auto">{action}</div>}
     </div>
   );
@@ -591,7 +590,7 @@ export function Projects() {
   const tabBtn = (active: boolean) =>
     cn(
       'h-[40px] px-4 rounded-full text-[15px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
-      active ? 'bg-[#9747FF] text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/[0.06]'
+      active ? 'bg-[#9747FF] text-white' : 'text-gray-600 dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/[0.06]'
     );
 
   const d = detailsProject;
@@ -628,7 +627,7 @@ export function Projects() {
         <section aria-label="Opportunities" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto px-1 lg:px-0 pb-16 flex flex-col">
           {/* Title + post */}
           <div className="flex items-center justify-between gap-3 pt-2">
-            <h1 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50 lg:text-[30px] lg:font-normal">Opportunities</h1>
+            <h1 className="text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea] lg:text-[30px] lg:font-normal">Opportunities</h1>
             {!isCreator && (
               <button
                 type="button"
@@ -664,14 +663,14 @@ export function Projects() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search"
-                    className="w-full h-[48px] pl-11 pr-10 rounded-full bg-white dark:bg-[#18191a] border-0 text-[16px] text-[#111827] dark:text-gray-100 placeholder:text-gray-500 outline-none focus:outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+                    className="w-full h-[48px] pl-11 pr-10 rounded-full bg-white dark:bg-[#202327] border-0 text-[16px] text-[#111827] dark:text-[#e7e9ea] placeholder:text-gray-500 outline-none focus:outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden dark:placeholder:text-[#71767b]"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
                       aria-label="Clear search"
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 cursor-pointer"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 cursor-pointer dark:hover:text-[#e7e9ea]"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -683,7 +682,7 @@ export function Projects() {
                     <select
                       value={effectiveSort}
                       onChange={(e) => setSort(e.target.value as OpportunitySort)}
-                      className="h-[48px] bg-transparent border-0 text-[15px] font-medium text-[#111827] dark:text-gray-100 outline-none focus:outline-none cursor-pointer"
+                      className="h-[48px] bg-transparent border-0 text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none cursor-pointer"
                     >
                       {sortOptions.map((o) => (
                         <option key={o.key} value={o.key}>
@@ -706,7 +705,7 @@ export function Projects() {
                         onClick={() => setSelectedCategory(active && c.slug ? '' : c.slug)}
                         className={cn(
                           'shrink-0 h-[36px] px-3.5 rounded-full text-[14px] font-medium whitespace-nowrap cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 transition-colors',
-                          active ? 'bg-[#9747FF] text-white' : 'border border-[#d5d8dd] dark:border-[#2f3032] text-gray-700 dark:text-gray-300'
+                          active ? 'bg-[#9747FF] text-white' : 'border border-[#d5d8dd] dark:border-[#2f3336] text-gray-700 dark:text-[#e7e9ea]'
                         )}
                       >
                         {c.label}
@@ -717,7 +716,7 @@ export function Projects() {
               )}
               {hasFilters && (
                 <div className="mt-2 flex items-center justify-between min-h-[36px] text-[14px]">
-                  <span className="text-gray-500 dark:text-gray-400" aria-live="polite">
+                  <span className="text-gray-500 dark:text-[#71767b]" aria-live="polite">
                     {results.length} of {exploreProjects.length}
                   </span>
                   <button type="button" onClick={clearFilters} className="font-medium text-[#9747FF] cursor-pointer">
@@ -794,20 +793,20 @@ export function Projects() {
       <ActionScreen open={!!d} onClose={() => setDetailsProject(null)} title="Opportunity" testId="opportunity-details" footer={detailsFooter}>
         {d && (
           <>
-            <p className="text-[14px] text-gray-500 dark:text-gray-400">
+            <p className="text-[14px] text-gray-500 dark:text-[#71767b]">
               {formatCategory(d.category)}
               {d.createdAt && <> · Posted {timeAgo(d.createdAt)}</>}
             </p>
-            <h2 className="mt-1 text-[22px] leading-snug font-semibold text-[#111827] dark:text-gray-50 break-words">{d.title}</h2>
+            <h2 className="mt-1 text-[22px] leading-snug font-semibold text-[#111827] dark:text-[#e7e9ea] break-words">{d.title}</h2>
             <div className="mt-4 flex items-center gap-3 min-w-0">
               <Avatar src={typeof d.clientId === 'object' && d.clientId?.avatar ? getAvatarUrl(d.clientId.avatar) : undefined} name={clientName(d)} size={40} />
-              <span className="text-[15px] text-[#111827] dark:text-gray-100 truncate">{clientName(d)}</span>
+              <span className="text-[15px] text-[#111827] dark:text-[#e7e9ea] truncate">{clientName(d)}</span>
             </div>
-            <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-line text-[#111827] dark:text-gray-200">{d.description}</p>
+            <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-line text-[#111827] dark:text-[#e7e9ea]">{d.description}</p>
             <div className="mt-5">
               <Row label="Budget">
                 {budgetLabel(d.budget)}
-                {d.budget?.negotiable && <span className="font-normal text-gray-500"> · negotiable</span>}
+                {d.budget?.negotiable && <span className="font-normal text-gray-500 dark:text-[#71767b]"> · negotiable</span>}
               </Row>
               {d.timeline && <Row label="Timing">{timelineLabel(d.timeline)}</Row>}
               {deadlineInfo(d.deadline) && <Row label="Deadline">{deadlineInfo(d.deadline)!.text.replace(/^Due /, '')}</Row>}
@@ -816,8 +815,8 @@ export function Projects() {
             </div>
             {d.deliverables && d.deliverables.length > 0 && (
               <div className="mt-5">
-                <p className="text-[13px] text-gray-500 dark:text-gray-400">Deliverables</p>
-                <ul className="mt-1 list-disc pl-5 text-[15px] text-[#111827] dark:text-gray-200 space-y-0.5">
+                <p className="text-[13px] text-gray-500 dark:text-[#71767b]">Deliverables</p>
+                <ul className="mt-1 list-disc pl-5 text-[15px] text-[#111827] dark:text-[#e7e9ea] space-y-0.5">
                   {d.deliverables.map((x, i) => (
                     <li key={i}>{x}</li>
                   ))}
@@ -825,8 +824,8 @@ export function Projects() {
               </div>
             )}
             {d.skillsRequired && d.skillsRequired.length > 0 && (
-              <p className="mt-4 text-[15px] text-[#111827] dark:text-gray-200">
-                <span className="text-gray-500 dark:text-gray-400">Skills: </span>
+              <p className="mt-4 text-[15px] text-[#111827] dark:text-[#e7e9ea]">
+                <span className="text-gray-500 dark:text-[#71767b]">Skills: </span>
                 {d.skillsRequired.join(', ')}
               </p>
             )}
@@ -841,7 +840,7 @@ export function Projects() {
             <Spinner size="sm" variant="primary" />
           </div>
         ) : proposals.length === 0 ? (
-          <p className="py-10 text-center text-[15px] text-gray-500 dark:text-gray-400">No proposals yet.</p>
+          <p className="py-10 text-center text-[15px] text-gray-500 dark:text-[#71767b]">No proposals yet.</p>
         ) : (
           <ul className="flex flex-col gap-4">
             {proposals.map((app) => {
@@ -856,17 +855,17 @@ export function Projects() {
                       <Avatar src={app.creatorId?.avatar ? getAvatarUrl(app.creatorId.avatar) : undefined} name={name} size={44} />
                     </a>
                     <div className="flex-1 min-w-0">
-                      <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-gray-100 min-w-0">
+                      <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea] min-w-0">
                         <a href={creatorId ? `/creator/${creatorId}` : undefined} className="truncate hover:underline" data-testid="proposal-profile">{name}</a>
                         {app.creatorId?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
                       </p>
-                      <p className="text-[14px] text-gray-500 dark:text-gray-400 truncate">
+                      <p className="text-[14px] text-gray-500 dark:text-[#71767b] truncate">
                         {formatMoney(app.proposedBudget?.amount, app.proposedBudget?.currency || 'USDC')} · {app.proposedTimeline}
                       </p>
                     </div>
-                    {!canAccept && <span className="text-[13px] text-gray-500 dark:text-gray-400 shrink-0">{label}</span>}
+                    {!canAccept && <span className="text-[13px] text-gray-500 dark:text-[#71767b] shrink-0">{label}</span>}
                   </div>
-                  <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line text-[#111827] dark:text-gray-200">{app.coverLetter}</p>
+                  <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-line text-[#111827] dark:text-[#e7e9ea]">{app.coverLetter}</p>
                   {(app.portfolioLinks || []).map((l, i) => (
                     <MenuRow key={i} icon={Link21} label={l.url.replace(/^https?:\/\//, '').split('/')[0]} href={l.url} />
                   ))}
@@ -911,8 +910,8 @@ export function Projects() {
         }
       >
         <div className="flex flex-col items-center text-center pt-4 pb-6">
-          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-gray-50">{formatMoney(fundAmount, 'USDC')}</p>
-          <p className="mt-3 text-[15px] text-gray-500 dark:text-gray-400">Held until you approve the work.</p>
+          <p className="text-[40px] leading-none font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea]">{formatMoney(fundAmount, 'USDC')}</p>
+          <p className="mt-3 text-[15px] text-gray-500 dark:text-[#71767b]">Held until you approve the work.</p>
         </div>
         <Row label="Your balance">
           <span aria-live="polite">{isLoadingWallet ? 'Checking…' : walletBalance !== null ? formatMoney(walletBalance, 'USDC') : 'Unavailable'}</span>
@@ -945,9 +944,9 @@ export function Projects() {
         {deliveredLink ? (
           <MenuRow icon={Link21} label={deliveredLink.replace(/^https?:\/\//, '').split('/')[0]} href={deliveredLink} testId="delivered-link" />
         ) : (
-          <p className="text-[15px] text-gray-500 dark:text-gray-400">The work was delivered. Ask the creator for the link if you can’t find it.</p>
+          <p className="text-[15px] text-gray-500 dark:text-[#71767b]">The work was delivered. Ask the creator for the link if you can’t find it.</p>
         )}
-        <p className="mt-4 text-[15px] text-gray-500 dark:text-gray-400">
+        <p className="mt-4 text-[15px] text-gray-500 dark:text-[#71767b]">
           Approving pays {personName(approveProject?.selectedCreatorId).split(' ')[0] || 'the creator'}. This can’t be undone.
         </p>
         {actionError && <ErrorLine>{actionError}</ErrorLine>}
@@ -967,7 +966,7 @@ export function Projects() {
           </button>
         }
       >
-        <p className="text-[15px] text-gray-500 dark:text-gray-400">Upload your files to Google Drive or Dropbox, then paste the share link.</p>
+        <p className="text-[15px] text-gray-500 dark:text-[#71767b]">Upload your files to Google Drive or Dropbox, then paste the share link.</p>
         <div className="mt-6 flex flex-col gap-6">
           <Input
             variant="line"

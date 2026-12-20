@@ -24,7 +24,7 @@ function ViewsIcon() {
 }
 
 const MENU_ITEM =
-  'h-[46px] px-3 gap-3 rounded-[10px] text-[15px] text-[#111827] dark:text-gray-100 cursor-pointer outline-none focus:bg-gray-100 dark:focus:bg-white/10 focus:text-[#111827] dark:focus:text-gray-100 [&_svg]:shrink-0 [&_svg]:!size-5 [&_svg]:!text-current';
+  'h-[46px] px-3 gap-3 rounded-[10px] text-[15px] text-[#111827] dark:text-[#e7e9ea] cursor-pointer outline-none focus:bg-gray-100 dark:focus:bg-[#26292d] focus:text-[#111827] dark:focus:text-[#e7e9ea] [&_svg]:shrink-0 [&_svg]:!size-5 [&_svg]:!text-current';
 
 export interface FeedPost {
   _id: string;
@@ -378,20 +378,20 @@ export function SocialFeedCard({
         <div className="flex items-start gap-2">
           <a href={profileHref} className="flex-1 min-w-0 group">
             <span className="flex items-center gap-1 min-w-0 text-[16px] leading-tight">
-              <span className="font-semibold text-[#111827] dark:text-gray-50 truncate group-hover:underline">{creatorDisplayName}</span>
+              <span className="font-semibold text-[#111827] dark:text-[#e7e9ea] truncate group-hover:underline">{creatorDisplayName}</span>
               {post.creator.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
-              <span className="shrink-0 text-gray-500 dark:text-gray-400 font-normal">
+              <span className="shrink-0 text-gray-500 dark:text-[#71767b] font-normal">
                 <span aria-hidden="true">· </span>
                 <time dateTime={String(post.createdAt)}>{formatTimestamp(post.createdAt)}</time>
               </span>
             </span>
-            {subline && <span className="block mt-0.5 text-[14px] text-gray-500 dark:text-gray-400 truncate">{subline}</span>}
+            {subline && <span className="block mt-0.5 text-[14px] text-gray-500 dark:text-[#71767b] truncate">{subline}</span>}
           </a>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="w-9 h-9 -mt-1.5 -mr-2 shrink-0 rounded-full inline-flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 data-[state=open]:bg-gray-100 dark:data-[state=open]:bg-white/10 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+                className="w-9 h-9 -mt-1.5 -mr-2 shrink-0 rounded-full inline-flex items-center justify-center text-gray-500 dark:text-[#71767b] hover:bg-gray-100 dark:hover:bg-white/10 data-[state=open]:bg-gray-100 dark:data-[state=open]:bg-[#26292d] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
                 aria-label="Post options"
               >
                 <More size={20} color="currentColor" variant="Linear" />
@@ -401,7 +401,7 @@ export function SocialFeedCard({
               align="end"
               sideOffset={6}
               data-testid="post-options"
-              className="w-60 p-1.5 rounded-[16px] border-0 bg-white dark:bg-[#242526] shadow-[0_10px_38px_rgba(17,24,39,0.16)] dark:shadow-[0_10px_38px_rgba(0,0,0,0.5)]"
+              className="w-60 p-1.5 rounded-[16px] border-0 bg-white dark:bg-black shadow-[0_10px_38px_rgba(17,24,39,0.16)] dark:shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]"
             >
               <DropdownMenuItem onSelect={handleShare} className={MENU_ITEM}>
                 <Copy size={20} color="currentColor" variant="Linear" />
@@ -451,7 +451,7 @@ export function SocialFeedCard({
             <p
               ref={captionRef}
               className={cn(
-                'text-[16px] text-[#111827] dark:text-gray-100 leading-[1.5] whitespace-pre-line break-words',
+                'text-[16px] text-[#111827] dark:text-[#e7e9ea] leading-[1.5] whitespace-pre-line break-words',
                 !isCaptionExpanded && (hasImages ? 'line-clamp-3' : 'line-clamp-6')
               )}
             >
@@ -500,7 +500,7 @@ export function SocialFeedCard({
             aria-label="Comments"
             className={cn(
               'inline-flex items-center gap-1.5 min-h-[36px] px-1 cursor-pointer transition-colors',
-              showComments ? 'text-[#9747FF]' : 'text-gray-500 dark:text-gray-400 hover:text-[#9747FF]'
+              showComments ? 'text-[#9747FF]' : 'text-gray-500 dark:text-[#71767b] hover:text-[#9747FF]'
             )}
           >
             <Message size={20} color="currentColor" variant="Linear" />
@@ -510,13 +510,13 @@ export function SocialFeedCard({
             type="button"
             onClick={handleShare}
             aria-label="Share post"
-            className="inline-flex items-center min-h-[36px] px-1 text-gray-500 dark:text-gray-400 hover:text-[#9747FF] cursor-pointer transition-colors"
+            className="inline-flex items-center min-h-[36px] px-1 text-gray-500 dark:text-[#71767b] hover:text-[#9747FF] cursor-pointer transition-colors"
           >
             <Share size={20} color="currentColor" variant="Linear" />
           </button>
           {viewsCount > 0 && (
             <span
-              className="ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-1 text-gray-500 dark:text-gray-400"
+              className="ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-1 text-gray-500 dark:text-[#71767b]"
               aria-label={`${viewsCount} ${viewsCount === 1 ? 'view' : 'views'}`}
               title={`${viewsCount.toLocaleString()} ${viewsCount === 1 ? 'view' : 'views'}`}
               data-testid="post-views"
@@ -551,7 +551,7 @@ export function SocialFeedCard({
           </div>
         }
       >
-        <p className="text-[16px] text-gray-600 dark:text-gray-300">It goes from your profile and the feed for good.</p>
+        <p className="text-[16px] text-gray-600 dark:text-[#e7e9ea]">It goes from your profile and the feed for good.</p>
         {deleteError && <ErrorLine>{deleteError}</ErrorLine>}
       </ActionScreen>
     </article>

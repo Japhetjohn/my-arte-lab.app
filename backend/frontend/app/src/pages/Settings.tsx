@@ -36,13 +36,13 @@ import { ActionScreen, ErrorLine, MenuRow, ResultView } from '@/components/booki
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 
 const FIELD = 'h-[52px] text-[16px]';
-const LABEL = 'block text-[13px] text-gray-500 dark:text-gray-400';
+const LABEL = 'block text-[13px] text-gray-500 dark:text-[#71767b]';
 const LIST = 'flex flex-col gap-1';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="pt-8">
-      <h2 className="mb-1 text-[15px] font-medium text-gray-500 dark:text-gray-400">{title}</h2>
+      <h2 className="mb-1 text-[15px] font-medium text-gray-500 dark:text-[#71767b]">{title}</h2>
       <div className={LIST}>{children}</div>
     </section>
   );
@@ -55,7 +55,7 @@ function Toggle({ on }: { on: boolean }) {
       aria-hidden="true"
       className={cn(
         'relative inline-flex h-[26px] w-[44px] shrink-0 items-center rounded-full transition-colors',
-        on ? 'bg-[#9747FF]' : 'bg-gray-300 dark:bg-gray-600'
+        on ? 'bg-[#9747FF]' : 'bg-gray-300 dark:bg-[#333639]'
       )}
     >
       <span className={cn('block w-[22px] h-[22px] rounded-full bg-white shadow-sm transition-transform', on ? 'translate-x-[20px]' : 'translate-x-[2px]')} />
@@ -350,11 +350,11 @@ export function Settings() {
           {/* Who you are */}
           <div className="flex flex-col items-center text-center pt-4">
             <div className="relative">
-              <span className="w-[88px] h-[88px] rounded-full overflow-hidden bg-gray-200/70 dark:bg-gray-800 flex items-center justify-center">
+              <span className="w-[88px] h-[88px] rounded-full overflow-hidden bg-gray-200/70 dark:bg-[#16181c] flex items-center justify-center">
                 {currentUser?.avatar ? (
                   <img src={getAvatarUrl(currentUser.avatar)} alt="" className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-[30px] font-semibold text-gray-600 dark:text-gray-300">{displayName[0]?.toUpperCase()}</span>
+                  <span className="text-[30px] font-semibold text-gray-600 dark:text-[#e7e9ea]">{displayName[0]?.toUpperCase()}</span>
                 )}
               </span>
               <button
@@ -362,7 +362,7 @@ export function Settings() {
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}
                 aria-label="Change photo"
-                className="absolute -bottom-1 -right-1 w-[36px] h-[36px] rounded-full bg-[#9747FF] text-white flex items-center justify-center border-[3px] border-gray-50 dark:border-[#121212] hover:bg-[#8534f0] cursor-pointer disabled:opacity-60"
+                className="absolute -bottom-1 -right-1 w-[36px] h-[36px] rounded-full bg-[#9747FF] text-white flex items-center justify-center border-[3px] border-gray-50 dark:border-black hover:bg-[#8534f0] cursor-pointer disabled:opacity-60"
               >
                 {isUploading ? <Spinner size="xs" variant="white" /> : <Camera size={16} color="currentColor" variant="Linear" />}
               </button>
@@ -377,15 +377,15 @@ export function Settings() {
                 }}
               />
             </div>
-            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-gray-50 flex items-center justify-center gap-1.5 leading-tight">
+            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-center justify-center gap-1.5 leading-tight">
               <span>{displayName}</span>
               {isVerifiedUser && <VerifiedBadge className="w-5 h-5 inline-block" expiresAt={verificationExpiresAt} />}
             </h1>
-            <p className="mt-1 text-[14px] text-gray-500 dark:text-gray-400 break-all">{userEmail}</p>
+            <p className="mt-1 text-[14px] text-gray-500 dark:text-[#71767b] break-all">{userEmail}</p>
             <button
               type="button"
               onClick={() => setIsEditProfileOpen(true)}
-              className="mt-4 h-[40px] px-5 rounded-full border border-[#d5d8dd] dark:border-[#2f3032] text-[15px] font-medium text-[#111827] dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/[0.04] cursor-pointer"
+              className="mt-4 h-[40px] px-5 rounded-full border border-[#d5d8dd] dark:border-[#2f3336] text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-50 dark:hover:bg-white/[0.04] cursor-pointer"
               data-testid="edit-profile"
             >
               Edit profile
@@ -441,8 +441,8 @@ export function Settings() {
               className="w-full min-h-[60px] flex items-center gap-4 text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 rounded-[8px]"
               data-testid="row-theme"
             >
-              <Moon size={22} color="currentColor" variant="Linear" className="shrink-0 text-[#111827] dark:text-gray-200" />
-              <span className="flex-1 text-[16px] text-[#111827] dark:text-gray-100">Dark mode</span>
+              <Moon size={22} color="currentColor" variant="Linear" className="shrink-0 text-[#111827] dark:text-[#e7e9ea]" />
+              <span className="flex-1 text-[16px] text-[#111827] dark:text-[#e7e9ea]">Dark mode</span>
               <Toggle on={isDark} />
             </button>
             {isStandalone ? (
@@ -464,14 +464,14 @@ export function Settings() {
           {/* Your posts */}
           <section className="pt-8">
             <div className="flex items-baseline justify-between pb-2">
-              <h2 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50">Your posts</h2>
-              {myPosts.length > 0 && <span className="text-[13px] text-gray-500 dark:text-gray-400">{myPosts.length}</span>}
+              <h2 className="text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea]">Your posts</h2>
+              {myPosts.length > 0 && <span className="text-[13px] text-gray-500 dark:text-[#71767b]">{myPosts.length}</span>}
             </div>
             {isLoadingPosts ? (
               <PostSkeleton count={2} className="mt-4" />
             ) : myPosts.length === 0 ? (
               <div className="py-10 flex flex-col items-center text-center">
-                <p className="text-[15px] text-gray-500 dark:text-gray-400">No posts yet</p>
+                <p className="text-[15px] text-gray-500 dark:text-[#71767b]">No posts yet</p>
                 {isCreator && (
                   <a href="/home" className={cn(SECONDARY_BUTTON, 'mt-4 w-auto px-6 h-[44px]')}>
                     Create a post
@@ -553,7 +553,7 @@ export function Settings() {
               onChange={setField('bio')}
               maxLength={500}
               rows={3}
-              className="w-full px-4 py-3 bg-black/[0.04] dark:bg-white/[0.06] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:outline-none resize-none"
+              className="w-full px-4 py-3 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none resize-none"
             />
           </label>
           <label>
@@ -608,7 +608,7 @@ export function Settings() {
               onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
               className={FIELD}
             />
-            <span className="mt-1.5 block text-[13px] text-gray-500 dark:text-gray-400">8+ characters, upper and lower case</span>
+            <span className="mt-1.5 block text-[13px] text-gray-500 dark:text-[#71767b]">8+ characters, upper and lower case</span>
           </label>
           <label>
             <span className={LABEL}>Confirm new password</span>
@@ -650,7 +650,7 @@ export function Settings() {
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="min-h-[60px] flex items-center justify-between gap-4 cursor-pointer">
-              <span className="text-[16px] text-[#111827] dark:text-gray-100">{label}</span>
+              <span className="text-[16px] text-[#111827] dark:text-[#e7e9ea]">{label}</span>
               <Switch checked={privacy[key]} onCheckedChange={(checked) => setPrivacy((prev) => ({ ...prev, [key]: checked }))} />
             </label>
           ))}
@@ -673,7 +673,7 @@ export function Settings() {
           <MenuRow icon={Notification} label="In the app" value="On" chevron={false} />
           <MenuRow icon={Sms} label="Email" value={userEmail || 'On'} chevron={false} />
         </div>
-        <p className="mt-4 text-[13px] text-gray-500 dark:text-gray-400">To stop emails, write to support@myartelab.com.</p>
+        <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">To stop emails, write to support@myartelab.com.</p>
       </ActionScreen>
 
       {/* Become a creator */}
@@ -692,8 +692,8 @@ export function Settings() {
           <span className="w-[88px] h-[88px] rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center">
             <Briefcase size={36} color="currentColor" variant="Linear" />
           </span>
-          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-gray-50">Become a creator</p>
-          <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-gray-400">
+          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-[#e7e9ea]">Become a creator</p>
+          <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b]">
             Share your work, get booked and get paid in USDC.
           </p>
         </div>
@@ -716,8 +716,8 @@ export function Settings() {
           <span className="w-[88px] h-[88px] rounded-full bg-red-50 dark:bg-red-500/10 text-red-600 flex items-center justify-center">
             <Logout size={36} color="currentColor" variant="Linear" />
           </span>
-          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-gray-50">Sign out?</p>
-          <p className="mt-2 text-[15px] text-gray-500 dark:text-gray-400">You’ll need to sign in again.</p>
+          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-[#e7e9ea]">Sign out?</p>
+          <p className="mt-2 text-[15px] text-gray-500 dark:text-[#71767b]">You’ll need to sign in again.</p>
         </div>
       </ActionScreen>
 

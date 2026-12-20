@@ -364,7 +364,7 @@ export function Home() {
               type="button"
               onClick={openCreate}
               data-testid="start-post"
-              className="flex-1 min-w-0 h-[48px] px-5 rounded-full bg-white dark:bg-[#18191a] text-left text-[16px] text-gray-500 dark:text-gray-400 truncate cursor-pointer hover:bg-gray-50 dark:hover:bg-white/[0.06] transition-colors"
+              className="flex-1 min-w-0 h-[48px] px-5 rounded-full bg-white dark:bg-[#202327] text-left text-[16px] text-gray-500 dark:text-[#71767b] truncate cursor-pointer hover:bg-gray-50 dark:hover:bg-white/[0.06] transition-colors"
             >
               {isClient ? 'Post a project' : 'What are you working on?'}
             </button>
@@ -373,7 +373,7 @@ export function Home() {
                 type="button"
                 onClick={() => handleOpenMobileComposer(true)}
                 aria-label="Add photos"
-                className="w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center text-[#111827] dark:text-gray-200 hover:bg-white dark:hover:bg-white/10 cursor-pointer"
+                className="w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center text-[#111827] dark:text-[#e7e9ea] hover:bg-white dark:hover:bg-white/10 cursor-pointer"
               >
                 <Gallery size={22} color="currentColor" variant="Linear" />
               </button>
@@ -384,8 +384,8 @@ export function Home() {
             <PostSkeleton className="mt-8" />
           ) : posts.length === 0 ? (
             <div className="py-16 text-center flex flex-col items-center gap-2">
-              <h3 className="text-[18px] font-semibold text-[#111827] dark:text-gray-100">Nothing here yet</h3>
-              <p className="text-[15px] text-gray-500 dark:text-gray-400">Posts from creators show up here.</p>
+              <h3 className="text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea]">Nothing here yet</h3>
+              <p className="text-[15px] text-gray-500 dark:text-[#71767b]">Posts from creators show up here.</p>
               <a href="/creators" className={cn(PRIMARY_BUTTON, 'mt-4 max-w-[240px]')}>
                 Explore creators
               </a>

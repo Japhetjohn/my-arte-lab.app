@@ -78,11 +78,11 @@ export function EmptyState({ image, icon, title, description, actionLabel, onAct
   return (
     <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
       {IconComponent ? (
-        <div className="w-32 h-32 mb-6 rounded-full bg-gray-100 flex items-center justify-center">
+        <div className="w-32 h-32 mb-6 rounded-full bg-gray-100 flex items-center justify-center dark:bg-[#16181c]">
           <IconComponent className="w-16 h-16 text-gray-400" />
         </div>
       ) : showFallback ? (
-        <div className="w-32 h-32 mb-6 rounded-full bg-gray-100 flex items-center justify-center animate-pulse">
+        <div className="w-32 h-32 mb-6 rounded-full bg-gray-100 flex items-center justify-center animate-pulse dark:bg-[#16181c]">
           <WifiOff className="w-16 h-16 text-gray-400" />
         </div>
       ) : (
@@ -102,9 +102,9 @@ export function EmptyState({ image, icon, title, description, actionLabel, onAct
           style={{ opacity: isLoading ? 0.5 : 1, transition: 'opacity 0.3s' }}
         />
       )}
-      <h3 className="text-xl font-semibold text-gray-900 mb-2">{title}</h3>
+      <h3 className="text-xl font-semibold text-gray-900 mb-2 dark:text-[#e7e9ea]">{title}</h3>
       {description && (
-        <p className="text-gray-500 max-w-sm mb-6">{description}</p>
+        <p className="text-gray-500 max-w-sm mb-6 dark:text-[#71767b]">{description}</p>
       )}
       {actionLabel && onAction && (
         <Button 

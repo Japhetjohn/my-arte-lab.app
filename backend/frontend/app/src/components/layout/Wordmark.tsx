@@ -14,7 +14,7 @@ export function BrandLockup({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-3', className)}>
       <img src="/brand/logo-mark.png" alt="" aria-hidden="true" className="h-8 w-auto select-none" draggable={false} />
-      <span className="text-[22px] font-semibold tracking-tight leading-none text-[#111827] dark:text-gray-100 whitespace-nowrap">MyArteLab</span>
+      <span className="text-[22px] font-semibold tracking-tight leading-none text-[#111827] dark:text-[#e7e9ea] whitespace-nowrap">MyArteLab</span>
     </span>
   );
 }

@@ -1117,27 +1117,27 @@ export function WithdrawModal({
 
   // Structured content with separated Header, Scrollable Body, and Fixed Footer
   const content = (
-    <div className="flex flex-col h-full max-h-[100dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-gray-100">
+    <div className="flex flex-col h-full max-h-[100dvh] sm:max-h-[85vh] overflow-hidden text-gray-900 dark:text-[#e7e9ea]">
       {/* 1. Header Bar: Back button, Title, Close button */}
-      <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-[#1a1b1c]">
+      <div className="shrink-0 flex items-center justify-between pb-1 bg-white dark:bg-black">
         <div className="flex items-center gap-2">
           {(isMobile || (step !== 'select-method' && step !== 'bank-status')) && (
             <button
               type="button"
               onClick={step === 'select-method' || step === 'bank-status' ? handleModalClose : handleBack}
-              className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+              className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-[#16181c] transition-colors cursor-pointer dark:text-[#71767b]"
               aria-label="Back"
             >
               <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
             </button>
           )}
-          <h2 className="text-[20px] font-semibold text-gray-900 dark:text-gray-100">{getHeaderTitle()}</h2>
+          <h2 className="text-[20px] font-semibold text-gray-900 dark:text-[#e7e9ea]">{getHeaderTitle()}</h2>
         </div>
         {!isMobile && (
         <button
           type="button"
           onClick={handleModalClose}
-          className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+          className="w-11 h-11 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-[#16181c] transition-colors cursor-pointer"
           aria-label="Close"
         >
           <X className="w-4 h-4" />
@@ -1150,8 +1150,8 @@ export function WithdrawModal({
         {/* Step 1: Choose How to Withdraw */}
         {step === 'select-method' && (
           <div className="space-y-3 pt-1">
-            <p className="text-[15px] text-gray-500 pb-1">
-              Available: <span className="font-semibold text-gray-900 dark:text-gray-100">{availableDisplay} USDC</span>
+            <p className="text-[15px] text-gray-500 pb-1 dark:text-[#71767b]">
+              Available: <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">{availableDisplay} USDC</span>
             </p>
             <MethodRow
               testId="method-bank"
@@ -1178,9 +1178,9 @@ export function WithdrawModal({
         {step === 'bank-amount' && (
           <form onSubmit={handleProceedFromBankAmount} className="space-y-4">
             <div className="flex items-center justify-between text-[14px] px-1">
-              <span className="text-gray-500">Available</span>
+              <span className="text-gray-500 dark:text-[#71767b]">Available</span>
               <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">
                   {availableDisplay} USDC
                 </span>
                 <button
@@ -1190,15 +1190,15 @@ export function WithdrawModal({
                     setAmountUsdc(String(maxVal > 0 ? maxVal : ''));
                     setErrorMessage(null);
                   }}
-                  className="min-h-[44px] text-[15px] font-semibold text-[#9747FF] hover:text-[#8535ed] bg-purple-50 hover:bg-purple-100/80 px-2 rounded-[10px] transition-colors cursor-pointer"
+                  className="min-h-[44px] text-[15px] font-semibold text-[#9747FF] hover:text-[#8535ed] bg-purple-50 hover:bg-purple-100/80 px-2 rounded-[10px] transition-colors cursor-pointer dark:bg-[#9747FF]/15"
                 >
                   Max
                 </button>
               </div>
             </div>
 
-            <div className="py-6 text-center bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
-              <p className="text-[14px] text-gray-500 mb-2">
+            <div className="py-6 text-center bg-gray-50 dark:bg-[#16181c] rounded-[20px]">
+              <p className="text-[14px] text-gray-500 mb-2 dark:text-[#71767b]">
                 Amount
               </p>
               <div className="inline-flex items-baseline justify-center">
@@ -1213,7 +1213,7 @@ export function WithdrawModal({
                     setErrorMessage(null);
                   }}
                   placeholder="0.00"
-                  className="text-[40px] sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-gray-100 bg-transparent text-center focus:outline-none max-w-[240px] tabular-nums"
+                  className="text-[40px] sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-[#e7e9ea] bg-transparent text-center focus:outline-none max-w-[240px] tabular-nums"
                   style={{ width: `${Math.max((amountUsdc || '').length, 4) + 0.5}ch` }}
                 />
               </div>
@@ -1221,7 +1221,7 @@ export function WithdrawModal({
 
 
             {errorMessage && (
-              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700">
+              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700 dark:bg-red-500/10">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
@@ -1234,39 +1234,39 @@ export function WithdrawModal({
           <form onSubmit={handleProceedToBankReview} className="space-y-4">
             {/* Amount confirmation chip */}
             <div className="flex items-center justify-between px-1 text-[14px]">
-              <span className="text-gray-500">Amount</span>
-              <span className="font-bold text-gray-900">{formatUsdcNumber(parseFloat(amountUsdc || '0'))} USDC</span>
+              <span className="text-gray-500 dark:text-[#71767b]">Amount</span>
+              <span className="font-bold text-gray-900 dark:text-[#e7e9ea]">{formatUsdcNumber(parseFloat(amountUsdc || '0'))} USDC</span>
             </div>
 
             {/* 1. Bank Selection Dropdown / Selector (Form-anchored with zero mobile horizontal overflow) */}
             <div className="relative space-y-1.5" ref={bankDropdownRef}>
-              <label className="text-[15px] font-semibold text-gray-700">Select bank</label>
+              <label className="text-[15px] font-semibold text-gray-700 dark:text-[#e7e9ea]">Select bank</label>
               <button
                 type="button"
                 onClick={() => setIsBankPickerOpen((prev) => !prev)}
-                className="w-full h-[56px] px-3.5 bg-white border border-gray-200 rounded-[10px] text-left text-[16px] flex items-center justify-between hover:border-gray-300 focus:outline-none focus:border-[#9747FF] focus:ring-1 focus:ring-[#9747FF] transition-colors cursor-pointer"
+                className="w-full h-[56px] px-3.5 bg-white border border-gray-200 rounded-[10px] text-left text-[16px] flex items-center justify-between hover:border-gray-300 focus:outline-none focus:border-[#9747FF] focus:ring-1 focus:ring-[#9747FF] transition-colors cursor-pointer dark:bg-black dark:border-[#2f3336] dark:hover:border-[#2f3336]"
                 aria-expanded={isBankPickerOpen}
                 aria-haspopup="listbox"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 shrink-0">
+                  <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 shrink-0 dark:bg-[#16181c] dark:text-[#71767b]">
                     <Building2 className="w-3.5 h-3.5" />
                   </div>
-                  <span className={selectedBank ? 'font-medium text-gray-900 truncate' : 'text-gray-400'}>
+                  <span className={selectedBank ? 'font-medium text-gray-900 truncate dark:text-[#e7e9ea]' : 'text-gray-400'}>
                     {selectedBank ? selectedBank.name : 'Select bank'}
                   </span>
                 </div>
                 <ChevronDown
                   className={cn(
                     'w-4 h-4 text-gray-400 transition-transform duration-200 shrink-0',
-                    isBankPickerOpen && 'rotate-180 text-gray-600'
+                    isBankPickerOpen && 'rotate-180 text-gray-600 dark:text-[#71767b]'
                   )}
                 />
               </button>
 
               {isBankPickerOpen && (
                 <div
-                  className="absolute left-0 right-0 top-[calc(100%+6px)] w-full z-50 bg-white dark:bg-[#242526] border-0 rounded-[16px] shadow-[0_10px_38px_rgba(17,24,39,0.16)] overflow-hidden focus:outline-none"
+                  className="absolute left-0 right-0 top-[calc(100%+6px)] w-full z-50 bg-white dark:bg-[#16181c] border-0 rounded-[16px] shadow-[0_10px_38px_rgba(17,24,39,0.16)] overflow-hidden focus:outline-none"
                   role="listbox"
                   aria-label="Supported banks"
                 >
@@ -1280,13 +1280,13 @@ export function WithdrawModal({
                         value={bankSearch}
                         onChange={(e) => setBankSearch(e.target.value)}
                         placeholder="Search banks"
-                        className="w-full h-[48px] pl-9 pr-8 text-[16px] bg-black/[0.04] dark:bg-white/[0.06] rounded-full border-0 outline-none focus:outline-none placeholder:text-gray-500"
+                        className="w-full h-[48px] pl-9 pr-8 text-[16px] bg-black/[0.04] dark:bg-[#202327] rounded-full border-0 outline-none focus:outline-none placeholder:text-gray-500 dark:placeholder:text-[#71767b]"
                       />
                       {bankSearch && (
                         <button
                           type="button"
                           onClick={() => setBankSearch('')}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 rounded transition-colors cursor-pointer"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 rounded transition-colors cursor-pointer dark:hover:text-[#71767b]"
                           aria-label="Clear search"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -1320,14 +1320,14 @@ export function WithdrawModal({
                               setVerificationError(null);
                             }}
                             className={cn(
-                              'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px]',
-                              selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800'
+                              'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px] dark:hover:bg-[#16181c]',
+                              selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800 dark:text-[#e7e9ea]'
                             )}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div className={cn(
                                 "w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px]",
-                                selectedBankCode === inst.code ? "bg-purple-100 text-[#9747FF]" : "bg-gray-100 text-gray-500"
+                                selectedBankCode === inst.code ? "bg-purple-100 text-[#9747FF] dark:bg-[#9747FF]/20" : "bg-gray-100 text-gray-500 dark:bg-[#16181c] dark:text-[#71767b]"
                               )}>
                                 <Building2 className="w-3.5 h-3.5" />
                               </div>
@@ -1338,7 +1338,7 @@ export function WithdrawModal({
                         ))
                       ) : (
                         <div className="py-8 px-4 text-center">
-                          <p className="text-[14px] text-gray-600">No bank called "{bankSearch}"</p>
+                          <p className="text-[14px] text-gray-600 dark:text-[#71767b]">No bank called "{bankSearch}"</p>
                                                   </div>
                       )
                     ) : (
@@ -1346,7 +1346,7 @@ export function WithdrawModal({
                       <>
                         {topBanks.length > 0 && (
                           <div>
-                            <div className="px-3.5 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-white dark:bg-[#242526] sticky top-0 z-10">
+                            <div className="px-3.5 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-white dark:bg-[#16181c] sticky top-0 z-10">
                               Popular banks
                             </div>
                             {topBanks.map((inst) => (
@@ -1362,14 +1362,14 @@ export function WithdrawModal({
                                   setVerificationError(null);
                                 }}
                                 className={cn(
-                                  'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px]',
-                                  selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800'
+                                  'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px] dark:hover:bg-[#16181c]',
+                                  selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800 dark:text-[#e7e9ea]'
                                 )}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <div className={cn(
                                     "w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold",
-                                    selectedBankCode === inst.code ? "bg-purple-100 text-[#9747FF]" : "bg-purple-50 text-[#9747FF]"
+                                    selectedBankCode === inst.code ? "bg-purple-100 text-[#9747FF] dark:bg-[#9747FF]/20" : "bg-purple-50 text-[#9747FF] dark:bg-[#9747FF]/15"
                                   )}>
                                     ★
                                   </div>
@@ -1382,7 +1382,7 @@ export function WithdrawModal({
                         )}
 
                         <div>
-                          <div className="px-3.5 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-white dark:bg-[#242526] sticky top-0 z-10">
+                          <div className="px-3.5 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-white dark:bg-[#16181c] sticky top-0 z-10">
                             All supported banks
                           </div>
                           {otherBanks.map((inst) => (
@@ -1398,14 +1398,14 @@ export function WithdrawModal({
                                 setVerificationError(null);
                               }}
                               className={cn(
-                                'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px]',
-                                selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800'
+                                'min-h-[44px] w-full px-3.5 py-2.5 text-left hover:bg-gray-50 flex items-center justify-between cursor-pointer transition-colors text-[15px] dark:hover:bg-[#16181c]',
+                                selectedBankCode === inst.code ? 'bg-purple-50/70 text-[#9747FF] font-semibold' : 'text-gray-800 dark:text-[#e7e9ea]'
                               )}
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div className={cn(
                                   "w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px]",
-                                  selectedBankCode === inst.code ? "bg-purple-100 text-[#9747FF]" : "bg-gray-100 text-gray-500"
+                                  selectedBankCode === inst.code ? "bg-purple-100 text-[#9747FF] dark:bg-[#9747FF]/20" : "bg-gray-100 text-gray-500 dark:bg-[#16181c] dark:text-[#71767b]"
                                 )}>
                                   <Building2 className="w-3 h-3" />
                                 </div>
@@ -1425,7 +1425,7 @@ export function WithdrawModal({
             {/* 2. Account Number Form Field */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[15px] font-semibold text-gray-700">Account number</label>
+                <label className="text-[15px] font-semibold text-gray-700 dark:text-[#e7e9ea]">Account number</label>
                 {accountNumber.length > 0 && (
                   <span
                     className={cn(
@@ -1456,16 +1456,16 @@ export function WithdrawModal({
                   setErrorMessage(null);
                 }}
                 placeholder={selectedCountry === 'NG' ? '10-digit account number' : 'Enter account number'}
-                className="w-full h-[52px] px-4 bg-black/[0.04] dark:bg-white/[0.06] border-0 rounded-[14px] text-[16px] font-mono tracking-wider focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:tracking-normal placeholder:text-gray-400 transition-colors"
+                className="w-full h-[52px] px-4 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] font-mono tracking-wider focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:tracking-normal placeholder:text-gray-400 transition-colors"
               />
             </div>
 
             {/* 3. Automatic Account Verification (Read-only Account Name) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[15px] font-semibold text-gray-700">Account name</label>
+                <label className="text-[15px] font-semibold text-gray-700 dark:text-[#e7e9ea]">Account name</label>
                 {verifiedName && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 dark:bg-emerald-500/10">
                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                     Verified
                   </span>
@@ -1482,7 +1482,7 @@ export function WithdrawModal({
                     'w-full h-[56px] px-3.5 rounded-[10px] text-[16px] font-medium transition-colors select-none cursor-default pr-10',
                     verifiedName
                       ? 'bg-emerald-50/50 border border-emerald-200/80 text-emerald-950 font-semibold tracking-wide uppercase'
-                      : 'bg-gray-50/80 border border-gray-200 text-gray-500 placeholder:text-gray-400 placeholder:font-normal placeholder:normal-case'
+                      : 'bg-gray-50/80 border border-gray-200 text-gray-500 placeholder:text-gray-400 placeholder:font-normal placeholder:normal-case dark:border-[#2f3336] dark:text-[#71767b]'
                   )}
                 />
                 <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
@@ -1494,7 +1494,7 @@ export function WithdrawModal({
                 </div>
               </div>
               {verificationError && (
-                <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700 mt-1">
+                <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700 mt-1 dark:bg-red-500/10">
                   <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <span>{verificationError}</span>
                 </div>
@@ -1502,7 +1502,7 @@ export function WithdrawModal({
             </div>
 
             {errorMessage && (
-              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700">
+              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700 dark:bg-red-500/10">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
@@ -1514,18 +1514,18 @@ export function WithdrawModal({
         {step === 'bank-review' && quote && (
           <div className="space-y-4">
             {/* Prominent Net Payout Card */}
-            <div className="text-center py-5 bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
-              <p className="text-[14px] text-gray-500">
+            <div className="text-center py-5 bg-gray-50 dark:bg-[#16181c] rounded-[20px]">
+              <p className="text-[14px] text-gray-500 dark:text-[#71767b]">
                 They get
               </p>
               <div className="flex items-baseline justify-center mt-1">
                 <span className="text-2xl font-light text-gray-400 mr-1">
                   {getCurrencySymbol(quote.destination.currency)}
                 </span>
-                <span className="text-4xl font-extrabold text-gray-900 tracking-tight">
+                <span className="text-4xl font-extrabold text-gray-900 tracking-tight dark:text-[#e7e9ea]">
                   {quote.destination.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
-                <span className="text-xs font-semibold text-gray-500 ml-2">
+                <span className="text-xs font-semibold text-gray-500 ml-2 dark:text-[#71767b]">
                   {quote.destination.currency}
                 </span>
               </div>
@@ -1534,20 +1534,20 @@ export function WithdrawModal({
             {/* Breakdown Card */}
             <div className="px-4 py-2 bg-white dark:bg-transparent rounded-[16px] space-y-2.5 text-xs sm:text-sm">
               <div className="flex justify-between items-center py-1">
-                <span className="text-gray-500 font-medium">You send</span>
-                <span className="font-semibold text-gray-900">{formatUsdcNumber(quote.source.amount)} USDC</span>
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">You send</span>
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">{formatUsdcNumber(quote.source.amount)} USDC</span>
               </div>
 
               <div className="flex justify-between items-center py-1 pt-2">
-                <span className="text-gray-500 font-medium">Rate</span>
-                <span className="font-semibold text-gray-900">
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Rate</span>
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">
                   1 USDC ≈ {quote.rate.toLocaleString('en-US', { maximumFractionDigits: 2 })} {quote.destination.currency}
                 </span>
               </div>
               {quote.feeProvided && quote.fee && (
                 <div className="flex justify-between items-center py-1 pt-2" data-testid="quote-fee">
-                  <span className="text-gray-500 font-medium">Fee</span>
-                  <span className="text-sm sm:text-base font-semibold text-gray-900">
+                  <span className="text-gray-500 font-medium dark:text-[#71767b]">Fee</span>
+                  <span className="text-sm sm:text-base font-semibold text-gray-900 dark:text-[#e7e9ea]">
                     {quote.fee.total.toLocaleString('en-US', { maximumFractionDigits: 6 })} {quote.fee.currency}
                   </span>
                 </div>
@@ -1555,28 +1555,28 @@ export function WithdrawModal({
 
               {quote.settlement && (
                 <div className="flex justify-between items-center py-1 pt-2">
-                  <span className="text-gray-500 font-medium">Arrives</span>
-                  <span className="font-semibold text-gray-900">{quote.settlement}</span>
+                  <span className="text-gray-500 font-medium dark:text-[#71767b]">Arrives</span>
+                  <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">{quote.settlement}</span>
                 </div>
               )}
 
               <div className="flex justify-between items-center py-1 pt-2">
-                <span className="text-gray-500 font-medium">Bank</span>
-                <span className="font-semibold text-gray-900 truncate max-w-[200px] text-right">
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Bank</span>
+                <span className="font-semibold text-gray-900 truncate max-w-[200px] text-right dark:text-[#e7e9ea]">
                   {selectedBank?.name || 'Not provided'}
                 </span>
               </div>
 
               <div className="flex justify-between items-center py-1 pt-2">
-                <span className="text-gray-500 font-medium">Account number</span>
-                <span className="font-mono font-semibold text-gray-900">
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Account number</span>
+                <span className="font-mono font-semibold text-gray-900 dark:text-[#e7e9ea]">
                   {accountNumber.length > 4 ? `••••${accountNumber.slice(-4)}` : accountNumber}
                 </span>
               </div>
 
               <div className="flex justify-between items-center py-1 pt-2">
-                <span className="text-gray-500 font-medium">Account name</span>
-                <span className="font-semibold text-gray-900 uppercase truncate max-w-[200px] text-right">
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Account name</span>
+                <span className="font-semibold text-gray-900 uppercase truncate max-w-[200px] text-right dark:text-[#e7e9ea]">
                   {verifiedName || accountName}
                 </span>
               </div>
@@ -1585,7 +1585,7 @@ export function WithdrawModal({
             {quoteSecondsLeft !== null && (
               <div className="flex items-center justify-between px-2 text-[11px] text-gray-400">
                 <span>Price held for</span>
-                <span className={cn('font-mono font-semibold', quoteSecondsLeft < 15 ? 'text-amber-600' : 'text-gray-600')}>
+                <span className={cn('font-mono font-semibold', quoteSecondsLeft < 15 ? 'text-amber-600' : 'text-gray-600 dark:text-[#71767b]')}>
                   {quoteSecondsLeft}s
                 </span>
               </div>
@@ -1597,7 +1597,7 @@ export function WithdrawModal({
             )}
 
             {errorMessage && (
-              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700">
+              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700 dark:bg-red-500/10">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
@@ -1610,47 +1610,47 @@ export function WithdrawModal({
           <div className="space-y-5 text-center py-2">
             <div className="flex justify-center pt-2">
               {activeWithdrawal.status === 'completed' ? (
-                <div className="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
+                <div className="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 dark:bg-emerald-500/10">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
               ) : activeWithdrawal.status === 'failed' || activeWithdrawal.status === 'reversed' ? (
-                <div className="w-14 h-14 rounded-full bg-red-50 border border-red-100 flex items-center justify-center text-red-600">
+                <div className="w-14 h-14 rounded-full bg-red-50 border border-red-100 flex items-center justify-center text-red-600 dark:bg-red-500/10 dark:border-red-500/30">
                   <AlertCircle className="w-8 h-8" />
                 </div>
               ) : (
-                <div className="w-14 h-14 rounded-full bg-purple-50 border border-purple-100 flex items-center justify-center text-[#9747FF]">
+                <div className="w-14 h-14 rounded-full bg-purple-50 border border-purple-100 flex items-center justify-center text-[#9747FF] dark:bg-[#9747FF]/15 dark:border-[#9747FF]/30">
                   <Clock className="w-8 h-8 animate-pulse" />
                 </div>
               )}
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-xl font-bold text-gray-900 tracking-tight">
+              <h3 className="text-xl font-bold text-gray-900 tracking-tight dark:text-[#e7e9ea]">
                 {activeWithdrawal.status === 'completed'
                   ? 'Withdrawal completed'
                   : activeWithdrawal.status === 'failed' || activeWithdrawal.status === 'reversed'
                   ? 'Withdrawal failed'
                   : 'Processing'}
               </h3>
-              <p className="text-xs sm:text-sm text-gray-500 max-w-sm mx-auto leading-relaxed">
+              <p className="text-xs sm:text-sm text-gray-500 max-w-sm mx-auto leading-relaxed dark:text-[#71767b]">
                 {activeWithdrawal.status === 'completed'
-                  ? 'The bank confirmed it. It can take a little while to show in your account.'
+                  ? 'Sent to your bank.'
                   : activeWithdrawal.status === 'failed' || activeWithdrawal.status === 'reversed'
                   ? `${activeWithdrawal.failureReason || 'Not sent.'} The money is back in your balance.`
-                  : 'Waiting for the bank to confirm. This can take a while. Track it in History.'}
+                  : ''}
               </p>
             </div>
 
             {/* Details Summary */}
             <div className="flex flex-col text-left text-[15px]">
               <div className="flex justify-between items-center py-2.5">
-                <span className="text-gray-500 font-medium">Reference</span>
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Reference</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs font-semibold text-gray-900">{activeWithdrawal.reference}</span>
+                  <span className="font-mono text-xs font-semibold text-gray-900 dark:text-[#e7e9ea]">{activeWithdrawal.reference}</span>
                   <button
                     type="button"
                     onClick={() => copyToClipboard(activeWithdrawal.reference, 'Reference')}
-                    className="w-[36px] h-[36px] flex items-center justify-center text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+                    className="w-[36px] h-[36px] flex items-center justify-center text-gray-400 hover:text-gray-700 transition-colors cursor-pointer dark:hover:text-[#e7e9ea]"
                     aria-label="Copy reference"
                   >
                     {copiedField === 'Reference' ? (
@@ -1663,14 +1663,14 @@ export function WithdrawModal({
               </div>
 
               <div className="flex justify-between items-center py-2.5">
-                <span className="text-gray-500 font-medium">Amount</span>
-                <span className="font-semibold text-gray-900">{formatUsdcNumber(activeWithdrawal.usdcAmount)} USDC</span>
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Amount</span>
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">{formatUsdcNumber(activeWithdrawal.usdcAmount)} USDC</span>
               </div>
 
               {activeWithdrawal.fiatAmount > 0 && (
                 <div className="flex justify-between items-center py-2.5">
-                  <span className="text-gray-500 font-medium">Local payout</span>
-                  <span className="font-bold text-gray-900">
+                  <span className="text-gray-500 font-medium dark:text-[#71767b]">Local payout</span>
+                  <span className="font-bold text-gray-900 dark:text-[#e7e9ea]">
                     {getCurrencySymbol(activeWithdrawal.fiatCurrency)}
                     {activeWithdrawal.fiatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {activeWithdrawal.fiatCurrency}
                   </span>
@@ -1678,8 +1678,8 @@ export function WithdrawModal({
               )}
 
               <div className="flex justify-between items-center py-2.5">
-                <span className="text-gray-500 font-medium">Destination</span>
-                <span className="font-semibold text-gray-900 text-right truncate max-w-[200px]">
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Destination</span>
+                <span className="font-semibold text-gray-900 text-right truncate max-w-[200px] dark:text-[#e7e9ea]">
                   {activeWithdrawal.beneficiary?.bank_name} ••••{activeWithdrawal.beneficiary?.account_number?.slice(-4)}
                 </span>
               </div>
@@ -1691,9 +1691,9 @@ export function WithdrawModal({
         {step === 'wallet-amount' && (
           <form onSubmit={handleProceedToWalletReview} className="space-y-4">
             <div className="flex items-center justify-between text-[14px] px-1">
-              <span className="text-gray-500">Available</span>
+              <span className="text-gray-500 dark:text-[#71767b]">Available</span>
               <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">
                   {availableDisplay} USDC
                 </span>
                 <button
@@ -1703,7 +1703,7 @@ export function WithdrawModal({
                     setWalletAmount(String(maxVal > 0 ? maxVal : ''));
                     setErrorMessage(null);
                   }}
-                  className="min-h-[44px] text-[15px] font-semibold text-[#9747FF] hover:text-[#8535ed] bg-purple-50 hover:bg-purple-100/80 px-2 rounded-[10px] transition-colors cursor-pointer"
+                  className="min-h-[44px] text-[15px] font-semibold text-[#9747FF] hover:text-[#8535ed] bg-purple-50 hover:bg-purple-100/80 px-2 rounded-[10px] transition-colors cursor-pointer dark:bg-[#9747FF]/15"
                 >
                   Max
                 </button>
@@ -1711,8 +1711,8 @@ export function WithdrawModal({
             </div>
 
             {/* Prominent Amount Card */}
-            <div className="py-6 text-center bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
-              <p className="text-[14px] text-gray-500 mb-2">
+            <div className="py-6 text-center bg-gray-50 dark:bg-[#16181c] rounded-[20px]">
+              <p className="text-[14px] text-gray-500 mb-2 dark:text-[#71767b]">
                 Amount
               </p>
               <div className="inline-flex items-baseline justify-center">
@@ -1727,7 +1727,7 @@ export function WithdrawModal({
                     setErrorMessage(null);
                   }}
                   placeholder="0.00"
-                  className="text-[40px] sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-gray-100 bg-transparent text-center focus:outline-none max-w-[240px] tabular-nums"
+                  className="text-[40px] sm:text-5xl font-bold tracking-tight text-gray-900 dark:text-[#e7e9ea] bg-transparent text-center focus:outline-none max-w-[240px] tabular-nums"
                   style={{ width: `${Math.max((walletAmount || '').length, 4) + 0.5}ch` }}
                   autoFocus
                 />
@@ -1737,7 +1737,7 @@ export function WithdrawModal({
             {/* Destination Solana Wallet Address Input */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[15px] font-semibold text-gray-700">Solana address</label>
+                <label className="text-[15px] font-semibold text-gray-700 dark:text-[#e7e9ea]">Solana address</label>
               </div>
               <div className="relative">
                 <input
@@ -1748,7 +1748,7 @@ export function WithdrawModal({
                     setErrorMessage(null);
                   }}
                   placeholder="Enter or paste Solana address"
-                  className="w-full h-[52px] pl-4 pr-20 bg-black/[0.04] dark:bg-white/[0.06] border-0 rounded-[14px] text-[16px] font-mono focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:text-gray-400 transition-colors"
+                  className="w-full h-[52px] pl-4 pr-20 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] font-mono focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:text-gray-400 transition-colors"
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                   {destinationAddress ? (
@@ -1758,7 +1758,7 @@ export function WithdrawModal({
                         setDestinationAddress('');
                         setErrorMessage(null);
                       }}
-                      className="p-1 text-gray-400 hover:text-gray-600 rounded-md transition-colors"
+                      className="p-1 text-gray-400 hover:text-gray-600 rounded-md transition-colors dark:hover:text-[#71767b]"
                       title="Clear address"
                       aria-label="Clear address"
                     >
@@ -1768,7 +1768,7 @@ export function WithdrawModal({
                   <button
                     type="button"
                     onClick={handlePasteAddress}
-                    className="min-h-[44px] px-2.5 text-[15px] font-semibold text-[#9747FF] bg-purple-50 hover:bg-purple-100/80 rounded-[10px] transition-colors cursor-pointer"
+                    className="min-h-[44px] px-2.5 text-[15px] font-semibold text-[#9747FF] bg-purple-50 hover:bg-purple-100/80 rounded-[10px] transition-colors cursor-pointer dark:bg-[#9747FF]/15"
                   >
                     Paste
                   </button>
@@ -1795,11 +1795,11 @@ export function WithdrawModal({
               )}
             </div>
 
-            <p className="px-1 text-[13px] text-gray-500">Solana addresses only. Wrong network = lost funds.</p>
+            <p className="px-1 text-[13px] text-gray-500 dark:text-[#71767b]">Solana addresses only. Wrong network = lost funds.</p>
 
             {/* Error Message */}
             {errorMessage && (
-              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700">
+              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700 dark:bg-red-500/10">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
@@ -1810,15 +1810,15 @@ export function WithdrawModal({
         {/* Step: External Wallet Review & Confirmation (Screen 2) */}
         {step === 'wallet-review' && (
           <div className="space-y-4">
-            <div className="text-center py-5 bg-gray-50 dark:bg-white/[0.04] rounded-[20px]">
-              <p className="text-[14px] text-gray-500">
+            <div className="text-center py-5 bg-gray-50 dark:bg-[#16181c] rounded-[20px]">
+              <p className="text-[14px] text-gray-500 dark:text-[#71767b]">
                 Amount
               </p>
               <div className="flex items-baseline justify-center mt-1">
-                <span className="text-4xl font-extrabold text-gray-900 tracking-tight tabular-nums">
+                <span className="text-4xl font-extrabold text-gray-900 tracking-tight tabular-nums dark:text-[#e7e9ea]">
                   {formatUsdcNumber(parseFloat(walletAmount || '0'))}
                 </span>
-                <span className="text-xs font-semibold text-[#9747FF] bg-purple-50 border border-purple-200/60 px-2 py-0.5 rounded-md ml-2">
+                <span className="text-xs font-semibold text-[#9747FF] bg-purple-50 border border-purple-200/60 px-2 py-0.5 rounded-md ml-2 dark:bg-[#9747FF]/15">
                   USDC
                 </span>
               </div>
@@ -1826,15 +1826,15 @@ export function WithdrawModal({
 
             <div className="px-4 py-2 bg-white dark:bg-transparent rounded-[16px] space-y-2.5 text-xs sm:text-sm">
               <div className="flex justify-between items-center py-1">
-                <span className="text-gray-500 font-medium">Network</span>
-                <span className="font-semibold text-gray-900">Solana</span>
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Network</span>
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">Solana</span>
               </div>
 
 
               <div className="flex justify-between items-center py-1 pt-2">
-                <span className="text-gray-500 font-medium">Destination</span>
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Destination</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs font-semibold text-gray-900" title={destinationAddress}>
+                  <span className="font-mono text-xs font-semibold text-gray-900 dark:text-[#e7e9ea]" title={destinationAddress}>
                     {destinationAddress.length > 10
                       ? `${destinationAddress.slice(0, 4)}...${destinationAddress.slice(-4)}`
                       : destinationAddress}
@@ -1842,7 +1842,7 @@ export function WithdrawModal({
                   <button
                     type="button"
                     onClick={() => copyToClipboard(destinationAddress, 'Address')}
-                    className="p-1 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+                    className="p-1 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer dark:hover:text-[#e7e9ea]"
                     aria-label="Copy destination address"
                   >
                     {copiedField === 'Address' ? (
@@ -1855,8 +1855,8 @@ export function WithdrawModal({
               </div>
 
               <div className="flex justify-between items-center py-1 pt-2">
-                <span className="text-gray-500 font-medium">They get</span>
-                <span className="font-bold text-gray-900">{formatUsdcNumber(parseFloat(walletAmount || '0'))} USDC</span>
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">They get</span>
+                <span className="font-bold text-gray-900 dark:text-[#e7e9ea]">{formatUsdcNumber(parseFloat(walletAmount || '0'))} USDC</span>
               </div>
             </div>
 
@@ -1868,7 +1868,7 @@ export function WithdrawModal({
             </div>
 
             {errorMessage && (
-              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700">
+              <div className="p-3 bg-red-50 border border-red-200/80 rounded-xl flex items-start gap-2 text-xs text-red-700 dark:bg-red-500/10">
                 <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
@@ -1883,10 +1883,10 @@ export function WithdrawModal({
                 className={cn(
                   'w-14 h-14 rounded-full border flex items-center justify-center',
                   solanaResult.status === 'completed'
-                    ? 'bg-emerald-50 border-emerald-100 text-emerald-600'
+                    ? 'bg-emerald-50 border-emerald-100 text-emerald-600 dark:bg-emerald-500/10'
                     : solanaResult.status === 'failed'
-                      ? 'bg-red-50 border-red-100 text-red-600'
-                      : 'bg-purple-50 border-purple-100 text-[#9747FF]'
+                      ? 'bg-red-50 border-red-100 text-red-600 dark:bg-red-500/10 dark:border-red-500/30'
+                      : 'bg-purple-50 border-purple-100 text-[#9747FF] dark:bg-[#9747FF]/15 dark:border-[#9747FF]/30'
                 )}
               >
                 {solanaResult.status === 'completed' ? (
@@ -1899,14 +1899,14 @@ export function WithdrawModal({
               </div>
             </div>
             <div className="space-y-1" role="status" aria-live="polite">
-              <h3 className="text-xl font-bold text-gray-900 tracking-tight" data-testid="solana-state">
+              <h3 className="text-xl font-bold text-gray-900 tracking-tight dark:text-[#e7e9ea]" data-testid="solana-state">
                 {solanaResult.status === 'completed'
                   ? 'Sent'
                   : solanaResult.status === 'failed'
                     ? 'Not sent'
                     : 'Sending…'}
               </h3>
-              <p className="text-[14px] text-gray-600 max-w-sm mx-auto leading-relaxed">
+              <p className="text-[14px] text-gray-600 max-w-sm mx-auto leading-relaxed dark:text-[#71767b]">
                 {solanaResult.status === 'completed'
                   ? 'Confirmed on Solana.'
                   : solanaResult.status === 'failed'
@@ -1918,39 +1918,39 @@ export function WithdrawModal({
             </div>
             <div className="flex flex-col text-left text-[15px]">
               <div className="flex justify-between items-center gap-3 px-4 py-3">
-                <span className="text-gray-500 font-medium">Amount</span>
-                <span className="font-semibold text-gray-900">{formatUsdcNumber(solanaResult.amount)} USDC</span>
+                <span className="text-gray-500 font-medium dark:text-[#71767b]">Amount</span>
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">{formatUsdcNumber(solanaResult.amount)} USDC</span>
               </div>
               <div className="flex justify-between items-center gap-3 px-4 py-3">
-                <span className="text-gray-500 font-medium shrink-0">To</span>
-                <span className="font-mono text-[13px] text-gray-900 truncate" title={solanaResult.toAddress}>
+                <span className="text-gray-500 font-medium shrink-0 dark:text-[#71767b]">To</span>
+                <span className="font-mono text-[13px] text-gray-900 truncate dark:text-[#e7e9ea]" title={solanaResult.toAddress}>
                   {solanaResult.toAddress}
                 </span>
               </div>
               <div className="flex justify-between items-center gap-3 px-4 py-3">
-                <span className="text-gray-500 font-medium shrink-0">Transaction hash</span>
+                <span className="text-gray-500 font-medium shrink-0 dark:text-[#71767b]">Transaction hash</span>
                 {solanaResult.transactionHash ? (
                   <span className="flex items-center gap-1 min-w-0">
-                    <span className="font-mono text-[13px] text-gray-900 truncate" data-testid="solana-hash" title={solanaResult.transactionHash}>
+                    <span className="font-mono text-[13px] text-gray-900 truncate dark:text-[#e7e9ea]" data-testid="solana-hash" title={solanaResult.transactionHash}>
                       {solanaResult.transactionHash}
                     </span>
                     <button
                       type="button"
                       onClick={() => copyToClipboard(solanaResult.transactionHash!, 'Hash')}
-                      className="w-[36px] h-[36px] flex items-center justify-center text-gray-400 hover:text-gray-700 cursor-pointer shrink-0"
+                      className="w-[36px] h-[36px] flex items-center justify-center text-gray-400 hover:text-gray-700 cursor-pointer shrink-0 dark:hover:text-[#e7e9ea]"
                       aria-label="Copy transaction hash"
                     >
                       {copiedField === 'Hash' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
                   </span>
                 ) : (
-                  <span className="text-gray-500 text-right">Not yet</span>
+                  <span className="text-gray-500 text-right dark:text-[#71767b]">Not yet</span>
                 )}
               </div>
               {solanaResult.reference && (
                 <div className="flex justify-between items-center gap-3 px-4 py-3">
-                  <span className="text-gray-500 font-medium shrink-0">Reference</span>
-                  <span className="font-mono text-[13px] text-gray-900 truncate" title={solanaResult.reference}>
+                  <span className="text-gray-500 font-medium shrink-0 dark:text-[#71767b]">Reference</span>
+                  <span className="font-mono text-[13px] text-gray-900 truncate dark:text-[#e7e9ea]" title={solanaResult.reference}>
                     {solanaResult.reference}
                   </span>
                 </div>
@@ -1972,7 +1972,7 @@ export function WithdrawModal({
 
       {/* 3. Fixed Opaque Action Footer: Always visible above bottom navigation and safe areas */}
       {renderFooterActions() ? (
-        <div className="shrink-0 bg-white dark:bg-[#1a1b1c] pt-2 pb-[max(env(safe-area-inset-bottom,0px),16px)]">
+        <div className="shrink-0 bg-white dark:bg-black pt-2 pb-[max(env(safe-area-inset-bottom,0px),16px)]">
           {renderFooterActions()}
         </div>
       ) : (
@@ -2000,7 +2000,7 @@ export function WithdrawModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleModalClose()}>
       <DialogContent
         showCloseButton={false}
-        className="bg-white dark:bg-[#1a1b1c] text-gray-900 dark:text-gray-100 rounded-[24px] max-h-[85vh] sm:max-w-[440px] flex flex-col p-6 pb-0 border-0 shadow-xl focus:outline-none z-[150]"
+        className="bg-white dark:bg-black text-gray-900 dark:text-[#e7e9ea] rounded-[24px] max-h-[85vh] sm:max-w-[440px] flex flex-col p-6 pb-0 border-0 shadow-xl focus:outline-none z-[150]"
       >
         <DialogTitle className="sr-only">Withdraw funds</DialogTitle>
         <DialogDescription className="sr-only">

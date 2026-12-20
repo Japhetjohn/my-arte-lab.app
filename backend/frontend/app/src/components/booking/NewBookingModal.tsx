@@ -231,8 +231,8 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
   };
 
   const firstName = (creator.name || 'the creator').split(' ')[0];
-  const label = 'mb-2 block text-[15px] font-medium text-[#111827] dark:text-gray-100';
-  const hint = 'text-[14px] text-gray-500 dark:text-gray-400';
+  const label = 'mb-2 block text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea]';
+  const hint = 'text-[14px] text-gray-500 dark:text-[#71767b]';
   const validDeliverables = deliverables.filter((d) => d.title.trim().length > 0);
   const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -242,7 +242,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
         {creator.avatar ? <img src={getAvatarUrl(creator.avatar)} alt="" className="w-full h-full object-cover" /> : (creator.name || 'C')[0]?.toUpperCase()}
       </span>
       <div className="min-w-0">
-        <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-gray-50">
+        <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">
           <span className="truncate">{creator.name}</span>
           {creator.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
         </p>
@@ -273,7 +273,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
               <div className="flex items-center gap-2">
                 <Input variant="line" aria-label={`Deliverable ${index + 1}`} placeholder={`Deliverable ${index + 1}, e.g. Logo files`} value={item.title} onChange={(e) => handleDeliverableChange(index, 'title', e.target.value)} />
                 {deliverables.length > 1 && (
-                  <button type="button" onClick={() => handleRemoveDeliverable(index)} aria-label={`Remove deliverable ${index + 1}`} className="w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer">
+                  <button type="button" onClick={() => handleRemoveDeliverable(index)} aria-label={`Remove deliverable ${index + 1}`} className="w-11 h-11 shrink-0 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer dark:text-[#71767b]">
                     <Trash size={20} color="currentColor" variant="Linear" />
                   </button>
                 )}
@@ -282,7 +282,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                 aria-label={`Format of deliverable ${index + 1}`}
                 value={item.format}
                 onChange={(e) => handleDeliverableChange(index, 'format', e.target.value)}
-                className="w-full h-[52px] px-4 rounded-[14px] bg-black/[0.04] dark:bg-white/[0.06] border-0 text-[16px] text-[#111827] dark:text-gray-100 outline-none focus:outline-none cursor-pointer"
+                className="w-full h-[52px] px-4 rounded-[14px] bg-black/[0.04] dark:bg-[#202327] border-0 text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none cursor-pointer"
               >
                 {DELIVERABLE_FORMATS.map((fmt) => (
                   <option key={fmt} value={fmt}>{fmt}</option>
@@ -316,16 +316,16 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
         <label htmlFor="amount" className={label}>Budget</label>
         <div className="relative">
           <Input id="amount" type="number" inputMode="decimal" min="1" step="1" variant="line" placeholder="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="pr-20 text-[20px] font-semibold" />
-          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[15px] font-medium text-gray-500">USDC</span>
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[15px] font-medium text-gray-500 dark:text-[#71767b]">USDC</span>
         </div>
       </div>
       <div>
-        <p className={label}>References <span className="font-normal text-gray-500">(optional)</span></p>
+        <p className={label}>References <span className="font-normal text-gray-500 dark:text-[#71767b]">(optional)</span></p>
         <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf,.zip" onChange={handleFilesSelected} className="hidden" />
         {referenceFiles.length > 0 && (
           <div className="mb-3 flex gap-2.5 overflow-x-auto no-scrollbar">
             {referenceFiles.map((file, idx) => (
-              <div key={idx} className="relative w-[76px] h-[76px] shrink-0 rounded-[14px] overflow-hidden bg-black/[0.04] dark:bg-white/[0.06]">
+              <div key={idx} className="relative w-[76px] h-[76px] shrink-0 rounded-[14px] overflow-hidden bg-black/[0.04] dark:bg-[#202327]">
                 <img src={file.previewUrl} alt={file.name} className="w-full h-full object-cover" onError={(e) => ((e.target as HTMLElement).style.display = 'none')} />
                 <button type="button" onClick={() => handleRemoveFile(idx)} aria-label={`Remove ${file.name}`} className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer">
                   <X className="w-3.5 h-3.5" />
@@ -340,7 +340,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
         </button>
       </div>
       <div>
-        <label htmlFor="notes" className={label}>Notes <span className="font-normal text-gray-500">(optional)</span></label>
+        <label htmlFor="notes" className={label}>Notes <span className="font-normal text-gray-500 dark:text-[#71767b]">(optional)</span></label>
         <Textarea id="notes" variant="line" rows={3} placeholder="Anything else they should know" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="resize-none" />
       </div>
     </div>
@@ -348,16 +348,16 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
 
   const row = (k: string, v: React.ReactNode) => (
     <div className="flex items-start justify-between gap-6 text-[15px]">
-      <span className="text-gray-500 dark:text-gray-400 shrink-0">{k}</span>
-      <span className="text-right text-[#111827] dark:text-gray-100 font-medium min-w-0 break-words">{v}</span>
+      <span className="text-gray-500 dark:text-[#71767b] shrink-0">{k}</span>
+      <span className="text-right text-[#111827] dark:text-[#e7e9ea] font-medium min-w-0 break-words">{v}</span>
     </div>
   );
 
   const step3 = (
     <div className="flex flex-col gap-7">
       <div>
-        <p className="text-[18px] font-semibold text-[#111827] dark:text-gray-50">{form.serviceTitle}</p>
-        <p className="mt-2 text-[15px] leading-relaxed text-gray-600 dark:text-gray-300 whitespace-pre-wrap">{form.serviceDescription}</p>
+        <p className="text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea]">{form.serviceTitle}</p>
+        <p className="mt-2 text-[15px] leading-relaxed text-gray-600 dark:text-[#e7e9ea] whitespace-pre-wrap">{form.serviceDescription}</p>
       </div>
       <div className="flex flex-col gap-4">
         {row('Budget', `${parsedAmount} USDC`)}
@@ -366,12 +366,12 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
         {row('Category', form.category)}
       </div>
       <div>
-        <p className="text-[15px] text-gray-500 dark:text-gray-400">Deliverables</p>
+        <p className="text-[15px] text-gray-500 dark:text-[#71767b]">Deliverables</p>
         <ul className="mt-3 flex flex-col gap-3">
           {validDeliverables.map((d, i) => (
             <li key={i} className="text-[15px]">
-              <p className="font-medium text-[#111827] dark:text-gray-100">{d.title}</p>
-              <p className="text-gray-500 dark:text-gray-400">{d.format}{d.description ? ` · ${d.description}` : ''}</p>
+              <p className="font-medium text-[#111827] dark:text-[#e7e9ea]">{d.title}</p>
+              <p className="text-gray-500 dark:text-[#71767b]">{d.format}{d.description ? ` · ${d.description}` : ''}</p>
             </li>
           ))}
         </ul>
@@ -379,7 +379,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
       {referenceFiles.length > 0 && (
         <div className="flex gap-2.5 overflow-x-auto no-scrollbar">
           {referenceFiles.map((f, i) => (
-            <img key={i} src={f.previewUrl} alt={f.name} className="w-[64px] h-[64px] shrink-0 rounded-[12px] object-cover bg-black/[0.04]" />
+            <img key={i} src={f.previewUrl} alt={f.name} className="w-[64px] h-[64px] shrink-0 rounded-[12px] object-cover bg-black/[0.04] dark:bg-[#202327]" />
           ))}
         </div>
       )}

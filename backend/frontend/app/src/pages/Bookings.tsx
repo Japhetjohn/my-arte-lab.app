@@ -24,7 +24,7 @@ interface CreatorInfo {
 
 /** The wallet's page-ending button. */
 const END_BUTTON =
-  'w-full h-[48px] rounded-[12px] bg-white dark:bg-[#18191a] border border-[#e5e7eb] dark:border-[#2f3032] shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] text-[16px] text-[#111827] dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/[0.04] inline-flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
+  'w-full h-[48px] rounded-[12px] bg-white dark:bg-black border border-[#e5e7eb] dark:border-[#2f3336] shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] text-[16px] text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-50 dark:hover:bg-white/[0.04] inline-flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40';
 
 const PREVIEW_COUNT = 10;
 const PAGE_SIZE = 100;
@@ -202,7 +202,7 @@ export function Bookings() {
         <section aria-label="Bookings" className="col-span-1 lg:col-span-6 w-full max-w-xl mx-auto px-1 pt-4 lg:px-0 lg:pt-0 pb-10 flex flex-col gap-6 lg:gap-8">
           {/* Same type as the wallet greeting */}
           <header className="flex items-center justify-between gap-3">
-            <h1 className="text-[18px] leading-[135%] font-semibold text-[#181d27] dark:text-gray-50 lg:text-[30px] lg:leading-[38px] lg:font-normal">
+            <h1 className="text-[18px] leading-[135%] font-semibold text-[#181d27] dark:text-[#e7e9ea] lg:text-[30px] lg:leading-[38px] lg:font-normal">
               Bookings
             </h1>
             {fundedOnly && (
@@ -217,13 +217,13 @@ export function Bookings() {
           ) : loadError ? (
             <div role="alert" className="p-3 rounded-[14px] bg-red-50 dark:bg-red-950/40 flex items-center justify-between gap-3 text-[14px] text-red-700 dark:text-red-300">
               <span>Couldn't load bookings.</span>
-              <button type="button" onClick={fetchBookings} className="shrink-0 min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-gray-800 font-semibold cursor-pointer">
+              <button type="button" onClick={fetchBookings} className="shrink-0 min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-[#16181c] font-semibold cursor-pointer">
                 Try again
               </button>
             </div>
           ) : filtered.length === 0 ? (
             <div className="py-12 text-center" data-testid="bookings-empty">
-              <p className="text-[15px] text-[#4b5563] dark:text-gray-300">{fundedOnly && sorted.length > 0 ? 'Nothing in escrow' : 'No bookings yet'}</p>
+              <p className="text-[15px] text-[#4b5563] dark:text-[#e7e9ea]">{fundedOnly && sorted.length > 0 ? 'Nothing in escrow' : 'No bookings yet'}</p>
               {fundedOnly && sorted.length > 0 ? (
                 <button type="button" onClick={showAllBookings} className={cn(END_BUTTON, 'mt-6')}>Show all bookings</button>
               ) : (
@@ -243,7 +243,7 @@ export function Bookings() {
                 </div>
               )}
               {showAll && total > bookings.length && (
-                <p className="pt-3 text-center text-[13px] text-gray-500 dark:text-gray-400">
+                <p className="pt-3 text-center text-[13px] text-gray-500 dark:text-[#71767b]">
                   {bookings.length} of {total}
                 </p>
               )}

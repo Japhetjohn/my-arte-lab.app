@@ -241,7 +241,7 @@ export function Register() {
         <div
           role="radiogroup"
           aria-label="Account type"
-          className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[14px]"
+          className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[14px] dark:bg-[#202327]"
         >
           {([
             ['client', 'Client (hire talent)'],
@@ -256,8 +256,8 @@ export function Register() {
               className={cn(
                 'h-[48px] px-[8px] rounded-[11px] text-[14px] leading-[1.25] text-center transition-all cursor-pointer',
                 selectedRole === value
-                  ? 'bg-white text-gray-900 font-semibold shadow-sm'
-                  : 'text-gray-500 font-medium hover:text-gray-800'
+                  ? 'bg-white text-gray-900 font-semibold shadow-sm dark:bg-black dark:text-[#e7e9ea]'
+                  : 'text-gray-500 font-medium hover:text-gray-800 dark:text-[#71767b] dark:hover:text-[#e7e9ea]'
               )}
             >
               {label}
@@ -365,7 +365,7 @@ export function Register() {
             className={AUTH_PASSWORD_FIELD_CLASS}
             {...register('password')}
           />
-          <p id="password-hint" className="text-[13px] leading-[1.4] text-gray-500">
+          <p id="password-hint" className="text-[13px] leading-[1.4] text-gray-500 dark:text-[#71767b]">
             At least 8 characters, with upper and lower case letters.
           </p>
           {errors.password && <p id="password-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.password.message}</p>}
@@ -415,7 +415,7 @@ export function Register() {
       <Dialog open={showVerifyModal} onOpenChange={(open) => !open && setShowVerifyModal(false)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="text-center sm:text-center">
-            <DialogTitle className="text-center text-xl font-bold text-gray-900 dark:text-gray-100">
+            <DialogTitle className="text-center text-xl font-bold text-gray-900 dark:text-[#e7e9ea]">
               Verify your email
             </DialogTitle>
           </DialogHeader>
@@ -425,9 +425,9 @@ export function Register() {
               <div className="w-14 h-14 bg-[#9747FF]/10 text-[#9747FF] rounded-2xl flex items-center justify-center mx-auto mb-3">
                 <Mail className="w-7 h-7" />
               </div>
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-[#71767b]">
                 We sent a 6-digit confirmation code to<br />
-                <span className="font-semibold text-gray-900 dark:text-gray-100">{registeredEmail}</span>
+                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">{registeredEmail}</span>
               </p>
             </div>
 
@@ -445,7 +445,7 @@ export function Register() {
                   value={digit}
                   onChange={(e) => handleCodeChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
-                  className="w-11 sm:w-12 h-13 sm:h-14 text-center text-xl sm:text-2xl font-bold border-2 border-gray-200 dark:border-[#2f3032] dark:bg-[#121212] dark:text-gray-100 rounded-[10px] focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20"
+                  className="w-11 sm:w-12 h-13 sm:h-14 text-center text-xl sm:text-2xl font-bold border-2 border-gray-200 dark:border-[#2f3336] dark:bg-black dark:text-[#e7e9ea] rounded-[10px] focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20"
                 />
               ))}
             </div>
@@ -465,7 +465,7 @@ export function Register() {
               )}
             </Button>
 
-            <p className="text-center text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-4">
+            <p className="text-center text-xs sm:text-sm text-gray-500 dark:text-[#71767b] mt-4">
               Didn&apos;t receive the code?{' '}
               <button
                 type="button"

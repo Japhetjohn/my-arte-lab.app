@@ -358,7 +358,7 @@ const ToastCard = React.memo(function ToastCard({ toast: item, onDismiss }: Toas
       data-testid="toast"
       data-type={item.type}
       className={cn(
-        'mx-auto w-fit max-w-full flex items-center gap-3 pl-3.5 pr-4 py-3 rounded-[16px] bg-white dark:bg-[#242526] shadow-[0_10px_34px_rgba(17,24,39,0.14)] dark:shadow-[0_10px_34px_rgba(0,0,0,0.5)] select-none transition-all duration-200 ease-out',
+        'mx-auto w-fit max-w-full flex items-center gap-3 pl-3.5 pr-4 py-3 rounded-[16px] bg-white dark:bg-black shadow-[0_10px_34px_rgba(17,24,39,0.14)] dark:shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)] select-none transition-all duration-200 ease-out',
         item.action ? 'cursor-default' : 'cursor-pointer',
         !isMounted && '-translate-y-3 opacity-0',
         isMounted && !isExiting && 'translate-y-0 opacity-100',
@@ -368,8 +368,8 @@ const ToastCard = React.memo(function ToastCard({ toast: item, onDismiss }: Toas
     >
       <span className={cn('shrink-0 inline-flex', ICON_COLOR[item.type])}>{icon}</span>
       <div className="min-w-0">
-        <div className="text-[15px] font-medium leading-snug text-[#111827] dark:text-gray-100 break-words">{item.title}</div>
-        {item.description && <div className="mt-0.5 text-[14px] leading-snug text-gray-500 dark:text-gray-400 break-words">{item.description}</div>}
+        <div className="text-[15px] font-medium leading-snug text-[#111827] dark:text-[#e7e9ea] break-words">{item.title}</div>
+        {item.description && <div className="mt-0.5 text-[14px] leading-snug text-gray-500 dark:text-[#71767b] break-words">{item.description}</div>}
       </div>
       {item.action && (
         <button

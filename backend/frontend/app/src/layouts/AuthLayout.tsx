@@ -19,7 +19,7 @@ interface AuthLayoutProps {
 
 // Same face as the rest of the app (Inter), set like the wallet greeting.
 const DISPLAY_HEADING_CLASS =
-  "font-sans font-semibold leading-[1.12] tracking-[-0.025em] text-[#111827]";
+  "font-sans font-semibold leading-[1.12] tracking-[-0.025em] text-[#111827] dark:text-[#e7e9ea]";
 
 export function AuthLayout({
   children,
@@ -30,7 +30,7 @@ export function AuthLayout({
 }: AuthLayoutProps) {
   return (
     <div
-      className={`min-h-[100dvh] w-full bg-white flex flex-col selection:bg-purple-100 selection:text-[#9747FF] ${
+      className={`min-h-[100dvh] w-full bg-white flex flex-col selection:bg-purple-100 selection:text-[#9747FF]  dark:bg-black dark:selection:bg-[#9747FF]/20${
         minimal
           ? 'px-[20px] sm:px-6 lg:px-12 pt-[16px] pb-[max(16px,env(safe-area-inset-bottom))] lg:py-10 [-webkit-text-size-adjust:100%] [text-size-adjust:100%]' : 'px-4 sm:px-6 lg:px-12 py-4 sm:py-6 lg:py-10'
       }`}
@@ -103,11 +103,11 @@ export function AuthLayout({
             {/* Form Header (default layout only; minimal renders its heading above) */}
             {!minimal && (
               <div className="mb-5 sm:mb-6 text-center sm:text-left">
-                <h1 className="text-[26px] sm:text-[30px] font-semibold text-[#111827] tracking-[-0.025em] leading-[1.15]">
+                <h1 className="text-[26px] sm:text-[30px] font-semibold text-[#111827] tracking-[-0.025em] leading-[1.15] dark:text-[#e7e9ea]">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1.5 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-gray-500 mt-1.5 leading-relaxed dark:text-[#71767b]">
                     {subtitle}
                   </p>
                 )}
@@ -115,7 +115,7 @@ export function AuthLayout({
             )}
 
             {minimal && subtitle && (
-              <p className="-mt-[12px] mb-[24px] text-[15px] leading-[1.5] text-gray-500">{subtitle}</p>
+              <p className="-mt-[12px] mb-[24px] text-[15px] leading-[1.5] text-gray-500 dark:text-[#71767b]">{subtitle}</p>
             )}
 
             {/* Form Fields & Actions */}
@@ -127,11 +127,11 @@ export function AuthLayout({
             <div className={`hidden lg:block text-center ${minimal ? 'mt-10' : 'mt-6 pt-4'}`}>
               <p className="text-[11px] text-gray-400">
                 By continuing, you agree to MyArteLab&apos;s{' '}
-                <a href="/legal" className="text-gray-600 hover:text-[#9747FF] underline transition-colors">
+                <a href="/legal" className="text-gray-600 hover:text-[#9747FF] underline transition-colors dark:text-[#71767b]">
                   Terms of Service
                 </a>{' '}
                 and{' '}
-                <a href="/privacy-policy" className="text-gray-600 hover:text-[#9747FF] underline transition-colors">
+                <a href="/privacy-policy" className="text-gray-600 hover:text-[#9747FF] underline transition-colors dark:text-[#71767b]">
                   Privacy Policy
                 </a>.
               </p>
@@ -159,11 +159,11 @@ export function AuthLayout({
           }
         >
           By continuing, you agree to MyArteLab&apos;s{' '}
-          <a href="/legal" className="min-h-0 min-w-0 text-gray-600 hover:text-[#9747FF] underline underline-offset-2 transition-colors">
+          <a href="/legal" className="min-h-0 min-w-0 text-gray-600 hover:text-[#9747FF] underline underline-offset-2 transition-colors dark:text-[#71767b]">
             Terms of Service
           </a>{' '}
           and{' '}
-          <a href="/privacy-policy" className="min-h-0 min-w-0 text-gray-600 hover:text-[#9747FF] underline underline-offset-2 transition-colors">
+          <a href="/privacy-policy" className="min-h-0 min-w-0 text-gray-600 hover:text-[#9747FF] underline underline-offset-2 transition-colors dark:text-[#71767b]">
             Privacy Policy
           </a>.
         </p>

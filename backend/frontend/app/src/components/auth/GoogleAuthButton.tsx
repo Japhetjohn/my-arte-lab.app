@@ -198,7 +198,7 @@ export function GoogleAuthButton({
       onClick={handleGoogleAuth}
       disabled={disabled || isLoading}
       className={cn(
-        'w-full h-11 sm:h-12 bg-white hover:bg-gray-50/90 active:bg-gray-100 border border-gray-200 hover:border-gray-300 text-gray-700 font-medium text-sm sm:text-base rounded-xl transition-all shadow-2xs flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+        'w-full h-11 sm:h-12 bg-white hover:bg-gray-50/90 active:bg-gray-100 border border-gray-200 hover:border-gray-300 text-gray-700 font-medium text-sm sm:text-base rounded-xl transition-all shadow-2xs flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed dark:bg-black dark:active:bg-[#16181c] dark:border-[#2f3336] dark:hover:border-[#2f3336] dark:text-[#e7e9ea]',
         className
       )}
       aria-label={text}

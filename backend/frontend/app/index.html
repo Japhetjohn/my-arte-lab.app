@@ -142,6 +142,8 @@
           // MyArteLab default is clean light theme. Only apply dark if explicitly set to 'dark' by user in Settings.
           if (saved === 'dark') {
             document.documentElement.classList.add('dark');
+            var tc = document.querySelector('meta[name="theme-color"]');
+            if (tc) tc.setAttribute('content', '#000000');
           } else {
             document.documentElement.classList.remove('dark');
           }
@@ -161,11 +163,11 @@
         z-index: 99999;
       }
       .dark #initial-loader {
-        background-color: #121212;
+        background-color: #000000;
       }
       #initial-loader { display: block; overflow: hidden; }
       .il-bone { display: block; background: rgba(229, 231, 235, 0.8); border-radius: 9999px; animation: il-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-      .dark .il-bone { background: rgba(255, 255, 255, 0.07); }
+      .dark .il-bone { background: #16181c; }
       .il-bar { height: 64px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; }
       .il-feed { max-width: 600px; margin: 0 auto; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 40px; }
       .il-post { display: flex; gap: 12px; align-items: flex-start; }

@@ -84,11 +84,11 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
               type="button"
               onClick={handleBack}
               aria-label="Back"
-              className="w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#111827] dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
+              className="w-10 h-10 -ml-2 rounded-full inline-flex items-center justify-center text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50">Post</h1>
+            <h1 className="text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea]">Post</h1>
           </div>
 
           {isLoading ? (

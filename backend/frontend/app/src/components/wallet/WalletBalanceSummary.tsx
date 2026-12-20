@@ -48,7 +48,7 @@ function ActionButton({ icon, label, onClick }: { icon: React.ReactNode; label: 
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col lg:flex-row items-center justify-center gap-3 min-h-[96px] lg:min-h-[72px] rounded-[12px] text-[#111827] dark:text-gray-100 hover:bg-[#9747FF]/[0.06] active:bg-[#9747FF]/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+      className="flex flex-col lg:flex-row items-center justify-center gap-3 min-h-[96px] lg:min-h-[72px] rounded-[12px] text-[#111827] dark:text-[#e7e9ea] hover:bg-[#9747FF]/[0.06] active:bg-[#9747FF]/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
     >
       <span className="w-8 h-8 flex items-center justify-center text-[#9747FF]">{icon}</span>
       <span className="text-[14px] leading-[150%] lg:text-[16px]">{label}</span>
@@ -90,10 +90,10 @@ export function WalletBalanceSummary({
   return (
     <div className="flex flex-col gap-6 lg:gap-8">
       <header>
-        <h1 className="text-[18px] leading-[135%] font-semibold text-[#181d27] dark:text-gray-50 lg:text-[30px] lg:leading-[38px] lg:font-normal">
+        <h1 className="text-[18px] leading-[135%] font-semibold text-[#181d27] dark:text-[#e7e9ea] lg:text-[30px] lg:leading-[38px] lg:font-normal">
           Hello{firstName ? `, ${firstName}` : ''} <span aria-hidden="true">👋</span>
         </h1>
-        <p className="mt-1 text-[12px] leading-[150%] text-[#4b5563] dark:text-gray-400 lg:text-[16px]">Pay. Get paid. Withdraw.</p>
+        <p className="mt-1 text-[12px] leading-[150%] text-[#4b5563] dark:text-[#71767b] lg:text-[16px]">Pay. Get paid. Withdraw.</p>
       </header>
 
       {walletError && (
@@ -107,7 +107,7 @@ export function WalletBalanceSummary({
               type="button"
               onClick={onRefresh}
               disabled={isRefreshing}
-              className="shrink-0 min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-gray-800 font-semibold cursor-pointer disabled:opacity-60"
+              className="shrink-0 min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-[#16181c] font-semibold cursor-pointer disabled:opacity-60"
             >
               Try again
             </button>
@@ -167,7 +167,7 @@ export function WalletBalanceSummary({
         </div>
       </section>
 
-      <nav aria-label="Wallet actions" className="rounded-[16px] bg-white dark:bg-[#18191a] p-2 grid grid-cols-3 gap-1">
+      <nav aria-label="Wallet actions" className="rounded-[16px] bg-white dark:bg-black p-2 grid grid-cols-3 gap-1">
         <ActionButton icon={<CirclePlus className="w-8 h-8" strokeWidth={1.75} aria-hidden="true" />} label="Add" onClick={onAddFunds} />
         <ActionButton icon={<WithdrawIcon className="w-8 h-8" />} label="Withdraw" onClick={onWithdraw} />
         {onHistory && <ActionButton icon={<History className="w-8 h-8" strokeWidth={1.75} aria-hidden="true" />} label="History" onClick={onHistory} />}

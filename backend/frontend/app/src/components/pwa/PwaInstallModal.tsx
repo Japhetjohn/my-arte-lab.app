@@ -114,7 +114,7 @@ export function PwaInstallModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleManualClose()}>
       <DialogContent
-        className="w-full max-w-[calc(100%-2rem)] mx-auto p-6 bg-white dark:bg-[#1a1b1c] rounded-[24px] border-0 shadow-2xl focus:outline-none z-[150] sm:max-w-sm overflow-hidden"
+        className="w-full max-w-[calc(100%-2rem)] mx-auto p-6 bg-white dark:bg-black rounded-[24px] border-0 shadow-2xl focus:outline-none z-[150] sm:max-w-sm overflow-hidden"
         showCloseButton={true}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
@@ -133,10 +133,10 @@ export function PwaInstallModal({
 
           {effectiveMode === 'installed' && (
             <>
-              <DialogTitle className="text-[20px] font-semibold text-[#111827] dark:text-gray-100 text-center leading-snug">
+              <DialogTitle className="text-[20px] font-semibold text-[#111827] dark:text-[#e7e9ea] text-center leading-snug">
                 MyArteLab is installed
               </DialogTitle>
-              <DialogDescription className="text-[15px] text-gray-500 dark:text-gray-400 text-center leading-relaxed max-w-xs">
+              <DialogDescription className="text-[15px] text-gray-500 dark:text-[#71767b] text-center leading-relaxed max-w-xs">
                 You're using the app.
               </DialogDescription>
             </>
@@ -144,10 +144,10 @@ export function PwaInstallModal({
 
           {effectiveMode === 'native' && (
             <>
-              <DialogTitle className="text-[20px] font-semibold text-[#111827] dark:text-gray-100 text-center leading-snug">
+              <DialogTitle className="text-[20px] font-semibold text-[#111827] dark:text-[#e7e9ea] text-center leading-snug">
                 Install MyArteLab
               </DialogTitle>
-              <DialogDescription className="text-[15px] text-gray-500 dark:text-gray-400 text-center leading-relaxed max-w-xs">
+              <DialogDescription className="text-[15px] text-gray-500 dark:text-[#71767b] text-center leading-relaxed max-w-xs">
                 Open it from your home screen, full screen.
               </DialogDescription>
             </>
@@ -155,20 +155,20 @@ export function PwaInstallModal({
 
           {effectiveMode === 'instructions-ios' && (
             <>
-              <DialogTitle className="text-[20px] font-semibold text-[#111827] dark:text-gray-100 text-center leading-snug">
+              <DialogTitle className="text-[20px] font-semibold text-[#111827] dark:text-[#e7e9ea] text-center leading-snug">
                 Install MyArteLab
               </DialogTitle>
-              <DialogDescription className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 text-center leading-relaxed max-w-xs asChild">
+              <DialogDescription className="text-xs sm:text-sm text-gray-500 dark:text-[#71767b] text-center leading-relaxed max-w-xs asChild">
                 <div className="flex flex-col gap-4 text-left pt-3">
-                  <div className="flex items-start gap-3 text-[15px] text-[#111827] dark:text-gray-200">
+                  <div className="flex items-start gap-3 text-[15px] text-[#111827] dark:text-[#e7e9ea]">
                     <span className="w-6 h-6 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] font-semibold text-[13px] flex items-center justify-center shrink-0">1</span>
                     <span className="leading-snug pt-0.5">Tap <Share className="w-4 h-4 inline text-[#9747FF] mx-0.5 -mt-0.5" /> <strong className="font-semibold">Share</strong> in Safari</span>
                   </div>
-                  <div className="flex items-start gap-3 text-[15px] text-[#111827] dark:text-gray-200">
+                  <div className="flex items-start gap-3 text-[15px] text-[#111827] dark:text-[#e7e9ea]">
                     <span className="w-6 h-6 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] font-semibold text-[13px] flex items-center justify-center shrink-0">2</span>
                     <span className="leading-snug pt-0.5">Tap <PlusSquare className="w-4 h-4 inline text-[#9747FF] mx-0.5 -mt-0.5" /> <strong className="font-semibold">Add to Home Screen</strong></span>
                   </div>
-                  <div className="flex items-start gap-3 text-[15px] text-[#111827] dark:text-gray-200">
+                  <div className="flex items-start gap-3 text-[15px] text-[#111827] dark:text-[#e7e9ea]">
                     <span className="w-6 h-6 rounded-full bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] font-semibold text-[13px] flex items-center justify-center shrink-0">3</span>
                     <span className="leading-snug pt-0.5">Tap <strong className="font-semibold">Add</strong></span>
                   </div>
@@ -184,7 +184,7 @@ export function PwaInstallModal({
               <button type="button" onClick={handleInstallClick} className={PRIMARY_BUTTON}>
                 Install
               </button>
-              <button type="button" onClick={handleManualClose} className={cn(TEXT_BUTTON, 'text-gray-600 dark:text-gray-300')}>
+              <button type="button" onClick={handleManualClose} className={cn(TEXT_BUTTON, 'text-gray-600 dark:text-[#e7e9ea]')}>
                 Not now
               </button>
             </>

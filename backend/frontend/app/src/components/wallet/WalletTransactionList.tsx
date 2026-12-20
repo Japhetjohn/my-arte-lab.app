@@ -24,7 +24,7 @@ const TONE_TEXT: Record<TxTone, string> = {
   pending: 'text-amber-700 dark:text-amber-400',
   failed: 'text-red-600 dark:text-red-400',
   escrow: 'text-[#7a2fe0] dark:text-[#b17cff]',
-  neutral: 'text-gray-600 dark:text-gray-400',
+  neutral: 'text-gray-600 dark:text-[#71767b]',
 };
 
 function TxGlyph({ icon, tone }: { icon: TxIcon; tone: TxTone }) {
@@ -38,7 +38,7 @@ function TxGlyph({ icon, tone }: { icon: TxIcon; tone: TxTone }) {
           ? 'bg-[#9747FF]/10 text-[#9747FF]'
           : tone === 'success' && icon !== 'out'
             ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40'
-            : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+            : 'bg-gray-100 text-gray-600 dark:bg-[#16181c] dark:text-[#e7e9ea]'
       )}
     >
       <Icon className="w-4 h-4" />
@@ -69,7 +69,7 @@ export function WalletTransactionList({
   return (
     <section aria-labelledby="wallet-tx-heading" id="wallet-activity" className="scroll-mt-4">
       <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 id="wallet-tx-heading" className="text-[20px] leading-[130%] font-semibold text-[#111827] dark:text-gray-50">
+        <h2 id="wallet-tx-heading" className="text-[20px] leading-[130%] font-semibold text-[#111827] dark:text-[#e7e9ea]">
           Recent activity
         </h2>
         {isLoading && transactions.length > 0 && <Spinner size="sm" variant="primary" />}
@@ -82,7 +82,7 @@ export function WalletTransactionList({
             Couldn't load activity.
           </span>
           {onRetry && (
-            <button type="button" onClick={onRetry} className="shrink-0 min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-gray-800 font-semibold cursor-pointer">
+            <button type="button" onClick={onRetry} className="shrink-0 min-h-[40px] px-3 rounded-[10px] bg-white dark:bg-[#16181c] font-semibold cursor-pointer">
               Try again
             </button>
           )}
@@ -97,8 +97,8 @@ export function WalletTransactionList({
         ) : transactions.length === 0 ? (
           !error && (
             <div className="py-8 px-6 text-center" data-testid="tx-empty">
-              <p className="text-[14px] text-[#4b5563] dark:text-gray-300">No recent activity</p>
-              <p className="mt-1 text-[12px] text-gray-400 dark:text-gray-500">Your transaction history will appear here</p>
+              <p className="text-[14px] text-[#4b5563] dark:text-[#e7e9ea]">No recent activity</p>
+              <p className="mt-1 text-[12px] text-gray-400 dark:text-[#71767b]">Your transaction history will appear here</p>
             </div>
           )
         ) : (
@@ -117,12 +117,12 @@ export function WalletTransactionList({
                     data-testid="tx-row"
                     aria-haspopup="dialog"
                     aria-label={`${v.title}, ${v.amountText}, ${v.statusLabel}${valid ? `, ${d.toLocaleString()}` : ''}. View details`}
-                    className="w-full min-h-[64px] py-2.5 px-2 flex items-center gap-3 text-left rounded-[14px] hover:bg-white dark:hover:bg-white/[0.04] active:bg-white transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+                    className="w-full min-h-[64px] py-2.5 px-2 flex items-center gap-3 text-left rounded-[14px] hover:bg-white dark:hover:bg-white/[0.04] active:bg-white transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 dark:active:bg-black"
                   >
                     <TxGlyph icon={v.icon} tone={v.tone} />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[15px] font-medium text-[#111827] dark:text-gray-100 leading-snug break-words">{v.title}</span>
-                      <span className="block mt-0.5 text-[13px] text-gray-500 dark:text-gray-400 truncate">{when}</span>
+                      <span className="block text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea] leading-snug break-words">{v.title}</span>
+                      <span className="block mt-0.5 text-[13px] text-gray-500 dark:text-[#71767b] truncate">{when}</span>
                     </span>
                     <span className="shrink-0 text-right max-w-[50%]">
                       <span
@@ -130,9 +130,9 @@ export function WalletTransactionList({
                         className={cn(
                           'block text-[15px] font-semibold tabular-nums whitespace-nowrap',
                           v.amountStyle === 'credit' && 'text-emerald-700 dark:text-emerald-400',
-                          v.amountStyle === 'debit' && 'text-[#111827] dark:text-gray-100',
-                          v.amountStyle === 'muted' && 'text-gray-500 dark:text-gray-400',
-                          v.amountStyle === 'void' && 'text-gray-400 dark:text-gray-500 line-through'
+                          v.amountStyle === 'debit' && 'text-[#111827] dark:text-[#e7e9ea]',
+                          v.amountStyle === 'muted' && 'text-gray-500 dark:text-[#71767b]',
+                          v.amountStyle === 'void' && 'text-gray-400 dark:text-[#71767b] line-through'
                         )}
                       >
                         {v.sign}{v.amountText}
@@ -161,7 +161,7 @@ export function WalletTransactionList({
               else setShowAll(false);
             }}
             disabled={isLoadingMore}
-            className="w-full h-[48px] rounded-[12px] bg-white dark:bg-[#18191a] border border-[#e5e7eb] dark:border-[#2f3032] shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] text-[16px] text-[#111827] dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/[0.04] inline-flex items-center justify-center gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-60"
+            className="w-full h-[48px] rounded-[12px] bg-white dark:bg-black border border-[#e5e7eb] dark:border-[#2f3336] shadow-[0_1px_2px_0_rgba(0,0,0,0.05)] text-[16px] text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-50 dark:hover:bg-white/[0.04] inline-flex items-center justify-center gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#9747FF]/40 disabled:opacity-60"
           >
             {isLoadingMore && <Spinner size="sm" variant="primary" />}
             {canExpand ? 'View all' : showAll && hasMore && onLoadMore ? (isLoadingMore ? 'Loading…' : 'Load more') : 'Show less'}

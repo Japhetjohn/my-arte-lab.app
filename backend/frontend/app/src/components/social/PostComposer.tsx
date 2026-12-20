@@ -212,20 +212,20 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               placeholder="What are you working on?"
               rows={2}
               aria-label="Post text"
-              className="w-full resize-none border-none bg-transparent pt-2.5 text-[#111827] dark:text-gray-100 placeholder:text-gray-500 text-[17px] leading-relaxed outline-none focus:outline-none focus-visible:outline-none focus:ring-0 p-0"
+              className="w-full resize-none border-none bg-transparent pt-2.5 text-[#111827] dark:text-[#e7e9ea] placeholder:text-gray-500 text-[17px] leading-relaxed outline-none focus:outline-none focus-visible:outline-none focus:ring-0 p-0 dark:placeholder:text-[#71767b]"
             />
 
             {/* Optional booking or portfolio direct link field */}
             {showDirectLink && (
-              <div className="mt-3 flex items-center gap-2 h-[48px] px-4 rounded-full bg-gray-100 dark:bg-white/[0.06] animate-in fade-in">
-                <Link21 size={18} color="currentColor" variant="Linear" className="text-gray-500 shrink-0" />
+              <div className="mt-3 flex items-center gap-2 h-[48px] px-4 rounded-full bg-gray-100 dark:bg-[#202327] animate-in fade-in">
+                <Link21 size={18} color="currentColor" variant="Linear" className="text-gray-500 shrink-0 dark:text-[#71767b]" />
                 <input
                   type="url"
                   value={directLink}
                   onChange={(e) => setDirectLink(e.target.value)}
                   placeholder="Link (optional)"
                   aria-label="Link"
-                  className="flex-1 min-w-0 bg-transparent border-none text-[16px] text-[#111827] dark:text-gray-200 outline-none focus:outline-none focus-visible:outline-none placeholder:text-gray-500"
+                  className="flex-1 min-w-0 bg-transparent border-none text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none focus-visible:outline-none placeholder:text-gray-500 dark:placeholder:text-[#71767b]"
                 />
               </div>
             )}
@@ -283,7 +283,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               onClick={handleOpenImageUploader}
               className={cn(
                 'h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full text-[15px] font-medium transition-colors cursor-pointer',
-                images.length > 0 ? 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]' : 'text-[#111827] dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10'
+                images.length > 0 ? 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]' : 'text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/10'
               )}
               aria-label="Add photos"
             >
@@ -296,7 +296,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               onClick={() => setShowDirectLink((prev) => !prev)}
               className={cn(
                 'w-[44px] h-[44px] inline-flex items-center justify-center rounded-full transition-colors cursor-pointer',
-                showDirectLink || directLink ? 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]' : 'text-[#111827] dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10'
+                showDirectLink || directLink ? 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]' : 'text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/10'
               )}
               aria-label="Add link"
             >

@@ -70,7 +70,7 @@ export function ResetPassword() {
         showBackButton={false}
       >
         <div className="text-center space-y-6">
-          <p className="text-gray-600 text-sm">
+          <p className="text-gray-600 text-sm dark:text-[#71767b]">
             Request a new 6-digit verification code to reset your password.
           </p>
           <Link to={email ? `/forgot-password?email=${encodeURIComponent(email)}` : '/forgot-password'}>
@@ -107,10 +107,10 @@ export function ResetPassword() {
           </div>
 
           <div className="space-y-2">
-            <p className="text-gray-700 font-medium">
+            <p className="text-gray-700 font-medium dark:text-[#e7e9ea]">
               Your password has been updated.
             </p>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-500 dark:text-[#71767b]">
               You can now sign in with your new password.
             </p>
           </div>

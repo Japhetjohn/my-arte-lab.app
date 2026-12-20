@@ -94,7 +94,7 @@ const dayLabel = (iso: string) => {
 function PersonAvatar({ person, size = 48 }: { person?: Participant; size?: number }) {
   return (
     <span
-      className="rounded-full overflow-hidden bg-gray-200/70 dark:bg-gray-800 shrink-0 flex items-center justify-center font-semibold text-gray-600 dark:text-gray-300"
+      className="rounded-full overflow-hidden bg-gray-200/70 dark:bg-[#16181c] shrink-0 flex items-center justify-center font-semibold text-gray-600 dark:text-[#e7e9ea]"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
     >
       {person?.avatar ? <img src={getAvatarUrl(person.avatar)} alt="" className="w-full h-full object-cover" /> : nameOf(person).charAt(0).toUpperCase()}
@@ -482,7 +482,7 @@ export function Messages() {
   if (isLoading) {
     return (
       <div className="w-full max-w-xl mx-auto px-1 lg:px-0 pt-2">
-        <span className="block text-[18px] font-semibold text-[#111827] dark:text-gray-50 lg:text-[30px] lg:font-normal">Messages</span>
+        <span className="block text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea] lg:text-[30px] lg:font-normal">Messages</span>
         <RowListSkeleton className="mt-6" />
       </div>
     );
@@ -492,8 +492,8 @@ export function Messages() {
   const list = (
     <div className={cn('flex flex-col min-h-0 w-full lg:w-[340px] lg:shrink-0 lg:h-full', selected && 'hidden lg:flex')}>
       <div className="shrink-0 pt-2">
-        <h1 className="text-[18px] font-semibold text-[#111827] dark:text-gray-50 lg:text-[30px] lg:font-normal">Messages</h1>
-        <label className="mt-4 h-[48px] flex items-center gap-3 px-4 rounded-full bg-white dark:bg-[#18191a] cursor-text">
+        <h1 className="text-[18px] font-semibold text-[#111827] dark:text-[#e7e9ea] lg:text-[30px] lg:font-normal">Messages</h1>
+        <label className="mt-4 h-[48px] flex items-center gap-3 px-4 rounded-full bg-white dark:bg-[#202327] cursor-text">
           <SearchNormal1 size={20} color="currentColor" variant="Linear" className="shrink-0 text-gray-400" />
           <input
             type="text"
@@ -501,7 +501,7 @@ export function Messages() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search"
             aria-label="Search messages"
-            className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus-visible:outline-none text-[16px] text-[#111827] dark:text-gray-100 placeholder:text-gray-400"
+            className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:outline-none focus-visible:outline-none text-[16px] text-[#111827] dark:text-[#e7e9ea] placeholder:text-gray-400"
           />
           {searchQuery && (
             <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search" className="text-gray-400 cursor-pointer">
@@ -536,15 +536,15 @@ export function Messages() {
                     <span className="flex-1 min-w-0">
                       <span className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-1 min-w-0">
-                          <span className={cn('text-[17px] truncate text-[#111827] dark:text-gray-100', unread ? 'font-semibold' : 'font-medium')}>{nameOf(c.otherUser)}</span>
+                          <span className={cn('text-[17px] truncate text-[#111827] dark:text-[#e7e9ea]', unread ? 'font-semibold' : 'font-medium')}>{nameOf(c.otherUser)}</span>
                           {c.otherUser?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
                         </span>
-                        <span className={cn('text-[13px] shrink-0', unread ? 'text-[#9747FF] font-medium' : 'text-gray-500 dark:text-gray-400')}>
+                        <span className={cn('text-[13px] shrink-0', unread ? 'text-[#9747FF] font-medium' : 'text-gray-500 dark:text-[#71767b]')}>
                           {preview ? listTime(c.lastMessage?.createdAt) : ''}
                         </span>
                       </span>
                       <span className="mt-0.5 flex items-center justify-between gap-3">
-                        <span className={cn('text-[15px] truncate', unread ? 'text-[#111827] dark:text-gray-100' : 'text-gray-500 dark:text-gray-400')}>
+                        <span className={cn('text-[15px] truncate', unread ? 'text-[#111827] dark:text-[#e7e9ea]' : 'text-gray-500 dark:text-[#71767b]')}>
                           {preview ? `${mineLast ? 'You: ' : ''}${preview}` : 'New chat'}
                         </span>
                         {unread > 0 && (
@@ -564,7 +564,7 @@ export function Messages() {
             <span className="w-[72px] h-[72px] rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center">
               <Messages2 size={32} color="currentColor" variant="Linear" />
             </span>
-            <p className="mt-4 text-[17px] font-semibold text-[#111827] dark:text-gray-100">{q ? 'No matches' : 'No messages yet'}</p>
+            <p className="mt-4 text-[17px] font-semibold text-[#111827] dark:text-[#e7e9ea]">{q ? 'No matches' : 'No messages yet'}</p>
             {!q && (
               <a href="/creators" className={cn(SECONDARY_BUTTON, 'mt-5 w-auto px-6 h-[44px]')}>
                 Find creators
@@ -582,7 +582,7 @@ export function Messages() {
       aria-label={`Chat with ${otherName}`}
       data-testid="chat"
       style={viewport ? { top: viewport.top, height: viewport.height, bottom: 'auto' } : undefined}
-      className="fixed inset-x-0 top-0 bottom-0 z-[60] h-[100dvh] flex flex-col bg-gray-50 dark:bg-[#121212] lg:static lg:z-auto lg:h-full lg:flex-1 lg:min-w-0 lg:rounded-[24px] lg:bg-white lg:dark:bg-[#18191a] lg:overflow-hidden"
+      className="fixed inset-x-0 top-0 bottom-0 z-[60] h-[100dvh] flex flex-col bg-gray-50 dark:bg-black lg:static lg:z-auto lg:h-full lg:flex-1 lg:min-w-0 lg:rounded-[24px] lg:bg-white lg:dark:bg-[#18191a] lg:overflow-hidden"
     >
       {/* Header */}
       <div className="shrink-0 pt-[env(safe-area-inset-top)] px-3 lg:px-5">
@@ -591,7 +591,7 @@ export function Messages() {
             type="button"
             onClick={backToList}
             aria-label="Back"
-            className="lg:hidden w-[44px] h-[44px] -ml-[6px] flex items-center justify-center rounded-full text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer"
+            className="lg:hidden w-[44px] h-[44px] -ml-[6px] flex items-center justify-center rounded-full text-gray-800 dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer"
           >
             <ArrowLeft className="w-[22px] h-[22px]" strokeWidth={1.9} />
           </button>
@@ -601,7 +601,7 @@ export function Messages() {
               <>
                 <PersonAvatar person={selected.otherUser} size={40} />
                 <span className="min-w-0 flex items-center gap-1">
-                  <span className="text-[17px] font-semibold text-[#111827] dark:text-gray-50 truncate">{otherName}</span>
+                  <span className="text-[17px] font-semibold text-[#111827] dark:text-[#e7e9ea] truncate">{otherName}</span>
                   {selected.otherUser?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
                 </span>
               </>
@@ -617,7 +617,7 @@ export function Messages() {
             type="button"
             onClick={() => setIsMenuOpen(true)}
             aria-label="Chat options"
-            className="w-[44px] h-[44px] -mr-[6px] flex items-center justify-center rounded-full text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer"
+            className="w-[44px] h-[44px] -mr-[6px] flex items-center justify-center rounded-full text-gray-700 dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer"
           >
             <More size={22} color="currentColor" variant="Linear" className="rotate-90" />
           </button>
@@ -629,8 +629,8 @@ export function Messages() {
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center">
             <PersonAvatar person={selected.otherUser} size={72} />
-            <p className="mt-4 text-[17px] font-semibold text-[#111827] dark:text-gray-100">{otherName}</p>
-            <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">Say hi to {firstName}.</p>
+            <p className="mt-4 text-[17px] font-semibold text-[#111827] dark:text-[#e7e9ea]">{otherName}</p>
+            <p className="mt-1 text-[15px] text-gray-500 dark:text-[#71767b]">Say hi to {firstName}.</p>
           </div>
         ) : (
           messages.map((m, i) => {
@@ -646,13 +646,13 @@ export function Messages() {
             const photoOnly = !!m.imageUrl && !m.content;
             return (
               <div key={m._id}>
-                {newDay && <p className="pt-4 pb-2 text-center text-[13px] text-gray-500 dark:text-gray-400">{dayLabel(m.createdAt)}</p>}
+                {newDay && <p className="pt-4 pb-2 text-center text-[13px] text-gray-500 dark:text-[#71767b]">{dayLabel(m.createdAt)}</p>}
                 <div className={cn('flex', mine ? 'justify-end' : 'justify-start', sameAsPrev ? 'mt-1' : 'mt-3')} data-testid="message">
                   <div className={cn('relative max-w-[80%] lg:max-w-[70%] flex flex-col', mine ? 'items-end' : 'items-start')} data-reactions>
                     {reactingTo === m._id && (
                       <div
                         className={cn(
-                          'absolute bottom-full mb-2 z-20 flex items-center gap-0.5 p-1 rounded-full bg-white dark:bg-[#232425] shadow-lg',
+                          'absolute bottom-full mb-2 z-20 flex items-center gap-0.5 p-1 rounded-full bg-white dark:bg-[#16181c] shadow-lg',
                           mine ? 'right-0' : 'left-0'
                         )}
                         data-testid="reaction-bar"
@@ -678,7 +678,7 @@ export function Messages() {
                         'text-[16px] leading-[1.45] break-words whitespace-pre-wrap cursor-pointer outline-none',
                         mine
                           ? 'bg-[#9747FF] text-white rounded-[20px] rounded-br-[6px]'
-                          : 'bg-white lg:bg-gray-100 dark:bg-[#232425] lg:dark:bg-[#232425] text-[#111827] dark:text-gray-100 rounded-[20px] rounded-bl-[6px]',
+                          : 'bg-white lg:bg-gray-100 dark:bg-[#16181c] lg:dark:bg-[#232425] text-[#111827] dark:text-[#e7e9ea] rounded-[20px] rounded-bl-[6px]',
                         sameAsPrev && (mine ? 'rounded-tr-[6px]' : 'rounded-tl-[6px]'),
                         photoOnly ? 'p-1' : 'px-4 py-2.5',
                         m.isPending && 'opacity-70'
@@ -708,7 +708,7 @@ export function Messages() {
                             aria-pressed={g.mine}
                             className={cn(
                               'h-[26px] px-2 inline-flex items-center gap-1 rounded-full text-[14px] shadow-sm cursor-pointer',
-                              g.mine ? 'bg-[#9747FF]/15 text-[#7a2fe0]' : 'bg-white dark:bg-[#2a2b2d] text-gray-700 dark:text-gray-200'
+                              g.mine ? 'bg-[#9747FF]/15 text-[#7a2fe0]' : 'bg-white dark:bg-[#16181c] text-gray-700 dark:text-[#e7e9ea]'
                             )}
                           >
                             {g.emoji}
@@ -718,7 +718,7 @@ export function Messages() {
                       </div>
                     )}
                     {(endOfRun || i === lastMineIndex) && (
-                      <span className={cn('mt-1 flex items-center gap-1 text-[12px] text-gray-500 dark:text-gray-400', mine ? 'mr-1' : 'ml-1')}>
+                      <span className={cn('mt-1 flex items-center gap-1 text-[12px] text-gray-500 dark:text-[#71767b]', mine ? 'mr-1' : 'ml-1')}>
                         {m.isPending ? (
                           'Sending…'
                         ) : (
@@ -754,7 +754,7 @@ export function Messages() {
         )}
         {isBlocked ? (
           <div className="py-3 flex flex-col items-center gap-1 text-center">
-            <p className="text-[15px] text-gray-500 dark:text-gray-400">You blocked {firstName}.</p>
+            <p className="text-[15px] text-gray-500 dark:text-[#71767b]">You blocked {firstName}.</p>
             <button type="button" onClick={unblock} className="h-[40px] px-3 text-[15px] font-medium text-[#9747FF] cursor-pointer">
               Unblock
             </button>
@@ -786,13 +786,13 @@ export function Messages() {
               className="flex items-end gap-2"
             >
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={onPickImage} />
-              <div className="flex-1 min-w-0 flex items-end gap-1 pl-1.5 pr-4 rounded-[26px] bg-white lg:bg-gray-100 dark:bg-[#232425] lg:dark:bg-[#232425]">
+              <div className="flex-1 min-w-0 flex items-end gap-1 pl-1.5 pr-4 rounded-[26px] bg-white lg:bg-gray-100 dark:bg-[#16181c] lg:dark:bg-[#232425]">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isSending}
                   aria-label="Add photo"
-                  className="w-[44px] h-[48px] shrink-0 flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-[#9747FF] cursor-pointer disabled:opacity-50"
+                  className="w-[44px] h-[48px] shrink-0 flex items-center justify-center text-gray-500 dark:text-[#71767b] hover:text-[#9747FF] cursor-pointer disabled:opacity-50"
                 >
                   <Gallery size={22} color="currentColor" variant="Linear" />
                 </button>
@@ -813,7 +813,7 @@ export function Messages() {
                       send();
                     }
                   }}
-                  className="flex-1 min-w-0 py-[13px] max-h-[120px] bg-transparent border-0 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 shadow-none resize-none text-[16px] leading-[22px] text-[#111827] dark:text-gray-100 placeholder:text-gray-400"
+                  className="flex-1 min-w-0 py-[13px] max-h-[120px] bg-transparent border-0 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 shadow-none resize-none text-[16px] leading-[22px] text-[#111827] dark:text-[#e7e9ea] placeholder:text-gray-400"
                   data-testid="composer"
                 />
               </div>
@@ -832,11 +832,11 @@ export function Messages() {
       </div>
     </section>
   ) : (
-    <div className="hidden lg:flex flex-1 min-w-0 h-full rounded-[24px] bg-white dark:bg-[#18191a] flex-col items-center justify-center text-center p-8">
+    <div className="hidden lg:flex flex-1 min-w-0 h-full rounded-[24px] bg-white dark:bg-black flex-col items-center justify-center text-center p-8">
       <span className="w-[72px] h-[72px] rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center">
         <Messages2 size={32} color="currentColor" variant="Linear" />
       </span>
-      <p className="mt-4 text-[17px] font-semibold text-[#111827] dark:text-gray-100">Pick a chat</p>
+      <p className="mt-4 text-[17px] font-semibold text-[#111827] dark:text-[#e7e9ea]">Pick a chat</p>
     </div>
   );
 
@@ -860,12 +860,12 @@ export function Messages() {
           <>
             <div className="flex flex-col items-center text-center pt-2">
               <PersonAvatar person={selected.otherUser} size={80} />
-              <p className="mt-4 text-[20px] font-semibold text-[#111827] dark:text-gray-50 flex items-center gap-1.5">
+              <p className="mt-4 text-[20px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-center gap-1.5">
                 {otherName}
                 {selected.otherUser?.isVerified && <VerifiedBadge size="md" showTooltip={false} />}
               </p>
               {selected.otherUser?.role && (
-                <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400 capitalize">{selected.otherUser.role}</p>
+                <p className="mt-1 text-[15px] text-gray-500 dark:text-[#71767b] capitalize">{selected.otherUser.role}</p>
               )}
             </div>
             <div className="mt-6 flex flex-col">
@@ -907,8 +907,8 @@ export function Messages() {
           <span className="w-[88px] h-[88px] rounded-full bg-red-50 dark:bg-red-500/10 text-red-600 flex items-center justify-center">
             <Slash size={36} color="currentColor" variant="Linear" />
           </span>
-          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-gray-50">Block {firstName}?</p>
-          <p className="mt-2 max-w-[300px] text-[15px] text-gray-500 dark:text-gray-400">They won't be able to message you.</p>
+          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-[#e7e9ea]">Block {firstName}?</p>
+          <p className="mt-2 max-w-[300px] text-[15px] text-gray-500 dark:text-[#71767b]">They won't be able to message you.</p>
         </div>
         {blockError && <ErrorLine>{blockError}</ErrorLine>}
       </ActionScreen>
