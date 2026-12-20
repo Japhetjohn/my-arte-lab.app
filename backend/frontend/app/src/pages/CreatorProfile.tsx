@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { LINE_TEXTAREA } from '@/components/ui/fieldStyles';
 import { PostSkeleton, ProfileSkeleton } from '@/components/ui/skeletons';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -568,7 +569,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               onChange={(e) => setProfileForm((p) => ({ ...p, bio: e.target.value }))}
               maxLength={500}
               rows={4}
-              className="w-full px-4 py-3 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none resize-none"
+              className={LINE_TEXTAREA}
             />
           </label>
           <label>

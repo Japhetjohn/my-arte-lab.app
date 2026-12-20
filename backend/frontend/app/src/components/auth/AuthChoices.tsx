@@ -12,7 +12,7 @@ const ROLES: ReadonlyArray<readonly [AccountRole, string, string]> = [
 /** Hiring or creating: two rows with a round check, no boxes. */
 export function RoleChoice({ value, onChange }: { value: AccountRole; onChange: (role: AccountRole) => void }) {
   return (
-    <div role="radiogroup" aria-label="Account type" className="flex flex-col gap-3">
+    <div role="radiogroup" aria-label="Account type" className="-mx-1 flex flex-col">
       {ROLES.map(([role, label, line]) => {
         const on = value === role;
         return (
@@ -22,13 +22,10 @@ export function RoleChoice({ value, onChange }: { value: AccountRole; onChange: 
             role="radio"
             aria-checked={on}
             onClick={() => onChange(role)}
-            className={cn(
-              'w-full flex items-center gap-4 px-4 py-4 rounded-[16px] text-left outline-none cursor-pointer transition-colors',
-              on ? 'bg-[#9747FF]/[0.08] dark:bg-[#9747FF]/[0.14]' : 'bg-black/[0.03] dark:bg-[#16181c] hover:bg-black/[0.05] dark:hover:bg-[#202327]'
-            )}
+            className="w-full flex items-center gap-4 px-1 py-3.5 text-left outline-none cursor-pointer"
           >
             <span className="flex-1 min-w-0">
-              <span className="block text-[16px] font-semibold text-[#181d27] dark:text-[#e7e9ea]">{label}</span>
+              <span className={cn('block text-[17px] font-semibold transition-colors', on ? 'text-[#181d27] dark:text-[#e7e9ea]' : 'text-[#4b5563] dark:text-[#a1a5aa]')}>{label}</span>
               <span className="block mt-0.5 text-[14px] text-[#4b5563] dark:text-[#71767b]">{line}</span>
             </span>
             <span

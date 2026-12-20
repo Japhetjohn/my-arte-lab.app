@@ -29,7 +29,7 @@ export function AuthLayout({ children, title, subtitle, actions, onBack, step, l
   return (
     <div className="min-h-[100dvh] w-full flex flex-col bg-white dark:bg-black px-6 pt-[env(safe-area-inset-top)] pb-[max(20px,env(safe-area-inset-bottom))] [-webkit-text-size-adjust:100%] [text-size-adjust:100%] selection:bg-purple-100 selection:text-[#9747FF] dark:selection:bg-[#9747FF]/20">
       <div className="w-full max-w-[420px] mx-auto flex-1 flex flex-col sm:flex-none sm:my-auto sm:py-10">
-        <header className="relative h-[56px] shrink-0 flex items-center justify-between">
+        <header className={`relative shrink-0 flex items-center justify-between ${onBack || step ? 'h-[56px]' : 'h-[24px]'}`}>
           {onBack ? (
             <button
               type="button"
@@ -42,9 +42,6 @@ export function AuthLayout({ children, title, subtitle, actions, onBack, step, l
           ) : (
             <span />
           )}
-          <a href="/home" className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-[#9747FF] outline-none">
-            MyArteLab
-          </a>
           {step ? (
             <span className="text-[14px] tabular-nums text-gray-500 dark:text-[#71767b]" aria-label={`Step ${step.current} of ${step.total}`}>
               {step.current} of {step.total}

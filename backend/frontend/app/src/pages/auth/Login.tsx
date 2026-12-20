@@ -192,8 +192,8 @@ export function Login() {
   return (
     <AuthLayout
       title="Sign in"
-      subtitle="Welcome back to MyArteLab."
-      legal={false}
+      subtitle="Continue from where you left off."
+      legal
       actions={
         <>
           <button type="submit" form="login-form" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>

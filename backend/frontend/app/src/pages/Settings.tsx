@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { LINE_TEXTAREA } from '@/components/ui/fieldStyles';
 import { PostSkeleton } from '@/components/ui/skeletons';
 import { useSearchParams } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
@@ -553,7 +554,7 @@ export function Settings() {
               onChange={setField('bio')}
               maxLength={500}
               rows={3}
-              className="w-full px-4 py-3 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none resize-none"
+              className={LINE_TEXTAREA}
             />
           </label>
           <label>
