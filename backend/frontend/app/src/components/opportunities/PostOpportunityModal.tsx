@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LINE_SELECT } from '@/components/ui/fieldStyles';
 import { projectService } from '@/lib/api';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -38,10 +39,9 @@ const TIMINGS: Array<[string, string]> = [
   ['flexible', 'Flexible'],
 ];
 
-const FIELD = 'h-[52px] text-[16px]';
-const SELECT =
-  'w-full h-[52px] px-4 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none cursor-pointer';
-const LABEL = 'block text-[13px] text-gray-500 dark:text-[#71767b]';
+const FIELD = '';
+const SELECT = LINE_SELECT;
+const LABEL = 'block text-[14px] font-medium text-gray-500 dark:text-[#71767b]';
 
 /** Post an opportunity: a full page on phones, a popup on desktop, the button at the bottom. */
 export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportunityModalProps) {
@@ -139,17 +139,15 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
         </button>
       }
     >
-      <div className="flex flex-col gap-6">
-        <Input variant="line" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} className={FIELD} aria-label="Title" maxLength={120} />
-        <Textarea
-          variant="line"
-          rows={4}
-          placeholder="What do you need done?"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="text-[16px] resize-none"
-          aria-label="Description"
-        />
+      <div className="flex flex-col gap-[26px]">
+        <label>
+          <span className={LABEL}>Title</span>
+          <Input variant="line" value={title} onChange={(e) => setTitle(e.target.value)} className={FIELD} maxLength={120} />
+        </label>
+        <label>
+          <span className={LABEL}>What do you need done?</span>
+          <Textarea variant="line" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </label>
         <label>
           <span className={LABEL}>Category</span>
           <select value={category} onChange={(e) => setCategory(e.target.value)} className={SELECT}>
@@ -171,7 +169,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
               placeholder="0"
               value={minBudget}
               onChange={(e) => setMinBudget(e.target.value)}
-              className="h-[44px] text-[16px]"
+              className={FIELD}
               aria-label="Minimum budget"
             />
           </label>
@@ -185,7 +183,7 @@ export function PostOpportunityModal({ isOpen, onClose, onSuccess }: PostOpportu
               placeholder="0"
               value={maxBudget}
               onChange={(e) => setMaxBudget(e.target.value)}
-              className="h-[44px] text-[16px]"
+              className={FIELD}
               aria-label="Maximum budget"
             />
           </label>

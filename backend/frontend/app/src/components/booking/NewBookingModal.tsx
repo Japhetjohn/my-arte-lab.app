@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { LINE_SELECT } from '@/components/ui/fieldStyles';
 import { Add, DocumentUpload, Trash } from 'iconsax-reactjs';
 import { X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -231,7 +232,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
   };
 
   const firstName = (creator.name || 'the creator').split(' ')[0];
-  const label = 'mb-2 block text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea]';
+  const label = 'block text-[14px] font-medium text-gray-500 dark:text-[#71767b]';
   const hint = 'text-[14px] text-gray-500 dark:text-[#71767b]';
   const validDeliverables = deliverables.filter((d) => d.title.trim().length > 0);
   const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -252,7 +253,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
   );
 
   const step1 = (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-[26px]">
       <div>
         <label htmlFor="serviceTitle" className={label}>Project title</label>
         <Input id="serviceTitle" variant="line" placeholder="e.g. Brand identity" value={form.serviceTitle} onChange={(e) => setForm({ ...form, serviceTitle: e.target.value })} />
@@ -282,7 +283,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
                 aria-label={`Format of deliverable ${index + 1}`}
                 value={item.format}
                 onChange={(e) => handleDeliverableChange(index, 'format', e.target.value)}
-                className="w-full h-[52px] px-4 rounded-[14px] bg-black/[0.04] dark:bg-[#202327] border-0 text-[16px] text-[#111827] dark:text-[#e7e9ea] outline-none focus:outline-none cursor-pointer"
+                className={LINE_SELECT}
               >
                 {DELIVERABLE_FORMATS.map((fmt) => (
                   <option key={fmt} value={fmt}>{fmt}</option>
@@ -316,7 +317,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
         <label htmlFor="amount" className={label}>Budget</label>
         <div className="relative">
           <Input id="amount" type="number" inputMode="decimal" min="1" step="1" variant="line" placeholder="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="pr-20 text-[20px] font-semibold" />
-          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[15px] font-medium text-gray-500 dark:text-[#71767b]">USDC</span>
+          <span className="absolute right-0 top-1/2 -translate-y-1/2 text-[15px] font-medium text-gray-500 dark:text-[#71767b]">USDC</span>
         </div>
       </div>
       <div>

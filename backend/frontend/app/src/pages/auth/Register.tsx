@@ -7,16 +7,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/shared/PasswordInput';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
-import { AuthLayout } from '@/layouts/AuthLayout';
+import { AuthLayout, AuthOr } from '@/layouts/AuthLayout';
+import { RoleChoice, CreativeFieldChips, MAX_CREATIVE_FIELDS } from '@/components/auth/AuthChoices';
 import { VerifyCodeStep } from '@/components/auth/VerifyCodeStep';
 import { useAuth, api } from '@/contexts/AuthContext';
 import {
   signUpSchema,
-  CREATOR_CATEGORIES,
   type SignUpFormData,
 } from '@/lib/validations/authSchemas';
 import { Spinner } from '@/components/ui/spinner';
-import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 import {
@@ -25,14 +24,14 @@ import {
   AUTH_PRIMARY_BUTTON_CLASS,
   AUTH_GOOGLE_BUTTON_CLASS,
   AUTH_FORM_CLASS,
-  AUTH_FIELD_GROUP_CLASS,
   AUTH_LABEL_CLASS,
+  AUTH_FIELD_GROUP_CLASS,
   AUTH_ERROR_CLASS,
-  AUTH_FIELD_NO_ICON_CLASS,
-  AUTH_SELECT_CLASS,
   AUTH_FOOTNOTE_CLASS,
 } from '@/components/auth/authFormStyles';
 
+
+type Step = 'role' | 'name' | 'fields' | 'account';
 
 export function Register() {
   const navigate = useNavigate();
@@ -40,6 +39,10 @@ export function Register() {
   useSEO({ title: 'Join MyArteLab', noindex: true });
   const [isLoading, setIsLoading] = useState(false);
   const [selectedRole, setSelectedRole] = useState<'client' | 'creator'>('client');
+  // Sign up in short steps: who you are, your name, (creators) what you do, then your login.
+  const [step, setStep] = useState<Step>('role');
+  const [fields, setFields] = useState<string[]>([]);
+  const [fieldsError, setFieldsError] = useState('');
   
   // Verification modal state
   const [showVerifyModal, setShowVerifyModal] = useState(false);
@@ -55,7 +58,7 @@ export function Register() {
     handleSubmit,
     setValue,
     setError,
-    watch,
+    trigger,
     formState: { errors },
   } = useForm<SignUpFormData>({
     resolver: zodResolver(signUpSchema),
@@ -95,6 +98,7 @@ export function Register() {
     setValue('role', role, { shouldValidate: true });
     if (role === 'client') {
       setValue('category', '');
+      setFields([]);
     }
   };
 
@@ -108,7 +112,7 @@ export function Register() {
         email: data.email.trim(),
         password: data.password,
         role: data.role || 'client',
-        category: data.role === 'creator' && data.category ? [data.category] : undefined,
+        category: data.role === 'creator' && fields.length ? fields : undefined,
         avatar: '/images/default-avatar.png',
         coverImage: '/images/hero-bg.jpg',
         location: {
@@ -233,185 +237,150 @@ export function Register() {
     );
   }
 
+  const steps: Step[] = selectedRole === 'creator' ? ['role', 'name', 'fields', 'account'] : ['role', 'name', 'account'];
+  const stepIndex = steps.indexOf(step);
+  const goBack = stepIndex > 0 ? () => setStep(steps[stepIndex - 1]) : undefined;
+  const goNext = async () => {
+    if (step === 'name' && !(await trigger(['firstName', 'lastName']))) return;
+    if (step === 'fields' && fields.length === 0) {
+      setFieldsError('Pick at least one');
+      return;
+    }
+    setStep(steps[stepIndex + 1]);
+  };
+  const onFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (step === 'account') return handleSubmit(onSubmit)(e);
+    e.preventDefault();
+    void goNext();
+  };
+  const signInHref = (() => {
+    const redirect = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('redirect') : null;
+    return redirect ? `/login?redirect=${encodeURIComponent(redirect)}` : '/login';
+  })();
+
+  const nextButton = (
+    <button type="submit" form="register-form" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
+      {isLoading ? <Spinner size="sm" variant="white" /> : step === 'account' ? 'Create account' : 'Next'}
+    </button>
+  );
+
+  const screen = {
+    role: { title: 'Join MyArteLab', subtitle: 'How will you use MyArteLab?' },
+    name: { title: 'What’s your name?', subtitle: selectedRole === 'creator' ? 'This is how clients will see you.' : 'This is how creatives will see you.' },
+    fields: { title: 'What do you do?', subtitle: `Pick up to ${MAX_CREATIVE_FIELDS}.` },
+    account: { title: 'Create your login', subtitle: 'You’ll use this to sign in.' },
+  }[step];
+
   return (
     <AuthLayout
-      title="Create account"
-      subtitle="Hire creatives or get booked."
-      illustration="/images/auth-illustration.svg"
-      minimal
+      title={screen.title}
+      subtitle={screen.subtitle}
+      onBack={goBack}
+      step={step === 'role' ? undefined : { current: stepIndex + 1, total: steps.length }}
+      legal={step === 'account' || step === 'role'}
+      actions={
+        step === 'role' ? (
+          <>
+            {nextButton}
+            <AuthOr />
+            <GoogleAuthButton text="Continue with Google" disabled={isLoading} className={AUTH_GOOGLE_BUTTON_CLASS} />
+            <p className={`pt-4 ${AUTH_FOOTNOTE_CLASS}`}>
+              Already have an account?{' '}
+              <Link to={signInHref} className="font-semibold text-[#9747FF] hover:underline">
+                Sign in
+              </Link>
+            </p>
+          </>
+        ) : (
+          nextButton
+        )
+      }
     >
-      <form onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS}>
-        {/* Role Toggle: Client vs Creator */}
-        <div
-          role="radiogroup"
-          aria-label="Account type"
-          className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[12px] dark:bg-[#202327]"
-        >
-          {([
-            ['client', 'I’m hiring'],
-            ['creator', 'I’m a creator'],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={selectedRole === value}
-              onClick={() => handleRoleChange(value)}
-              className={cn(
-                'h-[40px] px-[8px] rounded-[9px] text-[15px] leading-[1.25] text-center transition-all cursor-pointer',
-                selectedRole === value
-                  ? 'bg-white text-gray-900 font-semibold dark:bg-black dark:text-[#e7e9ea]'
-                  : 'text-gray-500 font-medium hover:text-gray-800 dark:text-[#71767b] dark:hover:text-[#e7e9ea]'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <form id="register-form" onSubmit={onFormSubmit} className={AUTH_FORM_CLASS} noValidate>
+        {step === 'role' && <RoleChoice value={selectedRole} onChange={handleRoleChange} />}
 
-        {/* Name Fields */}
-        <div className="grid grid-cols-2 gap-[12px]">
-          <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
-            <Label htmlFor="firstName" className={AUTH_LABEL_CLASS}>
-              First name
-            </Label>
-            <div className="relative">
+        {step === 'name' && (
+          <>
+            <div className={AUTH_FIELD_GROUP_CLASS}>
+              <Label htmlFor="firstName" className={AUTH_LABEL_CLASS}>First name</Label>
               <Input
                 id="firstName"
                 aria-invalid={errors.firstName ? true : undefined}
                 aria-describedby={errors.firstName ? 'firstName-error' : undefined}
                 type="text"
                 autoComplete="given-name"
-                placeholder="First name"
-                className={cn(AUTH_FIELD_CLASS, AUTH_FIELD_NO_ICON_CLASS)}
+                autoFocus
+                className={AUTH_FIELD_CLASS}
                 {...register('firstName')}
               />
+              {errors.firstName && <p id="firstName-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.firstName.message}</p>}
             </div>
-            {errors.firstName && <p id="firstName-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.firstName.message}</p>}
-          </div>
+            <div className={AUTH_FIELD_GROUP_CLASS}>
+              <Label htmlFor="lastName" className={AUTH_LABEL_CLASS}>Last name</Label>
+              <Input
+                id="lastName"
+                aria-invalid={errors.lastName ? true : undefined}
+                aria-describedby={errors.lastName ? 'lastName-error' : undefined}
+                type="text"
+                autoComplete="family-name"
+                className={AUTH_FIELD_CLASS}
+                {...register('lastName')}
+              />
+              {errors.lastName && <p id="lastName-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.lastName.message}</p>}
+            </div>
+          </>
+        )}
 
-          <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
-            <Label htmlFor="lastName" className={AUTH_LABEL_CLASS}>
-              Last name
-            </Label>
-            <Input
-              id="lastName"
-              aria-invalid={errors.lastName ? true : undefined}
-              aria-describedby={errors.lastName ? 'lastName-error' : undefined}
-              type="text"
-              autoComplete="family-name"
-              placeholder="Last name"
-              className={cn(AUTH_FIELD_CLASS, AUTH_FIELD_NO_ICON_CLASS)}
-              {...register('lastName')}
+        {step === 'fields' && (
+          <div>
+            <CreativeFieldChips
+              value={fields}
+              onChange={(next) => {
+                setFields(next);
+                setFieldsError('');
+                setValue('category', next[0] || '');
+              }}
             />
-            {errors.lastName && <p id="lastName-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.lastName.message}</p>}
-          </div>
-        </div>
-
-        {/* Creator Category Dropdown (only for creators) */}
-        {selectedRole === 'creator' && (
-          <div className={`${AUTH_FIELD_GROUP_CLASS} animate-in fade-in slide-in-from-top-1 duration-150`}>
-            <Label htmlFor="category" className={AUTH_LABEL_CLASS}>
-              Primary creative category
-            </Label>
-            <select
-              id="category"
-              aria-invalid={errors.category ? true : undefined}
-              aria-describedby={errors.category ? 'category-error' : undefined}
-              className={AUTH_SELECT_CLASS}
-              {...register('category')}
-            >
-              <option value="">Your creative field</option>
-              {CREATOR_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-            {errors.category && <p id="category-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.category.message}</p>}
+            {fieldsError && <p role="alert" className={`pt-4 ${AUTH_ERROR_CLASS}`}>{fieldsError}</p>}
           </div>
         )}
 
-        {/* Email Input */}
-        <div className={AUTH_FIELD_GROUP_CLASS}>
-          <Label htmlFor="email" className={AUTH_LABEL_CLASS}>
-            Email
-          </Label>
-          <div className="relative">
-            <Input
-              id="email"
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={errors.email ? 'email-error' : undefined}
-              type="email"
-              autoComplete="email"
-              placeholder="Email"
-              className={AUTH_FIELD_CLASS}
-              {...register('email')}
-            />
-          </div>
-          {errors.email && <p id="email-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.email.message}</p>}
-        </div>
-
-        {/* Password Input with show/hide control */}
-        <div className={AUTH_FIELD_GROUP_CLASS}>
-          <Label htmlFor="password" className={AUTH_LABEL_CLASS}>
-            Password
-          </Label>
-          <PasswordInput
-            id="password"
-            aria-invalid={errors.password ? true : undefined}
-            aria-describedby={errors.password ? 'password-hint password-error' : 'password-hint'}
-            autoComplete="new-password"
-            placeholder="Password"
-            className={AUTH_PASSWORD_FIELD_CLASS}
-            {...register('password')}
-          />
-          <p id="password-hint" className="text-[13px] leading-[1.4] text-gray-500 dark:text-[#71767b]">
-            At least 8 characters, upper and lower case.
-          </p>
-          {errors.password && <p id="password-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.password.message}</p>}
-        </div>
-
-        {/* Full-width purple Create account button */}
-        <button type="submit" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
-          {isLoading ? (
-            <>
-              <Spinner size="sm" variant="white" />
-              <span>Creating account...</span>
-            </>
-          ) : (
-            <span>Create account</span>
-          )}
-        </button>
-
-        {/* "or" between the two ways in */}
-        <p className="text-center text-[14px] text-gray-400 font-medium">or</p>
-
-        {/* Full-width Continue with Google button */}
-        <GoogleAuthButton
-          text="Continue with Google"
-          disabled={isLoading}
-          role={selectedRole}
-          category={selectedRole === 'creator' ? (watch('category') || undefined) : undefined}
-          className={AUTH_GOOGLE_BUTTON_CLASS}
-        />
-
-        {/* Account navigation link */}
-        <p className={AUTH_FOOTNOTE_CLASS}>
-          Already have an account?{' '}
-          <Link
-            to={
-              typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('redirect')
-                ? `/login?redirect=${encodeURIComponent(new URLSearchParams(window.location.search).get('redirect')!)}`
-                : '/login'
-            }
-            className="text-[#9747FF] hover:text-[#8534f0] font-semibold hover:underline transition-colors ml-0.5"
-          >
-            Sign in
-          </Link>
-        </p>
+        {step === 'account' && (
+          <>
+            <div className={AUTH_FIELD_GROUP_CLASS}>
+              <Label htmlFor="email" className={AUTH_LABEL_CLASS}>Email</Label>
+              <Input
+                id="email"
+                aria-invalid={errors.email ? true : undefined}
+                aria-describedby={errors.email ? 'email-error' : undefined}
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                autoFocus
+                className={AUTH_FIELD_CLASS}
+                {...register('email')}
+              />
+              {errors.email && <p id="email-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.email.message}</p>}
+            </div>
+            <div className={AUTH_FIELD_GROUP_CLASS}>
+              <Label htmlFor="password" className={AUTH_LABEL_CLASS}>Password</Label>
+              <PasswordInput
+                id="password"
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={errors.password ? 'password-error' : 'password-hint'}
+                autoComplete="new-password"
+                className={AUTH_PASSWORD_FIELD_CLASS}
+                {...register('password')}
+              />
+              {errors.password ? (
+                <p id="password-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.password.message}</p>
+              ) : (
+                <p id="password-hint" className="pt-2 text-[13px] text-gray-500 dark:text-[#71767b]">At least 8 characters, upper and lower case.</p>
+              )}
+            </div>
+          </>
+        )}
       </form>
-
     </AuthLayout>
   );
 }

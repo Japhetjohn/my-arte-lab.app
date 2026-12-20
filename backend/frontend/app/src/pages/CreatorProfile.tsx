@@ -25,7 +25,7 @@ interface CreatorProfileProps {
   isOwnProfile?: boolean;
 }
 
-const LABEL = 'block text-[13px] text-gray-500 dark:text-[#71767b]';
+const LABEL = 'block text-[14px] font-medium text-gray-500 dark:text-[#71767b]';
 const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(CATEGORIES);
 
 const toCategories = (c: unknown): string[] => (Array.isArray(c) ? c : c ? [String(c)] : []).filter(Boolean);
@@ -578,7 +578,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               value={profileForm.skills}
               onChange={(e) => setProfileForm((p) => ({ ...p, skills: e.target.value }))}
               placeholder="Photoshop, Blender, Figma"
-              className="h-[52px] text-[16px]"
+              className="h-[44px] text-[16px]"
             />
           </label>
         </div>

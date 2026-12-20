@@ -170,11 +170,21 @@ export function VerificationCodeScreen({
 
   const isComplete = code.join('').length === 6;
 
-  // Same clean page as the rest of sign in: heading, one line, six filled boxes, one button.
+  // Same page as the rest of sign in: heading, one line, six underlined digits, Verify at the bottom.
   return (
-    <AuthLayout title={heading} subtitle={`${subheadingPrefix}${email || 'your email'}`}>
-      <div className="space-y-[16px]" data-testid="verify-code">
-        <div className="grid grid-cols-6 gap-[8px]">
+    <AuthLayout
+      title={heading}
+      subtitle={<>{subheadingPrefix}<span className="text-[#111827] dark:text-[#e7e9ea]">{email || 'your email'}</span></>}
+      onBack={onBack}
+      legal={false}
+      actions={
+        <button type="button" onClick={() => triggerVerify(code.join(''))} disabled={!isComplete || isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
+          {isLoading ? <Spinner size="sm" variant="white" /> : submitButtonText}
+        </button>
+      }
+    >
+      <div data-testid="verify-code">
+        <div className="grid grid-cols-6 gap-[10px]">
           {code.map((digit, index) => (
             <input
               key={index}
@@ -192,42 +202,29 @@ export function VerificationCodeScreen({
               onPaste={handlePaste}
               disabled={isLoading}
               aria-label={`Digit ${index + 1}`}
-              className={`w-full h-[52px] rounded-[12px] border-0 text-center text-[22px] font-semibold outline-none caret-[#9747FF] transition-colors ${
+              className={`w-full h-[56px] bg-transparent border-0 rounded-none text-center text-[26px] font-semibold outline-none caret-[#9747FF] transition-shadow ${
                 hasError
-                  ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'
-                  : 'bg-black/[0.04] text-[#111827] focus:bg-black/[0.07] dark:bg-[#202327] dark:text-[#e7e9ea] dark:focus:bg-[#26292d]'
+                  ? 'text-red-600 dark:text-red-400 shadow-[inset_0_-2px_0_#ef4444]'
+                  : 'text-[#111827] dark:text-[#e7e9ea] shadow-[inset_0_-2px_0_#d5d8dd] dark:shadow-[inset_0_-2px_0_#333639] focus:shadow-[inset_0_-2px_0_#9747FF]'
               }`}
             />
           ))}
         </div>
 
         {hasError && errorMessage && (
-          <p role="alert" className="text-[14px] text-red-600 dark:text-red-400">
+          <p role="alert" className="mt-3 text-[14px] text-red-600 dark:text-red-400">
             {errorMessage}
           </p>
         )}
 
-        <button type="button" onClick={() => triggerVerify(code.join(''))} disabled={!isComplete || isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
-          {isLoading ? <Spinner size="sm" variant="white" /> : submitButtonText}
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={cooldown > 0 || isResending || isLoading}
+          className="mt-6 min-h-[40px] text-[15px] font-medium text-[#9747FF] disabled:text-gray-400 dark:disabled:text-[#71767b] cursor-pointer disabled:cursor-not-allowed"
+        >
+          {isResending ? 'Sending…' : cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
         </button>
-
-        <div className="flex items-center justify-between text-[14px]">
-          {onBack ? (
-            <button type="button" onClick={onBack} className="min-h-[40px] text-gray-500 dark:text-[#71767b] cursor-pointer">
-              Back
-            </button>
-          ) : (
-            <span />
-          )}
-          <button
-            type="button"
-            onClick={handleResend}
-            disabled={cooldown > 0 || isResending || isLoading}
-            className="min-h-[40px] font-semibold text-[#9747FF] disabled:text-gray-400 dark:disabled:text-[#71767b] cursor-pointer disabled:cursor-not-allowed"
-          >
-            {isResending ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
-          </button>
-        </div>
       </div>
     </AuthLayout>
   );

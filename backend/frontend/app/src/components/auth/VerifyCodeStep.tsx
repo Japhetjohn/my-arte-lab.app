@@ -19,17 +19,27 @@ interface VerifyCodeStepProps {
 /** Email code step after sign up or sign in: a page of its own, six boxes and one button. */
 export function VerifyCodeStep({ email, code, inputRefs, onCodeChange, onKeyDown, onVerify, verifying, onResend, resending, onBack }: VerifyCodeStepProps) {
   return (
-    <AuthLayout title="Check your email" subtitle={`Enter the 6-digit code sent to ${email}`}>
+    <AuthLayout
+      title="Check your email"
+      subtitle={<>Enter the 6-digit code sent to <span className="text-[#111827] dark:text-[#e7e9ea]">{email}</span></>}
+      onBack={onBack}
+      legal={false}
+      actions={
+        <button type="submit" form="verify-form" disabled={verifying} className={AUTH_PRIMARY_BUTTON_CLASS}>
+          {verifying ? <Spinner size="sm" variant="white" /> : 'Verify'}
+        </button>
+      }
+    >
       <form
+        id="verify-form"
         onSubmit={(e) => {
           e.preventDefault();
           onVerify();
         }}
-        className="space-y-[16px]"
         noValidate
         data-testid="verify-code"
       >
-        <div className="grid grid-cols-6 gap-[8px]">
+        <div className="grid grid-cols-6 gap-[10px]">
           {code.map((digit, index) => (
             <input
               key={index}
@@ -44,23 +54,13 @@ export function VerifyCodeStep({ email, code, inputRefs, onCodeChange, onKeyDown
               value={digit}
               onChange={(e) => onCodeChange(index, e.target.value)}
               onKeyDown={(e) => onKeyDown(index, e)}
-              className="w-full h-[52px] rounded-[12px] bg-black/[0.04] dark:bg-[#202327] text-center text-[22px] font-semibold text-[#111827] dark:text-[#e7e9ea] outline-none border-0 focus:bg-black/[0.07] dark:focus:bg-[#26292d] caret-[#9747FF]"
+              className="w-full h-[56px] bg-transparent border-0 rounded-none text-center text-[26px] font-semibold outline-none caret-[#9747FF] transition-shadow text-[#111827] dark:text-[#e7e9ea] shadow-[inset_0_-2px_0_#d5d8dd] dark:shadow-[inset_0_-2px_0_#333639] focus:shadow-[inset_0_-2px_0_#9747FF]"
             />
           ))}
         </div>
-
-        <button type="submit" disabled={verifying} className={AUTH_PRIMARY_BUTTON_CLASS}>
-          {verifying ? <Spinner size="sm" variant="white" /> : 'Verify'}
+        <button type="button" onClick={onResend} disabled={resending} className="mt-6 min-h-[40px] text-[15px] font-medium text-[#9747FF] disabled:opacity-50 cursor-pointer">
+          {resending ? 'Sending…' : 'Resend code'}
         </button>
-
-        <div className="flex items-center justify-between text-[14px]">
-          <button type="button" onClick={onBack} className="min-h-[40px] text-gray-500 dark:text-[#71767b] cursor-pointer">
-            Back
-          </button>
-          <button type="button" onClick={onResend} disabled={resending} className="min-h-[40px] font-semibold text-[#9747FF] disabled:opacity-50 cursor-pointer">
-            {resending ? 'Sending…' : 'Resend code'}
-          </button>
-        </div>
       </form>
     </AuthLayout>
   );

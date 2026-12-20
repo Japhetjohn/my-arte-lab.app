@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Input } from '@/components/ui/input';
@@ -7,18 +7,14 @@ import { Label } from '@/components/ui/label';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { forgotPasswordSchema, type ForgotPasswordFormData } from '@/lib/validations/authSchemas';
-import { ArrowLeft } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { VerificationCodeScreen } from '@/components/auth/VerificationCodeScreen';
 import { useSEO } from '@/hooks/useSEO';
 import {
   AUTH_FIELD_CLASS,
   AUTH_PRIMARY_BUTTON_CLASS,
-  AUTH_FORM_CLASS,
-  AUTH_FIELD_GROUP_CLASS,
   AUTH_LABEL_CLASS,
   AUTH_ERROR_CLASS,
-  AUTH_LINK_CLASS,
 } from '@/components/auth/authFormStyles';
 
 export function ForgotPassword() {
@@ -37,6 +33,7 @@ export function ForgotPassword() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<ForgotPasswordFormData>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -53,7 +50,8 @@ export function ForgotPassword() {
       setTargetEmail(emailToUse);
       setStep('verify');
     } catch (error) {
-      // Error toast is handled by forgotPassword in AuthContext
+      const err = error as { response?: { data?: { error?: string; message?: string } } };
+      setError('email', { type: 'server', message: err.response?.data?.error || err.response?.data?.message || 'We couldn’t send the code. Try again.' });
     } finally {
       setIsLoading(false);
     }
@@ -87,53 +85,29 @@ export function ForgotPassword() {
   // Step 1: Enter email address
   return (
     <AuthLayout
-      minimal
       title="Forgot password?"
       subtitle="We'll email you a code to reset it."
-    >
-      <form onSubmit={handleSubmit(onRequestSubmit)} className={AUTH_FORM_CLASS} noValidate>
-        <div className={AUTH_FIELD_GROUP_CLASS}>
-          <Label htmlFor="email" className={AUTH_LABEL_CLASS}>
-            Email address
-          </Label>
-          <div className="relative">
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              placeholder="Email"
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={errors.email ? 'email-error' : undefined}
-              className={AUTH_FIELD_CLASS}
-              {...register('email')}
-            />
-          </div>
-          {errors.email && (
-            <p id="email-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.email.message}</p>
-          )}
-        </div>
-
-        <button type="submit" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
-          {isLoading ? (
-            <>
-              <Spinner size="sm" variant="white" />
-              <span>Sending code...</span>
-            </>
-          ) : (
-            <span>Continue</span>
-          )}
+      onBack={() => navigate('/login')}
+      legal={false}
+      actions={
+        <button type="submit" form="forgot-form" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
+          {isLoading ? <Spinner size="sm" variant="white" /> : 'Send code'}
         </button>
-
-        <p className="text-center pt-1">
-          <Link
-            to="/login"
-            className={`inline-flex items-center min-h-[44px] ${AUTH_LINK_CLASS}`}
-          >
-            <ArrowLeft className="w-4 h-4 mr-1.5" />
-            Back to sign in
-          </Link>
-        </p>
+      }
+    >
+      <form id="forgot-form" onSubmit={handleSubmit(onRequestSubmit)} noValidate>
+        <Label htmlFor="email" className={AUTH_LABEL_CLASS}>Email</Label>
+        <Input
+          id="email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          aria-invalid={errors.email ? true : undefined}
+          aria-describedby={errors.email ? 'email-error' : undefined}
+          className={AUTH_FIELD_CLASS}
+          {...register('email')}
+        />
+        {errors.email && <p id="email-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.email.message}</p>}
       </form>
     </AuthLayout>
   );

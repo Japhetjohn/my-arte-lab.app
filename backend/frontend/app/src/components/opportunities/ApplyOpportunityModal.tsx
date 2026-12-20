@@ -10,7 +10,7 @@ import type { Project } from '@/types';
 
 const MIN_PROPOSAL_LENGTH = 20;
 const FIELD = 'h-[44px] text-[16px]';
-const LABEL = 'block text-[13px] text-gray-500 dark:text-[#71767b]';
+const LABEL = 'block text-[14px] font-medium text-gray-500 dark:text-[#71767b]';
 
 interface ApplyOpportunityModalProps {
   isOpen: boolean;
@@ -111,7 +111,7 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
       <p className="text-[15px] text-gray-500 dark:text-[#71767b]">
         {project.title} · {budgetLabel(project.budget)}
       </p>
-      <div className="mt-6 flex flex-col gap-6">
+      <div className="mt-8 flex flex-col gap-[26px]">
         <div className="grid grid-cols-2 gap-4">
           <label>
             <span className={LABEL}>Your quote ({cur})</span>
@@ -140,25 +140,14 @@ export function ApplyOpportunityModal({ isOpen, onClose, project, onSuccess }: A
             />
           </label>
         </div>
-        <Textarea
-          variant="line"
-          rows={4}
-          placeholder="How you’d do it"
-          value={pitch}
-          onChange={(e) => setPitch(e.target.value)}
-          className="text-[16px] resize-none"
-          aria-label="Proposal"
-        />
-        <Input
-          variant="line"
-          type="url"
-          inputMode="url"
-          placeholder="Link to similar work (optional)"
-          value={link}
-          onChange={(e) => setLink(e.target.value)}
-          className="h-[52px] text-[16px]"
-          aria-label="Work link"
-        />
+        <label>
+          <span className={LABEL}>How you’d do it</span>
+          <Textarea variant="line" rows={2} value={pitch} onChange={(e) => setPitch(e.target.value)} />
+        </label>
+        <label>
+          <span className={LABEL}>Link to similar work <span className="font-normal">(optional)</span></span>
+          <Input variant="line" type="url" inputMode="url" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} className={FIELD} />
+        </label>
       </div>
       {error && <ErrorLine>{error}</ErrorLine>}
     </ActionScreen>

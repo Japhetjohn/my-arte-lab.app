@@ -5,14 +5,12 @@ import { AuthLayout } from '@/layouts/AuthLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
 import { CREATOR_CATEGORIES } from '@/lib/validations/authSchemas';
-import { cn } from '@/lib/utils';
+import { RoleChoice, CreativeFieldChips, MAX_CREATIVE_FIELDS, type AccountRole } from '@/components/auth/AuthChoices';
 import { useSEO } from '@/hooks/useSEO';
 import {
   AUTH_FIELD_CLASS,
-  AUTH_FIELD_NO_ICON_CLASS,
   AUTH_PRIMARY_BUTTON_CLASS,
   AUTH_FORM_CLASS,
   AUTH_FIELD_GROUP_CLASS,
@@ -20,7 +18,6 @@ import {
   AUTH_ERROR_CLASS,
 } from '@/components/auth/authFormStyles';
 
-const MAX_FIELDS = 3;
 const VALID_IDS = new Set<string>(CREATOR_CATEGORIES.map((c) => c.id));
 
 /** The user's saved categories, as ids (older accounts may hold a display name). */
@@ -33,44 +30,38 @@ function initialFields(category: unknown): string[] {
       return CREATOR_CATEGORIES.find((x) => x.name.toLowerCase() === s.toLowerCase())?.id || '';
     })
     .filter(Boolean)
-    .slice(0, MAX_FIELDS);
+    .slice(0, MAX_CREATIVE_FIELDS);
 }
 
+type Step = 'role' | 'fields' | 'details';
+
+/** Finishing an account (Google sign-ups land here): one question per screen, Next, Next, Finish. */
 export function Onboarding() {
-  useSEO({ title: 'Onboarding', noindex: true });
+  useSEO({ title: 'Set up your account', noindex: true });
   const navigate = useNavigate();
   const { user, completeOnboarding } = useAuth();
 
-  const [role, setRole] = useState<'client' | 'creator'>(user?.role === 'creator' ? 'creator' : 'client');
+  const [step, setStep] = useState<Step>('role');
+  const [role, setRole] = useState<AccountRole>(user?.role === 'creator' ? 'creator' : 'client');
   const [fields, setFields] = useState<string[]>(() => initialFields(user?.category));
   const [country, setCountry] = useState(user?.location?.country || 'Nigeria');
   const [state, setState] = useState(user?.location?.state || '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
-  const [bio, setBio] = useState(user?.bio || '');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const toggleField = (id: string) => {
-    setError('');
-    setFields((prev) =>
-      prev.includes(id) ? prev.filter((f) => f !== id) : prev.length >= MAX_FIELDS ? prev : [...prev, id]
-    );
-  };
+  const steps: Step[] = role === 'creator' ? ['role', 'fields', 'details'] : ['role', 'details'];
+  const stepIndex = steps.indexOf(step);
+  const isLast = stepIndex === steps.length - 1;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (role === 'creator' && fields.length === 0) {
-      setError('Choose at least one creative field.');
-      return;
-    }
-    setError('');
+  const finish = async () => {
     setIsLoading(true);
     try {
       await completeOnboarding({
         role,
         category: role === 'creator' ? fields : undefined,
         location: { country: country.trim() || 'Nigeria', state: state.trim(), localArea: user?.location?.localArea || '' },
-        bio: bio.trim(),
+        bio: user?.bio || '',
         phoneNumber: phoneNumber.trim(),
       });
       navigate('/home');
@@ -82,100 +73,60 @@ export function Onboarding() {
     }
   };
 
-  return (
-    <AuthLayout minimal title="Set up your profile" subtitle="A few details so we can show you the right work.">
-      <form onSubmit={handleSubmit} className={AUTH_FORM_CLASS} noValidate data-testid="onboarding">
-        {/* Account type: the same switch as sign-up */}
-        <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[12px] dark:bg-[#202327]">
-          {([
-            ['client', 'I’m hiring'],
-            ['creator', 'I’m a creator'],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={role === value}
-              onClick={() => { setRole(value); setError(''); }}
-              className={cn(
-                'h-[40px] px-[8px] rounded-[9px] text-[15px] leading-[1.25] text-center transition-all cursor-pointer',
-                role === value ? 'bg-white text-gray-900 font-semibold dark:bg-black dark:text-[#e7e9ea]' : 'text-gray-500 font-medium hover:text-gray-800 dark:text-[#71767b] dark:hover:text-[#e7e9ea]'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (step === 'fields' && fields.length === 0) {
+      setError('Pick at least one');
+      return;
+    }
+    if (isLast) void finish();
+    else setStep(steps[stepIndex + 1]);
+  };
 
-        {role === 'creator' && (
-          <div className={AUTH_FIELD_GROUP_CLASS}>
-            <p id="fields-label" className={AUTH_LABEL_CLASS}>
-              Your creative fields <span className="text-gray-400 font-normal">(up to {MAX_FIELDS})</span>
-            </p>
-            <div role="group" aria-labelledby="fields-label" className="flex flex-wrap gap-[8px]">
-              {CREATOR_CATEGORIES.map((cat) => {
-                const on = fields.includes(cat.id);
-                const full = !on && fields.length >= MAX_FIELDS;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    aria-pressed={on}
-                    disabled={full}
-                    onClick={() => toggleField(cat.id)}
-                    className={cn(
-                      'min-h-[40px] px-[14px] rounded-full text-[14px] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
-                      on ? 'bg-[#9747FF] text-white font-medium' : 'bg-black/[0.04] text-gray-700 hover:bg-black/[0.07] dark:bg-[#202327] dark:text-[#e7e9ea] dark:hover:bg-[#26292d]'
-                    )}
-                  >
-                    {cat.name}
-                  </button>
-                );
-              })}
+  const screen = {
+    role: { title: 'How will you use MyArteLab?', subtitle: 'You can change this later.' },
+    fields: { title: 'What do you do?', subtitle: `Pick up to ${MAX_CREATIVE_FIELDS}.` },
+    details: { title: 'Where are you based?', subtitle: role === 'creator' ? 'So clients near you can find you.' : 'So we can show you creatives near you.' },
+  }[step];
+
+  return (
+    <AuthLayout
+      title={screen.title}
+      subtitle={screen.subtitle}
+      onBack={stepIndex > 0 ? () => { setError(''); setStep(steps[stepIndex - 1]); } : undefined}
+      step={{ current: stepIndex + 1, total: steps.length }}
+      actions={
+        <button type="submit" form="onboarding-form" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
+          {isLoading ? <Spinner size="sm" variant="white" srLabel="Saving" /> : isLast ? 'Finish' : 'Next'}
+        </button>
+      }
+    >
+      <form id="onboarding-form" onSubmit={handleSubmit} className={AUTH_FORM_CLASS} noValidate data-testid="onboarding">
+        {step === 'role' && <RoleChoice value={role} onChange={(r) => { setRole(r); setError(''); }} />}
+
+        {step === 'fields' && <CreativeFieldChips value={fields} onChange={(next) => { setFields(next); setError(''); }} />}
+
+        {step === 'details' && (
+          <>
+            <div className={AUTH_FIELD_GROUP_CLASS}>
+              <Label htmlFor="country" className={AUTH_LABEL_CLASS}>Country</Label>
+              <Input id="country" autoComplete="country-name" value={country} onChange={(e) => setCountry(e.target.value)} className={AUTH_FIELD_CLASS} />
             </div>
-          </div>
+            <div className={AUTH_FIELD_GROUP_CLASS}>
+              <Label htmlFor="state" className={AUTH_LABEL_CLASS}>State or city</Label>
+              <Input id="state" autoComplete="address-level1" value={state} onChange={(e) => setState(e.target.value)} className={AUTH_FIELD_CLASS} />
+            </div>
+            <div className={AUTH_FIELD_GROUP_CLASS}>
+              <Label htmlFor="phoneNumber" className={AUTH_LABEL_CLASS}>
+                Phone <span className="text-gray-400 dark:text-[#71767b] font-normal">(optional)</span>
+              </Label>
+              <Input id="phoneNumber" type="tel" inputMode="tel" autoComplete="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} className={AUTH_FIELD_CLASS} />
+            </div>
+          </>
         )}
 
-        <div className="grid grid-cols-2 gap-[12px]">
-          <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
-            <Label htmlFor="country" className={AUTH_LABEL_CLASS}>Country</Label>
-            <div className="relative">
-              <Input id="country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Country" className={AUTH_FIELD_CLASS} />
-            </div>
-          </div>
-          <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
-            <Label htmlFor="state" className={AUTH_LABEL_CLASS}>State or city</Label>
-            <Input id="state" value={state} onChange={(e) => setState(e.target.value)} placeholder="State or city" className={`${AUTH_FIELD_CLASS} ${AUTH_FIELD_NO_ICON_CLASS}`} />
-          </div>
-        </div>
-
-        <div className={AUTH_FIELD_GROUP_CLASS}>
-          <Label htmlFor="phoneNumber" className={AUTH_LABEL_CLASS}>
-            Phone <span className="text-gray-400 font-normal">(optional)</span>
-          </Label>
-          <Input id="phoneNumber" type="tel" inputMode="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="Phone number" className={`${AUTH_FIELD_CLASS} ${AUTH_FIELD_NO_ICON_CLASS}`} />
-        </div>
-
-        <div className={AUTH_FIELD_GROUP_CLASS}>
-          <Label htmlFor="bio" className={AUTH_LABEL_CLASS}>
-            Bio <span className="text-gray-400 font-normal">(optional)</span>
-          </Label>
-          <Textarea
-            id="bio"
-            variant="line"
-            rows={3}
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            placeholder={role === 'creator' ? 'What you make and the work you love' : 'The kind of work you are looking for'}
-            className="resize-none"
-          />
-        </div>
-
         {error && <p role="alert" className={AUTH_ERROR_CLASS}>{error}</p>}
-
-        <button type="submit" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
-          {isLoading ? <Spinner size="sm" variant="white" srLabel="Saving" /> : 'Continue'}
-        </button>
       </form>
     </AuthLayout>
   );

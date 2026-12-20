@@ -1,22 +1,20 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button } from '@/components/ui/button';
 import { PasswordInput } from '@/components/shared/PasswordInput';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { resetPasswordSchema, type ResetPasswordFormData } from '@/lib/validations/authSchemas';
-import { CheckCircle2, ArrowLeft } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
 
 import {
   AUTH_PASSWORD_FIELD_CLASS,
+  AUTH_LABEL_CLASS,
   AUTH_PRIMARY_BUTTON_CLASS,
   AUTH_FORM_CLASS,
-  AUTH_LINK_CLASS,
 } from '@/components/auth/authFormStyles';
 
 export function ResetPassword() {
@@ -63,30 +61,21 @@ export function ResetPassword() {
   if (!isValidToken) {
     return (
       <AuthLayout
-        minimal
         title="Link expired"
-        subtitle="This password reset session is invalid or has expired."
-        showBackButton={false}
+        subtitle="Ask for a new code to reset your password."
+        onBack={() => navigate('/login')}
+        legal={false}
+        actions={
+          <button
+            type="button"
+            onClick={() => navigate(email ? `/forgot-password?email=${encodeURIComponent(email)}` : '/forgot-password')}
+            className={AUTH_PRIMARY_BUTTON_CLASS}
+          >
+            Get a new code
+          </button>
+        }
       >
-        <div className="text-center space-y-6">
-          <p className="text-gray-600 text-sm dark:text-[#71767b]">
-            Request a new 6-digit verification code to reset your password.
-          </p>
-          <Link to={email ? `/forgot-password?email=${encodeURIComponent(email)}` : '/forgot-password'}>
-            <Button className={AUTH_PRIMARY_BUTTON_CLASS}>
-              Request new code
-            </Button>
-          </Link>
-          <div className="pt-2">
-            <Link
-              to="/login"
-              className="inline-flex items-center text-sm text-[#9747FF] hover:underline font-medium"
-            >
-              <ArrowLeft className="w-4 h-4 mr-1.5" />
-              Back to sign in
-            </Link>
-          </div>
-        </div>
+        <span />
       </AuthLayout>
     );
   }
@@ -94,89 +83,54 @@ export function ResetPassword() {
   if (isSuccess) {
     return (
       <AuthLayout
-        minimal
         title="Password updated"
-        subtitle="Your password has been changed."
-        showBackButton={false}
-      >
-        <div className="text-center space-y-6">
-          <div className="w-16 h-16 bg-[#F3E8FF] rounded-full flex items-center justify-center mx-auto text-[#9747FF]">
-            <CheckCircle2 className="w-8 h-8" />
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-gray-700 font-medium dark:text-[#e7e9ea]">
-              Your password has been updated.
-            </p>
-            <p className="text-sm text-gray-500 dark:text-[#71767b]">
-              You can now sign in with your new password.
-            </p>
-          </div>
-
-          <Button
-            onClick={() => navigate('/login')}
-            className={AUTH_PRIMARY_BUTTON_CLASS}
-          >
+        subtitle="Sign in with your new password."
+        legal={false}
+        actions={
+          <button type="button" onClick={() => navigate('/login')} className={AUTH_PRIMARY_BUTTON_CLASS}>
             Sign in
-          </Button>
-        </div>
+          </button>
+        }
+      >
+        <span />
       </AuthLayout>
     );
   }
 
   return (
     <AuthLayout
-      minimal
-      title="Reset password"
+      title="New password"
       subtitle="Choose a new password for your account."
-      showBackButton={false}
-    >
-      <form onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS} noValidate>
-        <div>
-          <PasswordInput
-            id="password"
-            label="New password"
-            showStrength
-            autoComplete="new-password"
-            placeholder="New password"
-            className={AUTH_PASSWORD_FIELD_CLASS}
-            error={errors.password?.message}
-            {...register('password')}
-          />
-        </div>
-
-        <div>
-          <PasswordInput
-            id="confirmPassword"
-            label="Confirm password"
-            autoComplete="new-password"
-            placeholder="Confirm new password"
-            className={AUTH_PASSWORD_FIELD_CLASS}
-            error={errors.confirmPassword?.message}
-            {...register('confirmPassword')}
-          />
-        </div>
-
-        <button type="submit" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
-          {isLoading ? (
-            <>
-              <Spinner size="sm" variant="white" />
-              <span>Updating password...</span>
-            </>
-          ) : (
-            <span>Update password</span>
-          )}
+      onBack={() => navigate('/login')}
+      legal={false}
+      actions={
+        <button type="submit" form="reset-form" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
+          {isLoading ? <Spinner size="sm" variant="white" /> : 'Update password'}
         </button>
-
-        <p className="text-center pt-1">
-          <Link
-            to="/login"
-            className={`inline-flex items-center min-h-[44px] ${AUTH_LINK_CLASS}`}
-          >
-            <ArrowLeft className="w-4 h-4 mr-1.5" />
-            Back to Login
-          </Link>
-        </p>
+      }
+    >
+      <form id="reset-form" onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS} noValidate>
+        <div>
+        <label htmlFor="password" className={AUTH_LABEL_CLASS}>New password</label>
+        <PasswordInput
+          id="password"
+          showStrength
+          autoComplete="new-password"
+          className={AUTH_PASSWORD_FIELD_CLASS}
+          error={errors.password?.message}
+          {...register('password')}
+        />
+        </div>
+        <div>
+        <label htmlFor="confirmPassword" className={AUTH_LABEL_CLASS}>Confirm password</label>
+        <PasswordInput
+          id="confirmPassword"
+          autoComplete="new-password"
+          className={AUTH_PASSWORD_FIELD_CLASS}
+          error={errors.confirmPassword?.message}
+          {...register('confirmPassword')}
+        />
+        </div>
       </form>
     </AuthLayout>
   );

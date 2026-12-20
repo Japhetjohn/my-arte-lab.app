@@ -843,7 +843,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             placeholder="https://drive.google.com/…"
             value={submissionLink}
             onChange={(e) => setSubmissionLink(e.target.value)}
-            className={cn('h-[52px]', LINE_FIELD)}
+            className={cn('h-[44px]', LINE_FIELD)}
             aria-label="Link"
           />
           <Textarea

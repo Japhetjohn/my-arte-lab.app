@@ -975,7 +975,7 @@ export function Projects() {
             placeholder="https://drive.google.com/…"
             value={workLink}
             onChange={(e) => setWorkLink(e.target.value)}
-            className="h-[52px] text-[16px]"
+            className="h-[44px] text-[16px]"
             aria-label="Link"
           />
           <Textarea

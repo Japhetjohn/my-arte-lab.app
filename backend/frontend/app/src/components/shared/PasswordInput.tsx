@@ -64,7 +64,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     return (
       <div className="space-y-2">
         {label && (
-          <label htmlFor={props.id} className="block text-[15px] leading-[1.3] font-semibold text-gray-800 dark:text-[#e7e9ea]">
+          <label htmlFor={props.id} className="block text-[14px] font-medium text-gray-500 dark:text-[#71767b]">
             {label}
           </label>
         )}
@@ -92,7 +92,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             type="button"
             variant="ghost"
             size="sm"
-            className="absolute right-0 top-0 h-full w-[48px] px-0 py-2 rounded-[10px] hover:bg-transparent focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
+            className="absolute right-0 top-0 h-full w-[44px] px-0 py-2 justify-end rounded-[10px] hover:bg-transparent focus-visible:ring-2 focus-visible:ring-[#9747FF]/40"
             onClick={() => setShowPassword(!showPassword)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
             aria-pressed={showPassword}

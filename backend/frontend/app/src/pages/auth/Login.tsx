@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/shared/PasswordInput';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
-import { AuthLayout } from '@/layouts/AuthLayout';
+import { AuthLayout, AuthOr } from '@/layouts/AuthLayout';
 import { VerifyCodeStep } from '@/components/auth/VerifyCodeStep';
 import { useAuth, api } from '@/contexts/AuthContext';
 import { loginSchema, type LoginFormData } from '@/lib/validations/authSchemas';
@@ -20,7 +20,6 @@ import {
   AUTH_PRIMARY_BUTTON_CLASS,
   AUTH_GOOGLE_BUTTON_CLASS,
   AUTH_FORM_CLASS,
-  AUTH_FIELD_GROUP_CLASS,
   AUTH_LABEL_CLASS,
   AUTH_ERROR_CLASS,
   AUTH_LINK_CLASS,
@@ -187,107 +186,64 @@ export function Login() {
     );
   }
 
+  const redirectParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('redirect') : null;
+  const registerHref = redirectParam ? `/register?redirect=${encodeURIComponent(redirectParam)}` : '/register';
+
   return (
     <AuthLayout
       title="Sign in"
       subtitle="Welcome back to MyArteLab."
-      illustration="/images/auth-illustration.svg"
-      minimal
+      legal={false}
+      actions={
+        <>
+          <button type="submit" form="login-form" disabled={isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
+            {isLoading ? <Spinner size="sm" variant="white" /> : 'Sign in'}
+          </button>
+          <AuthOr />
+          <GoogleAuthButton text="Continue with Google" disabled={isLoading} className={AUTH_GOOGLE_BUTTON_CLASS} />
+          <p className={`pt-4 ${AUTH_FOOTNOTE_CLASS}`}>
+            Don&apos;t have an account?{' '}
+            <Link to={registerHref} className="font-semibold text-[#9747FF] hover:underline">
+              Create account
+            </Link>
+          </p>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS}>
-        {/* Email Input */}
-        <div className={AUTH_FIELD_GROUP_CLASS}>
-          <Label htmlFor="email" className={AUTH_LABEL_CLASS}>
-            Email
-          </Label>
-          <div className="relative">
-            <Input
-              id="email"
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={errors.email ? 'email-error' : undefined}
-              type="email"
-              autoComplete="email"
-              placeholder="Email"
-              className={AUTH_FIELD_CLASS}
-              {...register('email')}
-            />
-          </div>
-          {errors.email && (
-            <p id="email-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.email.message}</p>
-          )}
+      <form id="login-form" onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS} noValidate>
+        <div>
+          <Label htmlFor="email" className={AUTH_LABEL_CLASS}>Email</Label>
+          <Input
+            id="email"
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? 'email-error' : undefined}
+            type="email"
+            autoComplete="email"
+            className={AUTH_FIELD_CLASS}
+            {...register('email')}
+          />
+          {errors.email && <p id="email-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.email.message}</p>}
         </div>
 
-        {/* Password Input with show/hide control */}
-        <div className={AUTH_FIELD_GROUP_CLASS}>
-          <Label htmlFor="password" className={AUTH_LABEL_CLASS}>
-            Password
-          </Label>
+        <div>
+          <Label htmlFor="password" className={AUTH_LABEL_CLASS}>Password</Label>
           <PasswordInput
             id="password"
             aria-invalid={errors.password ? true : undefined}
             aria-describedby={errors.password ? 'password-error' : undefined}
             autoComplete="current-password"
-            placeholder="Password"
             className={AUTH_PASSWORD_FIELD_CLASS}
             {...register('password')}
           />
-          {errors.password && (
-            <p id="password-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.password.message}</p>
-          )}
-
-          {/* Forgot password link */}
-          <div className="flex justify-end">
-            <Link
-              to="/forgot-password"
-              className={`inline-flex items-center min-h-[32px] ${AUTH_LINK_CLASS}`}
-            >
-              Forgot password?
-            </Link>
-          </div>
+          {errors.password && <p id="password-error" role="alert" className={AUTH_ERROR_CLASS}>{errors.password.message}</p>}
         </div>
 
-        {/* Full-width purple Sign in button */}
-        <button
-          type="submit"
-          disabled={isLoading}
-          className={AUTH_PRIMARY_BUTTON_CLASS}
-        >
-          {isLoading ? (
-            <>
-              <Spinner size="sm" variant="white" />
-              <span>Signing in...</span>
-            </>
-          ) : (
-            <span>Sign in</span>
-          )}
-        </button>
-
-        {/* "or" between the two ways in */}
-        <p className="text-center text-[14px] text-gray-400 font-medium">or</p>
-
-        {/* Full-width Continue with Google button */}
-        <GoogleAuthButton
-          text="Continue with Google"
-          disabled={isLoading}
-          className={AUTH_GOOGLE_BUTTON_CLASS}
-        />
-
-        {/* Account navigation link */}
-        <p className={AUTH_FOOTNOTE_CLASS}>
-          Don&apos;t have an account?{' '}
-          <Link
-            to={
-              typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('redirect')
-                ? `/register?redirect=${encodeURIComponent(new URLSearchParams(window.location.search).get('redirect')!)}`
-                : '/register'
-            }
-            className="text-[#9747FF] hover:text-[#8534f0] font-semibold hover:underline transition-colors ml-0.5"
-          >
-            Create account
+        <div className="-mt-3 flex justify-end">
+          <Link to="/forgot-password" className={`inline-flex items-center min-h-[40px] ${AUTH_LINK_CLASS}`}>
+            Forgot password?
           </Link>
-        </p>
+        </div>
       </form>
-
     </AuthLayout>
   );
 }

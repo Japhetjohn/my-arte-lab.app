@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { LINE_INPUT } from '@/components/ui/fieldStyles';
 import {
   Dialog,
   DialogContent,
@@ -1240,11 +1241,11 @@ export function WithdrawModal({
 
             {/* 1. Bank Selection Dropdown / Selector (Form-anchored with zero mobile horizontal overflow) */}
             <div className="relative space-y-1.5" ref={bankDropdownRef}>
-              <label className="text-[15px] font-semibold text-gray-700 dark:text-[#e7e9ea]">Select bank</label>
+              <label className="text-[14px] font-medium text-gray-500 dark:text-[#71767b]">Bank</label>
               <button
                 type="button"
                 onClick={() => setIsBankPickerOpen((prev) => !prev)}
-                className="w-full h-[56px] px-3.5 bg-white border border-gray-200 rounded-[10px] text-left text-[16px] flex items-center justify-between hover:border-gray-300 focus:outline-none focus:border-[#9747FF] focus:ring-1 focus:ring-[#9747FF] transition-colors cursor-pointer dark:bg-black dark:border-[#2f3336] dark:hover:border-[#2f3336]"
+                className={cn(LINE_INPUT, 'text-left flex items-center justify-between')}
                 aria-expanded={isBankPickerOpen}
                 aria-haspopup="listbox"
               >
@@ -1252,8 +1253,8 @@ export function WithdrawModal({
                   <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 shrink-0 dark:bg-[#16181c] dark:text-[#71767b]">
                     <Building2 className="w-3.5 h-3.5" />
                   </div>
-                  <span className={selectedBank ? 'font-medium text-gray-900 truncate dark:text-[#e7e9ea]' : 'text-gray-400'}>
-                    {selectedBank ? selectedBank.name : 'Select bank'}
+                  <span className={selectedBank ? 'font-medium text-gray-900 truncate dark:text-[#e7e9ea]' : 'text-gray-400 dark:text-[#71767b]'}>
+                    {selectedBank ? selectedBank.name : 'Choose'}
                   </span>
                 </div>
                 <ChevronDown
@@ -1425,7 +1426,7 @@ export function WithdrawModal({
             {/* 2. Account Number Form Field */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[15px] font-semibold text-gray-700 dark:text-[#e7e9ea]">Account number</label>
+                <label className="text-[14px] font-medium text-gray-500 dark:text-[#71767b]">Account number</label>
                 {accountNumber.length > 0 && (
                   <span
                     className={cn(
@@ -1456,14 +1457,14 @@ export function WithdrawModal({
                   setErrorMessage(null);
                 }}
                 placeholder={selectedCountry === 'NG' ? '10-digit account number' : 'Enter account number'}
-                className="w-full h-[52px] px-4 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] font-mono tracking-wider focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:tracking-normal placeholder:text-gray-400 transition-colors"
+                className={cn(LINE_INPUT, 'font-mono tracking-wider placeholder:font-sans placeholder:tracking-normal')}
               />
             </div>
 
             {/* 3. Automatic Account Verification (Read-only Account Name) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[15px] font-semibold text-gray-700 dark:text-[#e7e9ea]">Account name</label>
+                <label className="text-[14px] font-medium text-gray-500 dark:text-[#71767b]">Account name</label>
                 {verifiedName && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 dark:bg-emerald-500/10">
                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -1479,13 +1480,14 @@ export function WithdrawModal({
                   value={isVerifyingAccount ? '' : verifiedName || ''}
                   placeholder={isVerifyingAccount ? 'Checking…' : 'Shows after we check the account'}
                   className={cn(
-                    'w-full h-[56px] px-3.5 rounded-[10px] text-[16px] font-medium transition-colors select-none cursor-default pr-10',
+                    LINE_INPUT,
+                    'select-none cursor-default pr-10 font-medium',
                     verifiedName
-                      ? 'bg-emerald-50/50 border border-emerald-200/80 text-emerald-950 font-semibold tracking-wide uppercase'
-                      : 'bg-gray-50/80 border border-gray-200 text-gray-500 placeholder:text-gray-400 placeholder:font-normal placeholder:normal-case dark:border-[#2f3336] dark:text-[#71767b]'
+                      ? 'text-emerald-700 dark:text-emerald-400 font-semibold tracking-wide uppercase'
+                      : 'text-gray-500 dark:text-[#71767b]'
                   )}
                 />
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
+                <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
                   {isVerifyingAccount ? (
                     <Spinner size="sm" variant="primary" />
                   ) : verifiedName ? (
@@ -1737,7 +1739,7 @@ export function WithdrawModal({
             {/* Destination Solana Wallet Address Input */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[15px] font-semibold text-gray-700 dark:text-[#e7e9ea]">Solana address</label>
+                <label className="text-[14px] font-medium text-gray-500 dark:text-[#71767b]">Solana address</label>
               </div>
               <div className="relative">
                 <input
@@ -1748,9 +1750,9 @@ export function WithdrawModal({
                     setErrorMessage(null);
                   }}
                   placeholder="Enter or paste Solana address"
-                  className="w-full h-[52px] pl-4 pr-20 bg-black/[0.04] dark:bg-[#202327] border-0 rounded-[14px] text-[16px] font-mono focus:outline-none focus:ring-0 focus:border-[#9747FF] placeholder:font-sans placeholder:text-gray-400 transition-colors"
+                  className={cn(LINE_INPUT, 'pr-20 font-mono placeholder:font-sans')}
                 />
-                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
                   {destinationAddress ? (
                     <button
                       type="button"

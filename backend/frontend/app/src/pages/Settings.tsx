@@ -35,8 +35,8 @@ import { AppSidebar } from '@/components/layout/Rail';
 import { ActionScreen, ErrorLine, MenuRow, ResultView } from '@/components/booking/BookingScreen';
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 
-const FIELD = 'h-[52px] text-[16px]';
-const LABEL = 'block text-[13px] text-gray-500 dark:text-[#71767b]';
+const FIELD = 'h-[44px] text-[16px]';
+const LABEL = 'block text-[14px] font-medium text-gray-500 dark:text-[#71767b]';
 const LIST = 'flex flex-col gap-1';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
