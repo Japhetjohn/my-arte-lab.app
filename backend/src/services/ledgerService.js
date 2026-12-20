@@ -655,7 +655,9 @@ class LedgerService {
     const lockedDeposit = await SolanaDeposit.findOneAndUpdate(
       {
         _id: solanaDeposit._id,
-        isCredited: false
+        isCredited: false,
+        // Arrivals matched to a payout or a top-up are never credited as deposits.
+        status: { $nin: ['internal', 'onramp', 'failed'] }
       },
       {
         $set: {

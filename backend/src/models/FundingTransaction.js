@@ -143,6 +143,11 @@ const fundingTransactionSchema = new mongoose.Schema({
     type: Date
   },
 
+  // On-chain hash of the USDC delivery into the user's wallet, once matched (prevents counting it twice)
+  deliveryHash: {
+    type: String
+  },
+
   // Complete audit trail of verified Switch webhook events for this transaction
   webhookEvents: [
     {

@@ -1,8 +1,9 @@
-import { useRef, useState, type CSSProperties, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react';
 import { ArrowLeft2, ArrowRight2 } from 'iconsax-reactjs';
 import { getImageUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
 import { ImageViewer } from './ImageViewer';
+import { isVideoUrl, posterOf } from '@/lib/media';
 
 /**
  * Creatives' work is shown at its own shape, never cropped. The frame takes the photo's real
@@ -15,13 +16,64 @@ const frameStyle = (ratio: number | null): CSSProperties | undefined =>
   ratio ? { aspectRatio: String(ratio), width: `min(100%, calc(${MAX_HEIGHT} * ${ratio}))` } : undefined;
 // Shapes already seen, so a post shown again (e.g. Back to the feed) opens at its size at once.
 const knownRatios = new Map<string, number>();
+// (videos record their shape here too, once their metadata loads)
 const ratioOf = (e: SyntheticEvent<HTMLImageElement>, src: string) => {
   const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
   if (!(w > 0 && h > 0)) return null;
   knownRatios.set(src, w / h);
   return w / h;
 };
-export function PostGallery({ images, alt }: { images: string[]; alt: string }) {
+/** Only one post video plays at a time. */
+let playingVideo: HTMLVideoElement | null = null;
+
+/**
+ * A post video: shows its cover frame, plays inline with the normal controls, never autoplays with sound,
+ * and pauses when scrolled out of view or when another video starts.
+ */
+function PostVideo({ src, className, onRatio }: { src: string; className?: string; onRatio?: (r: number) => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && !el.paused) el.pause();
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <video
+      ref={ref}
+      src={getImageUrl(src)}
+      poster={isVideoUrl(src) ? getImageUrl(posterOf(src)) : undefined}
+      controls
+      playsInline
+      preload="metadata"
+      controlsList="nodownload"
+      onClick={(e) => e.stopPropagation()}
+      onPlay={(e) => {
+        if (playingVideo && playingVideo !== e.currentTarget) playingVideo.pause();
+        playingVideo = e.currentTarget;
+      }}
+      onLoadedMetadata={(e) => {
+        const { videoWidth: w, videoHeight: h } = e.currentTarget;
+        if (w > 0 && h > 0) {
+          knownRatios.set(src, w / h);
+          onRatio?.(w / h);
+        }
+      }}
+      className={cn('bg-black', className)}
+      data-testid="post-video"
+    />
+  );
+}
+
+/**
+ * `videoAt` marks which items are videos when the URLs can't tell (files still on the device, in the
+ * post preview); otherwise the file extension decides.
+ */
+export function PostGallery({ images, alt, videoAt }: { images: string[]; alt: string; videoAt?: boolean[] }) {
+  const isVideo = (src: string, i: number) => (videoAt ? !!videoAt[i] : isVideoUrl(src));
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -31,8 +83,21 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
   if (count === 0) return null;
 
   const viewer = viewing !== null && (
-    <ImageViewer key={viewing} images={images} index={viewing} open onClose={() => setViewing(null)} alt={alt} />
+    <ImageViewer key={viewing} images={images} videoAt={videoAt} index={viewing} open onClose={() => setViewing(null)} alt={alt} />
   );
+
+  if (count === 1 && isVideo(images[0], 0)) {
+    return (
+      <div className="mt-3">
+        <div
+          style={frameStyle(ratio)}
+          className={cn('relative max-w-full rounded-[18px] overflow-hidden bg-black', !ratio && 'w-full aspect-video')}
+        >
+          <PostVideo src={images[0]} onRatio={setRatio} className="absolute inset-0 w-full h-full object-contain" />
+        </div>
+      </div>
+    );
+  }
 
   if (count === 1) {
     return (
@@ -89,9 +154,13 @@ export function PostGallery({ images, alt }: { images: string[]; alt: string }) 
           className="no-scrollbar flex h-full overflow-x-auto snap-x snap-mandatory overscroll-x-contain"
           style={{ scrollbarWidth: 'none' }}
           aria-roledescription="carousel"
-          aria-label={`${count} photos`}
+          aria-label={`${count} items`}
         >
-          {images.map((src, i) => (
+          {images.map((src, i) => isVideo(src, i) ? (
+            <div key={i} className="block w-full h-full shrink-0 snap-center snap-always bg-black" aria-roledescription="slide" aria-label={`Video ${i + 1} of ${count}`}>
+              <PostVideo src={src} onRatio={i === 0 ? setRatio : undefined} className="block w-full h-full object-contain" />
+            </div>
+          ) : (
             <button
               type="button"
               key={i}

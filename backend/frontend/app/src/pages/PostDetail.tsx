@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { socialService } from '@/lib/api';
 import { useSEO } from '@/hooks/useSEO';
 import { AppSidebar } from '@/components/layout/Rail';
+import { posterOf } from '@/lib/media';
 
 interface PostDetailProps {
   postId?: string;
@@ -26,7 +27,7 @@ export function PostDetail({ postId: propPostId }: PostDetailProps) {
     title: post ? `${authorName} Showcase` : 'Visual Creative Showcase',
     description: postSnippet,
     ogType: 'article',
-    ogImage: post?.images?.[0] || undefined,
+    ogImage: post?.images?.[0] ? posterOf(post.images[0]) : undefined,
     canonical: postId ? `/post/${postId}` : undefined,
   });
 

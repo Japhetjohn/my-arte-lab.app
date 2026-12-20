@@ -58,6 +58,8 @@ const switchService = require(path.join(SRC, 'services/switchService'));
 const solanaDepositService = require(path.join(SRC, 'services/solanaDepositService'));
 const solanaWithdrawalService = require(path.join(SRC, 'services/solanaWithdrawalService'));
 const notificationService = require(path.join(SRC, 'services/notificationService'));
+const Settlement = require(path.join(SRC, 'models/Settlement'));
+const settlementService = require(path.join(SRC, 'services/settlementService'));
 const verificationService = require(path.join(SRC, 'services/verificationService'));
 
 let memServer = null;
@@ -75,7 +77,7 @@ async function connect() {
     uri = memServer.getUri();
   }
   await mongoose.connect(uri, { dbName: `myartelab_financial_test_${Date.now()}` });
-  await Promise.all([WithdrawalTransaction.syncIndexes(), Transaction.syncIndexes(), WebhookEvent.syncIndexes(), User.init(), Booking.init(), FundingTransaction.init()]);
+  await Promise.all([WithdrawalTransaction.syncIndexes(), Transaction.syncIndexes(), WebhookEvent.syncIndexes(), User.init(), Booking.init(), FundingTransaction.init(), Settlement.init()]);
 }
 
 // ---------- fixtures
@@ -197,6 +199,8 @@ after(async () => {
 });
 beforeEach(async () => {
   restoreStubs();
+  // Ledger-rule tests use accounts without a real wallet; the on-chain backing check has its own tests.
+  settlementService.skipBackingCheck = true;
   const cols = await mongoose.connection.db.collections();
   await Promise.all(cols.map((c) => c.deleteMany({})));
 });
@@ -401,6 +405,51 @@ describe('Escrow release, refund and disputes', () => {
     const fresh = await Booking.findById(b._id);
     assert.equal(fresh.paymentStatus, 'paid');
     assert.equal(await Transaction.countDocuments({ user: client._id, type: 'refund' }), 0);
+  });
+});
+
+describe('Escrow must really be held before it moves', () => {
+  it('release is refused when the client escrow does not hold the amount (no payout from free balance)', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 50, escrow: 0 });
+    const b = await makeBooking({ client, creator, amount: 20, status: 'delivered', paymentStatus: 'paid' });
+    await assert.rejects(bookingService.releaseFundsWithTransaction(b._id, client._id), /not fully held in escrow/);
+    assert.equal((await wallet(creator._id)).balance, 0);
+    assert.deepEqual(await wallet(client._id), { balance: 50, legacyBalance: 50, pending: 0, escrow: 0 });
+    assert.equal(await Settlement.countDocuments({}), 0);
+    assert.equal((await Booking.findById(b._id)).fundsReleased, false);
+  });
+
+  it('manual refund is refused when the escrow is not held', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 5, escrow: 0 });
+    const b = await makeBooking({ client, creator, amount: 20, status: 'in_progress', paymentStatus: 'paid' });
+    await assert.rejects(bookingService.refundBookingWithTransaction(b._id, client._id, 'test'), /not held in escrow/);
+    assert.equal((await wallet(client._id)).balance, 5);
+    assert.equal((await Booking.findById(b._id)).paymentStatus, 'paid');
+  });
+
+  it('auto-refund returns escrow once, and never when escrow is not held', async () => {
+    const escrowMonitoringService = require(path.join(SRC, 'services/escrowMonitoringService'));
+    const creator = await makeUser({ role: 'creator' });
+    const good = await makeUser({ balance: 0, escrow: 30 });
+    const broken = await makeUser({ balance: 0, escrow: 0 });
+    const b1 = await makeBooking({ client: good, creator, amount: 30, status: 'in_progress', paymentStatus: 'paid' });
+    const b2 = await makeBooking({ client: broken, creator, amount: 30, status: 'in_progress', paymentStatus: 'paid' });
+    await escrowMonitoringService.refundBooking(b1);
+    await escrowMonitoringService.refundBooking(b1);
+    await escrowMonitoringService.refundBooking(b2);
+    assert.deepEqual(await wallet(good._id), { balance: 30, legacyBalance: 30, pending: 0, escrow: 0 });
+    assert.equal((await wallet(broken._id)).balance, 0);
+    assert.equal((await Booking.findById(b2._id)).paymentStatus, 'paid');
+    assert.equal(await Transaction.countDocuments({ user: good._id, type: 'refund' }), 1);
+  });
+
+  it('heldOnChain counts escrow, withdrawals in flight and unsent settlements', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 10, escrow: 7, pending: 2 });
+    await Settlement.create({ key: `t-${crypto.randomUUID()}`, kind: 'booking', ref: new mongoose.Types.ObjectId(), client: client._id, creator: creator._id, amount: 5, creatorAmount: 4.5, platformFee: 0.5, status: 'creator_sent', creatorTransfer: { sentAt: new Date(), amount: 4.5 } });
+    assert.equal(Number((await settlementService.heldOnChain(client._id)).toFixed(6)), 9.5);
   });
 });
 
@@ -1016,5 +1065,217 @@ describe('Posting: a client who posts becomes a creator and the post shows on th
     await assert.doesNotReject(fresh.validate(), 'converted user is valid');
     const feed = await request(app).get(`/api/services/feed?creatorId=${client._id}`);
     assert.equal(feed.body.data.posts.length, 1);
+  });
+});
+
+describe('Released escrow is paid out on-chain: creator share, then platform fee, never twice', () => {
+  const FEE = 'GhRn4Ahw1yxUEn2aQvKybRoxmTokq9ep2nB2QqfNMCLC';
+  const CREATOR_ADDR = '8'.repeat(44);
+  async function released(amount = 100) {
+    process.env.FEE_COLLECTION_WALLET = FEE;
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 0, escrow: amount });
+    await SwitchWallet.collection.insertOne({ user: client._id, switchWalletId: 'c'.repeat(24), solanaAddress: '7'.repeat(44) });
+    await SwitchWallet.collection.insertOne({ user: creator._id, switchWalletId: 'e'.repeat(24), solanaAddress: CREATOR_ADDR });
+    const b = await makeBooking({ client, creator, amount, status: 'delivered', paymentStatus: 'paid' });
+    await bookingService.releaseFundsWithTransaction(b._id, client._id);
+    return { b, client, creator, key: `booking:${b._id}` };
+  }
+  const fee = () => stub(switchService, 'getNetworkTransferFee', async () => 0.1);
+
+  it('sends 90% to the creator and 10% minus network fees to the profit wallet, once', async () => {
+    const { key } = await released(100);
+    fee();
+    const sent = [];
+    stub(switchService, 'transferFunds', async (args) => { sent.push(args); return { transaction_hash: `h${sent.length}` }; });
+    await Promise.all([settlementService.process(key), settlementService.process(key)]);
+    await settlementService.process(key);
+    await settlementService.runDue();
+    assert.deepEqual(sent.map((t) => [t.walletId, t.recipient, t.amount]), [['c'.repeat(24), CREATOR_ADDR, 90], ['c'.repeat(24), FEE, 9.8]]);
+    const s = await Settlement.findOne({ key });
+    assert.equal(s.status, 'completed');
+    assert.equal(s.creatorTransfer.hash, 'h1');
+  });
+
+  it('the release and its settlement record commit together, and a second release records nothing', async () => {
+    const { b, client } = await released(50);
+    await assert.rejects(bookingService.releaseFundsWithTransaction(b._id, client._id));
+    assert.equal(await Settlement.countDocuments({}), 1);
+  });
+
+  it('a refused transfer is retried later; an unknown outcome is never resent', async () => {
+    const { key } = await released(100);
+    fee();
+    let calls = 0;
+    stub(switchService, 'transferFunds', async () => { calls++; const e = new Error('Insufficient balance'); e.status = 400; throw e; });
+    await settlementService.process(key);
+    let s = await Settlement.findOne({ key });
+    assert.equal(s.status, 'failed');
+    assert.ok(s.nextAttemptAt > new Date());
+    await Settlement.updateOne({ key }, { $set: { nextAttemptAt: new Date(0) } });
+
+    stub(switchService, 'transferFunds', async () => { calls++; throw new Error('Switch API request timed out after 25 seconds'); });
+    await settlementService.process(key);
+    s = await Settlement.findOne({ key });
+    assert.equal(s.status, 'needs_review');
+    await Settlement.updateOne({ key }, { $set: { nextAttemptAt: new Date(0) } });
+    await settlementService.process(key);
+    await settlementService.runDue();
+    assert.equal(calls, 2);
+  });
+
+  it('a creator payout that went through is not resent when the fee transfer is refused', async () => {
+    const { key } = await released(100);
+    fee();
+    const sent = [];
+    stub(switchService, 'transferFunds', async (args) => {
+      sent.push(args.recipient);
+      if (args.recipient === FEE && sent.length === 2) { const e = new Error('busy'); e.status = 429; throw e; }
+      return { transaction_hash: 'x' };
+    });
+    await settlementService.process(key);
+    assert.equal((await Settlement.findOne({ key })).status, 'creator_sent');
+    await Settlement.updateOne({ key }, { $set: { nextAttemptAt: new Date(0) } });
+    await settlementService.process(key);
+    assert.deepEqual(sent, [CREATOR_ADDR, FEE, FEE]);
+    assert.equal((await Settlement.findOne({ key })).status, 'completed');
+  });
+
+  it('a stopped mid-send settlement is flagged, not resent', async () => {
+    const { key } = await released(100);
+    await Settlement.updateOne({ key }, { $set: { status: 'processing', lockedUntil: new Date(Date.now() - 1000) } });
+    let calls = 0;
+    stub(switchService, 'transferFunds', async () => { calls++; return {}; });
+    await settlementService.runDue();
+    assert.equal((await Settlement.findOne({ key })).status, 'needs_review');
+    assert.equal(calls, 0);
+  });
+
+  it('project releases are settled the same way', async () => {
+    process.env.FEE_COLLECTION_WALLET = FEE;
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 0, escrow: 200 });
+    const project = await Project.collection.insertOne({ title: 'P', description: 'd', clientId: client._id, selectedCreatorId: creator._id, status: 'delivered', paymentStatus: 'paid', platformCommission: 10, budget: { min: 200, max: 200, currency: 'USDC' } });
+    await Application.collection.insertOne({ projectId: project.insertedId, creatorId: creator._id, status: 'accepted', proposedBudget: { amount: 200, currency: 'USDC' } });
+    await projectService.releaseFundsWithTransaction(project.insertedId, client._id);
+    const s = await Settlement.findOne({ key: `project:${project.insertedId}` });
+    assert.ok(s, 'settlement recorded');
+    assert.equal(s.creatorAmount, 180);
+    assert.equal(s.platformFee, 20);
+  });
+});
+
+describe('Posts: up to 10 photos and videos, only files uploaded to MyArteLab', () => {
+  it('keeps order, accepts videos, caps at 10 and drops outside links', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    currentUser = await User.findById(creator._id);
+    const app = express();
+    app.use(express.json());
+    app.use('/api/services', require(path.join(SRC, 'routes/servicesRoutes')));
+    const own = (i, ext = 'jpg') => `https://app.myartelab.com/uploads/portfolio/${i}.${ext}`;
+    const media = [own(0), 'https://app.myartelab.com/uploads/videos/v.mp4', 'javascript:alert(1)', 'https://evil.test/x.jpg', ...Array.from({ length: 12 }, (_, i) => own(i + 1))];
+    const res = await request(app).post('/api/services').send({ description: 'Ten items', images: media });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const saved = (await User.findById(creator._id)).services[0].images;
+    assert.equal(saved.length, 10);
+    assert.equal(saved[0], own(0));
+    assert.equal(saved[1], 'https://app.myartelab.com/uploads/videos/v.mp4');
+    assert.ok(saved.every((u) => u.includes('/uploads/')));
+  });
+
+  it('posts cannot be rewritten through the profile update (no forged likes or media)', async () => {
+    const creator = await makeUser({ role: 'creator' });
+    currentUser = await User.findById(creator._id);
+    const app = express();
+    app.use(express.json());
+    app.use('/api/auth', require(path.join(SRC, 'routes/authRoutes')));
+    await request(app).put('/api/auth/update-profile').send({ bio: 'Hello there', services: [{ title: 'Fake', description: 'x', likesCount: 9999 }] });
+    const fresh = await User.findById(creator._id);
+    assert.equal(fresh.services.length, 0);
+  });
+});
+
+describe('Escrow and fees must be backed by real USDC; one arrival is never counted twice', () => {
+  const live = (balance) => stub(switchService, 'getWalletBalance', async () => ({ isLive: true, balance, breakdown: [{ id: 'solana:usdc', balance }] }));
+  async function client(ledger, { escrow = 0 } = {}) {
+    const u = await makeUser({ balance: ledger, escrow });
+    await SwitchWallet.collection.insertOne({ user: u._id, switchWalletId: crypto.randomBytes(12).toString('hex'), solanaAddress: crypto.randomBytes(16).toString('hex').replace(/[0OIl]/g, 'a').slice(0, 44).padEnd(44, 'b') });
+    return u;
+  }
+
+  it('a balance with no USDC behind it cannot pay for a booking, and nothing is charged', async () => {
+    settlementService.skipBackingCheck = false;
+    const creator = await makeUser({ role: 'creator' });
+    const c = await client(5000);
+    live(3);
+    const b = await makeBooking({ client: c, creator, amount: 50 });
+    await assert.rejects(bookingService.processBookingPayment(b._id, c._id), /has 3.00 USDC available/);
+    assert.equal((await wallet(c._id)).balance, 5000);
+    assert.equal((await Booking.findById(b._id)).paymentStatus, 'pending');
+  });
+
+  it('USDC already held in escrow or owed to a payout is not spendable twice on-chain', async () => {
+    settlementService.skipBackingCheck = false;
+    const creator = await makeUser({ role: 'creator' });
+    const c = await client(100, { escrow: 60 });
+    live(100);
+    const b = await makeBooking({ client: c, creator, amount: 50 });
+    await assert.rejects(bookingService.processBookingPayment(b._id, c._id), /has 40.00 USDC available/);
+    live(110);
+    await bookingService.processBookingPayment(b._id, c._id);
+    assert.equal((await Booking.findById(b._id)).paymentStatus, 'paid');
+  });
+
+  it('refuses (charging nothing) when the wallet balance cannot be confirmed', async () => {
+    settlementService.skipBackingCheck = false;
+    const creator = await makeUser({ role: 'creator' });
+    const c = await client(100);
+    stub(switchService, 'getWalletBalance', async () => ({ isLive: false, balance: 0 }));
+    const b = await makeBooking({ client: c, creator, amount: 10 });
+    await assert.rejects(bookingService.processBookingPayment(b._id, c._id), /could not confirm/);
+    assert.equal((await wallet(c._id)).balance, 100);
+  });
+
+  it('the verification fee goes to the MyArteLab wallet', async () => {
+    process.env.FEE_COLLECTION_WALLET = 'GhRn4Ahw1yxUEn2aQvKybRoxmTokq9ep2nB2QqfNMCLC';
+    const c = await client(5);
+    await verificationService.subscribe(c._id);
+    const s = await Settlement.findOne({ kind: 'verification' });
+    stub(switchService, 'getNetworkTransferFee', async () => 0.1);
+    const sent = [];
+    stub(switchService, 'transferFunds', async (a) => { sent.push([a.recipient, a.amount]); return { transaction_hash: 'v' }; });
+    await settlementService.process(s.key);
+    assert.deepEqual(sent, [['GhRn4Ahw1yxUEn2aQvKybRoxmTokq9ep2nB2QqfNMCLC', 0.9]]);
+  });
+
+  it('the payout arriving in the creator wallet is not credited again as a deposit', async () => {
+    const creator = await client(0);
+    await Settlement.create({ key: 'booking:x', kind: 'booking', ref: new mongoose.Types.ObjectId(), client: new mongoose.Types.ObjectId(), creator: creator._id, amount: 100, creatorAmount: 90, platformFee: 10 });
+    await User.updateOne({ _id: creator._id }, { $set: { 'wallet.balance': 90, balance: 90 } });
+    const r = await solanaDepositService.verifyAndCreditDeposit(creator._id, 'S'.repeat(88), { amountUsdc: 90 });
+    assert.equal(r.matched, 'internal');
+    assert.equal((await wallet(creator._id)).balance, 90);
+    const again = await solanaDepositService.verifyAndCreditDeposit(creator._id, 'S'.repeat(88), { amountUsdc: 90 });
+    assert.equal(again.credited, false);
+    assert.equal((await wallet(creator._id)).balance, 90);
+  });
+
+  it('a card/bank top-up and its on-chain delivery count once, in either order', async () => {
+    for (const order of ['completed-first', 'arrival-first']) {
+      const u = await client(0);
+      const ref = crypto.randomUUID();
+      const f = await FundingTransaction.create({ user: u._id, idempotencyKey: ref, reference: ref, country: 'NG', fiatCurrency: 'NGN', fiatAmount: 5000, channel: 'BANK', quoteRate: 1378, destinationAddress: 'D'.repeat(44), quotedUsdcAmount: 3.627485, status: 'processing' });
+      if (order === 'completed-first') await ledgerService.creditFundingDeposit(f);
+      await solanaDepositService.verifyAndCreditDeposit(u._id, order + 'T'.repeat(80), { amountUsdc: 3.627484 });
+      if (order === 'arrival-first') await ledgerService.creditFundingDeposit(await FundingTransaction.findById(f._id));
+      assert.equal((await wallet(u._id)).balance, 3.627485, order);
+    }
+  });
+
+  it('an unrelated deposit is still credited once', async () => {
+    const u = await client(0);
+    await solanaDepositService.verifyAndCreditDeposit(u._id, 'U'.repeat(88), { amountUsdc: 25 });
+    await solanaDepositService.verifyAndCreditDeposit(u._id, 'U'.repeat(88), { amountUsdc: 25 });
+    assert.equal((await wallet(u._id)).balance, 25);
   });
 });

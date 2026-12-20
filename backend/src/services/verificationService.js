@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const settlementService = require('./settlementService');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 const { ErrorHandler } = require('../utils/errorHandler');
@@ -27,6 +28,9 @@ class VerificationService {
    * Deducts $1 from wallet, creates completed transaction, updates subscription expiration.
    */
   async subscribe(userId) {
+    // The fee must be real USDC in the user's wallet; it is then sent to the MyArteLab wallet.
+    await settlementService.assertBacked(userId, VERIFICATION_PRICE);
+
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -98,7 +102,7 @@ class VerificationService {
       }
 
       // Create authoritative completed verification transaction
-      await Transaction.create([{
+      const [feeTx] = await Transaction.create([{
         transactionId: generateTransactionId(),
         user: userId,
         type: 'verification',
@@ -114,7 +118,19 @@ class VerificationService {
         }
       }], { session });
 
+      // Send the fee on-chain to the MyArteLab wallet (exactly once, after commit).
+      const settlementKey = await settlementService.record({
+        kind: 'verification',
+        ref: feeTx._id,
+        client: userId,
+        creator: userId,
+        amount: VERIFICATION_PRICE,
+        creatorAmount: 0,
+        platformFee: VERIFICATION_PRICE
+      }, session);
+
       await session.commitTransaction();
+      settlementService.kick(settlementKey);
 
       return {
         success: true,

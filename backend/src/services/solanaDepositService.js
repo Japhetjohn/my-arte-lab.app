@@ -76,7 +76,8 @@ class SolanaDepositService {
     const userName = user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'MyArteLab User';
     const wallet = await switchService.getOrCreateUserWallet(userId, userName);
 
-    const solanaAddress = wallet.solanaAddress || process.env.PLATFORM_WALLET_ADDRESS;
+    // Only the person's own wallet. Never a shared/platform address: money sent there can't be told apart.
+    const solanaAddress = wallet.solanaAddress;
     if (!solanaAddress) {
       throw new Error('No Solana deposit address available for user');
     }
@@ -115,8 +116,8 @@ class SolanaDepositService {
       throw new Error('Invalid Solana transaction signature format');
     }
 
-    const cleanRecipient = String(expectedRecipient).trim();
-    const platformAddress = (process.env.PLATFORM_WALLET_ADDRESS || '').trim();
+    const cleanRecipient = String(expectedRecipient || '').trim();
+    if (!cleanRecipient) throw new Error('No receiving wallet to check this deposit against');
 
     // 1. Query Solana RPC for parsed transaction details
     let tx;
@@ -175,9 +176,9 @@ class SolanaDepositService {
       }
 
       const postOwner = post.owner;
-      const isExpectedRecipient = 
-        postOwner === cleanRecipient || 
-        postOwner === platformAddress ||
+      // Only USDC that landed in this person's own wallet counts.
+      const isExpectedRecipient =
+        postOwner === cleanRecipient ||
         (post.accountIndex !== undefined && tx.transaction?.message?.accountKeys?.[post.accountIndex]?.pubkey === cleanRecipient);
 
       if (isExpectedRecipient) {
@@ -201,43 +202,8 @@ class SolanaDepositService {
       }
     }
 
-    // Fallback: Check parsed instructions if token balances array was not indexed
-    if (!verifiedTransfer) {
-      const instructions = tx.transaction?.message?.instructions || [];
-      const innerInstructions = (tx.meta?.innerInstructions || []).flatMap(i => i.instructions || []);
-      const allInstructions = [...instructions, ...innerInstructions];
-
-      for (const inst of allInstructions) {
-        if (inst.program === 'spl-token' && inst.parsed) {
-          const type = inst.parsed.type;
-          const info = inst.parsed.info;
-
-          if ((type === 'transfer' || type === 'transferChecked') && info) {
-            // Verify mint if transferChecked
-            if (info.mint && info.mint !== this.USDC_MINT_MAINNET) {
-              throw new Error(`Rejected deposit: Transaction transferred invalid token mint (${info.mint}). Only genuine USDC (${this.USDC_MINT_MAINNET}) is accepted.`);
-            }
-
-            const rawAmt = Number(info.tokenAmount?.amount || info.amount || 0);
-            const uiAmt = info.tokenAmount?.uiAmount !== undefined 
-              ? Number(info.tokenAmount.uiAmount)
-              : rawAmt / Math.pow(10, this.USDC_DECIMALS);
-
-            if (rawAmt > 0) {
-              verifiedTransfer = {
-                mint: info.mint || this.USDC_MINT_MAINNET,
-                recipientOwner: cleanRecipient,
-                toTokenAccount: info.destination,
-                fromAddress: info.source || info.authority,
-                rawAmount: rawAmt,
-                amountUsdc: parseFloat(uiAmt.toFixed(6))
-              };
-              break;
-            }
-          }
-        }
-      }
-    }
+    // (No fallback to raw instructions: they don't say who owns the receiving account, so any transfer
+    // between strangers could have been claimed as a deposit.)
 
     if (!verifiedTransfer) {
       // Check if another token mint was transferred instead of USDC
@@ -282,6 +248,9 @@ class SolanaDepositService {
 
     // 1. Check idempotency: Has this transaction signature already been processed?
     const existingDeposit = await SolanaDeposit.findOne({ signature: cleanSig });
+    if (existingDeposit && ['internal', 'onramp'].includes(existingDeposit.status)) {
+      return { success: true, credited: false, alreadyCredited: true, matched: existingDeposit.status, message: 'Already counted', data: { signature: cleanSig, amountUsdc: existingDeposit.amountUsdc } };
+    }
     if (existingDeposit && existingDeposit.isCredited) {
       const user = await User.findById(userId).select('wallet balance');
       return {
@@ -305,7 +274,10 @@ class SolanaDepositService {
     }
 
     const switchWallet = await SwitchWallet.findOne({ user: userId });
-    const expectedRecipient = switchWallet?.solanaAddress || process.env.PLATFORM_WALLET_ADDRESS;
+    const expectedRecipient = switchWallet?.solanaAddress;
+    if (!expectedRecipient) {
+      throw new Error('This account has no wallet to receive deposits yet');
+    }
 
     // 3. Perform verification: live on-chain or sandbox mock
     let verified;
@@ -320,7 +292,7 @@ class SolanaDepositService {
       if (mockData.network && mockData.network !== 'mainnet-beta' && mockData.network !== 'sandbox') {
         throw new Error(`Rejected deposit: Invalid network (${mockData.network}). Only Solana mainnet is accepted.`);
       }
-      if (mockData.toAddress && mockData.toAddress !== expectedRecipient && mockData.toAddress !== process.env.PLATFORM_WALLET_ADDRESS) {
+      if (mockData.toAddress && mockData.toAddress !== expectedRecipient) {
         throw new Error(`Transaction transferred funds to ${mockData.toAddress}, which does not match user receiving address ${expectedRecipient}`);
       }
       if (mockData.unconfirmed) {
@@ -349,7 +321,31 @@ class SolanaDepositService {
       throw new Error('Failed to verify positive USDC transfer amount on Solana');
     }
 
-    // 4. Create or update SolanaDeposit record
+    // 4. Match the arrival to what caused it, so the same USDC is never counted twice:
+    //    a booking payout we sent (already credited at release), or a card/bank top-up (credited once,
+    //    by its top-up record). Only anything else is a new deposit.
+    if (!existingDeposit) {
+      const origin = await this.matchArrival(userId, verified.amountUsdc, verified.fromAddress, cleanSig);
+      if (origin) {
+        try {
+          await SolanaDeposit.create({
+            user: userId, signature: cleanSig, slot: verified.slot, blockTime: verified.blockTime,
+            amountUsdc: verified.amountUsdc, rawAmount: verified.rawAmount, mint: verified.mint,
+            fromAddress: verified.fromAddress, toAddress: verified.toAddress, network: verified.network || this.DEFAULT_NETWORK,
+            confirmationStatus: verified.confirmationStatus || 'finalized', status: origin.kind, isCredited: false,
+            matchedTo: origin.ref
+          });
+        } catch (e) {
+          if (e.code !== 11000) throw e;
+        }
+        if (origin.kind === 'onramp' && origin.funding) {
+          await ledgerService.creditFundingDeposit(origin.funding).catch((err) => console.error('[SolanaDeposit] top-up credit:', err.message));
+        }
+        return { success: true, credited: false, matched: origin.kind, message: 'Already counted', data: { signature: cleanSig, amountUsdc: verified.amountUsdc } };
+      }
+    }
+
+    // 5. Create or update SolanaDeposit record
     let depositDoc = existingDeposit;
     if (!depositDoc) {
       try {
@@ -407,6 +403,45 @@ class SolanaDepositService {
         ledgerTransactionId: creditResult.ledgerTx?.transactionId
       }
     };
+  }
+
+  /**
+   * Finds what an arrival in this person's wallet belongs to, claiming it atomically so it is matched once:
+   *   - 'internal': sent from another MyArteLab wallet, or a booking payout we sent to this creator
+   *   - 'onramp':   the delivery of one of their card/bank top-ups (same amount, within 3 days)
+   * Returns null for a genuine new deposit.
+   */
+  async matchArrival(userId, amountUsdc, fromAddress, hash) {
+    const amount = Number(amountUsdc);
+    if (fromAddress) {
+      const sender = await SwitchWallet.findOne({ solanaAddress: fromAddress, user: { $ne: userId } }).select('_id').lean();
+      if (sender) return { kind: 'internal', ref: `wallet:${sender._id}` };
+    }
+    const Settlement = require('../models/Settlement');
+    const since2d = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    const payout = await Settlement.findOneAndUpdate(
+      { creator: userId, creatorAmount: { $gte: amount - 0.000002, $lte: amount + 0.000002 }, arrivalHash: { $exists: false }, createdAt: { $gte: since2d } },
+      { $set: { arrivalHash: hash } },
+      { sort: { createdAt: 1 }, new: true }
+    );
+    if (payout) return { kind: 'internal', ref: payout.key };
+
+    const FundingTransaction = require('../models/FundingTransaction');
+    const since3d = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    const tolerance = Math.max(0.05, amount * 0.03);
+    const funding = await FundingTransaction.findOneAndUpdate(
+      {
+        user: userId,
+        deliveryHash: { $exists: false },
+        status: { $nin: ['failed', 'expired', 'reversed'] },
+        createdAt: { $gte: since3d },
+        quotedUsdcAmount: { $gte: amount - tolerance, $lte: amount + tolerance }
+      },
+      { $set: { deliveryHash: hash } },
+      { sort: { createdAt: 1 }, new: true }
+    );
+    if (funding) return { kind: 'onramp', ref: `funding:${funding.reference}`, funding };
+    return null;
   }
 
   /**

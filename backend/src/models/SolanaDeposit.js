@@ -89,7 +89,9 @@ const solanaDepositSchema = new mongoose.Schema({
   // Deposit state machine
   status: {
     type: String,
-    enum: ['pending', 'confirmed', 'failed', 'credited'],
+    // internal: a transfer between MyArteLab wallets (e.g. a booking payout), already counted at release
+    // onramp: the delivery of a card/bank top-up, counted once by its top-up record
+    enum: ['pending', 'confirmed', 'failed', 'credited', 'internal', 'onramp'],
     default: 'pending',
     index: true
   },
@@ -113,6 +115,11 @@ const solanaDepositSchema = new mongoose.Schema({
   // Verification metadata from Solana RPC
   verificationDetails: {
     type: mongoose.Schema.Types.Mixed
+  },
+
+  // What this arrival was matched to (internal payout or top-up), when it is not a new deposit
+  matchedTo: {
+    type: String
   },
 
   // Failure rationale if rejected

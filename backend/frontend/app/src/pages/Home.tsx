@@ -12,6 +12,7 @@ import { PostOpportunityModal } from '@/components/opportunities/PostOpportunity
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
 import { socialService } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { getAvatarUrl } from '@/lib/imageUrl';
 import { AppSidebar } from '@/components/layout/Rail';
 
 // Kept while a post is open, so Back lands on the same place in the feed (like X).
@@ -59,6 +60,14 @@ export function Home() {
   const [newPostsCount, setNewPostsCount] = useState(0);
   const [pendingNewPosts, setPendingNewPosts] = useState<FeedPost[]>([]);
   const latestPostDateRef = useRef<string | null>(null);
+  // The feed is ranked, so the newest post is not always first: track the newest time across what is shown.
+  const markNewest = (list: FeedPost[]) => {
+    const times = list.map((p) => new Date(p.createdAt).getTime()).filter((t) => !isNaN(t));
+    const newest = Math.max(times.length ? Math.max(...times) : 0, latestPostDateRef.current ? new Date(latestPostDateRef.current).getTime() : 0);
+    latestPostDateRef.current = new Date(newest || Date.now()).toISOString();
+  };
+  const postsRef = useRef<FeedPost[]>([]);
+  postsRef.current = posts;
 
   // Fetch feed posts with deduplication
   const loadFeed = useCallback(
@@ -101,9 +110,8 @@ export function Home() {
           setPage(2);
           setNewPostsCount(0);
           setPendingNewPosts([]);
-          if (fetchedPosts.length > 0) {
-            latestPostDateRef.current = new Date(fetchedPosts[0].createdAt).toISOString();
-          }
+          latestPostDateRef.current = null;
+          markNewest(fetchedPosts);
         } else {
           // Deduplicate by stable ID
           setPosts((prev) => {
@@ -130,29 +138,38 @@ export function Home() {
     [activeTab, page, posts.length]
   );
 
-  // Background check for newly published posts (Part 6.3)
+  // New posts, the way X does it: check quietly in the background (and when the app comes back to the
+  // front), then show a pill with who posted. Tapping it puts the posts at the top; nothing reloads.
   useEffect(() => {
-    if (!latestPostDateRef.current) return;
-
-    const interval = setInterval(async () => {
+    let busy = false;
+    const check = async () => {
+      if (busy || !latestPostDateRef.current || document.hidden) return;
+      busy = true;
       try {
-        if (!latestPostDateRef.current) return;
         const res = await socialService.checkNewPosts(latestPostDateRef.current);
-        const count = res.data?.data?.newPostsCount || 0;
-        const incoming = res.data?.data?.newPosts || [];
-        if (count > 0) {
-          setNewPostsCount(count);
-          setPendingNewPosts(incoming);
+        const incoming: FeedPost[] = res.data?.data?.newPosts || [];
+        const shown = new Set(postsRef.current.map((p) => p._id));
+        const fresh = incoming.filter((p) => !shown.has(p._id));
+        if (fresh.length > 0) {
+          setPendingNewPosts(fresh);
+          setNewPostsCount(Math.max(fresh.length, (res.data?.data?.newPostsCount || 0) - (incoming.length - fresh.length)));
         }
       } catch {
-        // Silent background check
+        // Quiet background check; the next one will try again.
+      } finally {
+        busy = false;
       }
-    }, 45000); // Check every 45s
-
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(check, 30000);
+    const onVisible = () => !document.hidden && check();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
-  // Insert new posts smoothly when user clicks the banner
+  // Tapping the pill: new posts go on top at once and the feed scrolls up to them.
   const handleLoadNewPosts = () => {
     if (pendingNewPosts.length > 0) {
       setPosts((prev) => {
@@ -160,9 +177,8 @@ export function Home() {
         const additions = pendingNewPosts.filter((p) => !existingIds.has(p._id));
         return [...additions, ...prev];
       });
-      if (pendingNewPosts[0]?.createdAt) {
-        latestPostDateRef.current = new Date(pendingNewPosts[0].createdAt).toISOString();
-      }
+      markNewest(pendingNewPosts);
+      if (newPostsCount > pendingNewPosts.length) loadFeed(true);
     } else {
       loadFeed(true);
     }
@@ -192,7 +208,7 @@ export function Home() {
   useEffect(() => {
     feedSnapshot = null;
     if (restored) {
-      if (restored.posts.length > 0) latestPostDateRef.current = new Date(restored.posts[0].createdAt).toISOString();
+      markNewest(restored.posts);
       requestAnimationFrame(() => window.scrollTo(0, restored.scrollY));
       return;
     }
@@ -325,9 +341,12 @@ export function Home() {
   };
 
   const handlePostCreated = (newPost: FeedPost) => {
-    setPosts((prev) => [newPost, ...prev]);
+    // Your own post shows at the top right away, like on X.
+    setPosts((prev) => [newPost, ...prev.filter((p) => p._id !== newPost._id)]);
     setIsMobileComposerOpen(false);
-    latestPostDateRef.current = new Date().toISOString();
+    // (the "seen up to" time is left alone: posts others made while this one uploaded must still show up)
+    setPendingNewPosts((prev) => prev.filter((p) => p._id !== newPost._id));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Load the next page on its own when the end of the feed comes into view.
@@ -372,10 +391,19 @@ export function Home() {
               <button
                 type="button"
                 onClick={handleLoadNewPosts}
-                className="h-[40px] px-4 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold shadow-lg shadow-purple-500/25 inline-flex items-center gap-1.5 cursor-pointer"
+                data-testid="new-posts-pill"
+                className="h-[40px] pl-3 pr-4 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-[15px] font-semibold shadow-lg shadow-purple-500/25 inline-flex items-center gap-2 cursor-pointer"
               >
                 <ArrowUp className="w-4 h-4" />
-                {newPostsCount} new {newPostsCount === 1 ? 'post' : 'posts'}
+                <span className="flex -space-x-2" aria-hidden="true">
+                  {[...new Map(pendingNewPosts.map((p) => [p.creator._id, p.creator])).values()].slice(0, 3).map((c) => (
+                    <span key={c._id} className="w-6 h-6 rounded-full ring-2 ring-[#9747FF] overflow-hidden bg-purple-200 text-[#9747FF] text-[11px] font-bold flex items-center justify-center">
+                      {c.avatar ? <img src={getAvatarUrl(c.avatar)} alt="" className="w-full h-full object-cover" /> : (c.name || '?').charAt(0).toUpperCase()}
+                    </span>
+                  ))}
+                </span>
+                posted
+                <span className="sr-only">{newPostsCount} new {newPostsCount === 1 ? 'post' : 'posts'}</span>
               </button>
             </div>
           )}

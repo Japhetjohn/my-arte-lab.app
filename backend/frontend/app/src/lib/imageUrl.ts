@@ -30,8 +30,8 @@ export function getImageUrl(url: string | undefined | null): string {
     }
   }
 
-  // Already an absolute URL (external or correct production URL)
-  if (url.startsWith('http://') || url.startsWith('https://')) {
+  // Already an absolute URL (external or correct production URL), or a file still on this device (preview)
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
     return url;
   }
 

@@ -416,7 +416,8 @@ exports.resetPassword = catchAsync(async (req, res, next) => {
 });
 
 exports.updateProfile = catchAsync(async (req, res, next) => {
-  const allowedFields = ['firstName', 'lastName', 'bio', 'location', 'countryCode', 'country', 'skills', 'avatar', 'coverImage', 'phoneNumber', 'phoneNumberVisible', 'category', 'portfolio', 'services', 'profileVisibility', 'privacy'];
+  // Posts (services) are only changed through the posts API, so likes, views and media can't be forged here.
+  const allowedFields = ['firstName', 'lastName', 'bio', 'location', 'countryCode', 'country', 'skills', 'avatar', 'coverImage', 'phoneNumber', 'phoneNumberVisible', 'category', 'portfolio', 'profileVisibility', 'privacy'];
   const updates = {};
 
   Object.keys(req.body).forEach(key => {

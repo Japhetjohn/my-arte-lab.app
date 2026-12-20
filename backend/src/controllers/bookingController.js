@@ -905,7 +905,8 @@ exports.refundBooking = catchAsync(async (req, res, next) => {
   // Strict authorization: verify authenticated user's session role/email, never client-sent email
   const ADMIN_EMAILS = (ADMIN_CONFIG.NOTIFICATION_EMAILS || []).map(e => e.toLowerCase());
   const userEmail = req.user?.email ? req.user.email.toLowerCase() : '';
-  const isAdmin = req.user?.role === 'admin' || (userEmail && ADMIN_EMAILS.includes(userEmail));
+  // The admin email only counts once it has been verified (no one can claim it by signing up with it).
+  const isAdmin = req.user?.role === 'admin' || (userEmail && req.user?.isEmailVerified === true && ADMIN_EMAILS.includes(userEmail));
   
   if (!isAdmin) {
     return next(new ErrorHandler('Unauthorized - Admin access required to process refunds', 403));

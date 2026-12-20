@@ -1,5 +1,12 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
+// Native bcrypt hashes on background threads (the server keeps answering other requests while a password
+// is checked). Same hash format as bcryptjs, so existing passwords keep working; bcryptjs is the fallback.
+let bcrypt;
+try {
+  bcrypt = require('bcrypt');
+} catch {
+  bcrypt = require('bcryptjs');
+}
 const { SECURITY, USER_ROLES, CREATOR_CATEGORIES, normalizeCategory } = require('../utils/constants');
 const { formatLocation } = require('../utils/formatters');
 
@@ -170,15 +177,14 @@ const userSchema = new mongoose.Schema({
       required: true,
       trim: true
     },
-    images: [{
-      type: String,
+    // Photos and videos (.mp4) in display order.
+    images: {
+      type: [String],
       validate: {
-        validator: function (v) {
-          return this.images.length <= 5;
-        },
-        message: 'Maximum 5 images allowed per service'
+        validator: (v) => !v || v.length <= 10,
+        message: 'A post can have up to 10 photos and videos'
       }
-    }],
+    },
     directLink: {
       type: String,
       trim: true,

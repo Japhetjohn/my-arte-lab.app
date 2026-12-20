@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { Gallery, Link21 } from 'iconsax-reactjs';
+import { Edit2, Eye, Gallery, Link21 } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
 import { ImageUploader, type ImageUploadItem } from './ImageUploader';
 import { ImageUploadDrawer } from './ImageUploadDrawer';
+import { PostPreview } from './PostPreview';
 import { uploadService, socialService } from '@/lib/api';
+import { MAX_POST_MEDIA, MAX_PHOTO_MB, isVideoFile, shrinkPhoto, inBatches } from '@/lib/media';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn } from '@/lib/utils';
@@ -25,10 +27,13 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
   const [directLink, setDirectLink] = useState('');
   const [showDirectLink, setShowDirectLink] = useState(false);
   const [images, setImages] = useState<ImageUploadItem[]>([]);
+  const [stage, setStage] = useState<'upload' | 'video' | null>(null);
+  const [progress, setProgress] = useState(0);
   const [showInlineUploader, setShowInlineUploader] = useState(false);
   const [showMobileDrawer, setShowMobileDrawer] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [previewing, setPreviewing] = useState(false);
 
   // If requested to auto-open image uploader (e.g. from Artwork shortcut button)
   useEffect(() => {
@@ -103,18 +108,30 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
       setError('');
       setIsSubmitting(true);
 
-      // Upload any local File instances first via uploadService
-      const uploadedImageUrls: string[] = [];
-      for (const item of images) {
-        if (item.file) {
-          const res = await uploadService.uploadImage(item.file);
-          if (res.data?.data?.url) {
-            uploadedImageUrls.push(res.data.data.url);
-          }
-        } else if (item.url) {
-          uploadedImageUrls.push(item.url);
-        }
-      }
+      // Upload what's new: photos are shrunk on the phone first, three go up at a time; videos go one by one
+      // (the server converts each to a small MP4). Progress shows on the Post button.
+      const totalBytes = images.reduce((sum, item) => sum + (item.file?.size || 0), 0) || 1;
+      const sent = new Map<string, number>();
+      const report = () => setProgress(Math.min(99, Math.round(([...sent.values()].reduce((a, b) => a + b, 0) * 100) / totalBytes)));
+      const uploadOne = async (item: ImageUploadItem): Promise<string | null> => {
+        if (!item.file) return item.url || null;
+        const isVideo = item.isVideo || isVideoFile(item.file);
+        if (isVideo) setStage('video');
+        const file = isVideo ? item.file : await shrinkPhoto(item.file);
+        const onProgress = (pct: number) => {
+          sent.set(item.id, (item.file!.size * pct) / 100);
+          report();
+        };
+        const res = isVideo ? await uploadService.uploadVideo(file, onProgress) : await uploadService.uploadImage(file, onProgress);
+        return res.data?.data?.url || null;
+      };
+      const photos = images.filter((item) => !(item.isVideo || (item.file && isVideoFile(item.file))));
+      const videos = images.filter((item) => !photos.includes(item));
+      const urls = new Map<string, string | null>();
+      setStage('upload');
+      await inBatches(photos, 3, async (item) => urls.set(item.id, await uploadOne(item)));
+      for (const item of videos) urls.set(item.id, await uploadOne(item));
+      const uploadedImageUrls = images.map((item) => urls.get(item.id)).filter((u): u is string => !!u);
 
       // Normalize direct link on frontend as well
       let cleanLink = directLink.trim();
@@ -138,6 +155,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
       setShowDirectLink(false);
       setImages([]);
       setShowInlineUploader(false);
+      setPreviewing(false);
 
       if (onPostCreated && createdService) {
         // Shape into feed post object
@@ -166,9 +184,12 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
         onPostCreated(newFeedPost);
       }
     } catch (err) {
-      setError((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Couldn't post. Try again.");
+      const data = (err as { response?: { data?: { message?: string; error?: string } } }).response?.data;
+      setError(data?.error || data?.message || "Couldn't post. Try again.");
     } finally {
       setIsSubmitting(false);
+      setStage(null);
+      setProgress(0);
     }
   };
 
@@ -182,7 +203,20 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
       )}
     >
       <form onSubmit={handleSubmit}>
-        <div className="flex gap-3 sm:gap-4 items-start">
+        {previewing && (
+          <div className="animate-in fade-in duration-150">
+            <p className="mb-3 text-[13px] font-medium text-gray-500 dark:text-[#71767b]">Preview</p>
+            <PostPreview
+              name={user?.name || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'You'}
+              avatar={user?.avatar}
+              isVerified={!!user?.isVerified}
+              text={description}
+              link={directLink}
+              media={images.map((item) => ({ url: item.url, isVideo: item.isVideo || (item.file ? isVideoFile(item.file) : false) }))}
+            />
+          </div>
+        )}
+        <div className={cn('flex gap-3 sm:gap-4 items-start', previewing && 'hidden')}>
           {/* User Avatar */}
           <div className="w-11 h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 flex items-center justify-center shrink-0">
             {user?.avatar ? (
@@ -233,30 +267,30 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
         </div>
 
         {/* Desktop Inline Image Uploader - Matches Reference Image 1 */}
-        {!isMobile && showInlineUploader && (
+        {!previewing && !isMobile && showInlineUploader && (
           <div className="mt-4 animate-in fade-in duration-200">
             <ImageUploader
               images={images}
               onImagesChange={setImages}
-              maxImages={5}
-              maxSizeMB={20}
+              maxImages={MAX_POST_MEDIA}
+              maxSizeMB={MAX_PHOTO_MB}
             />
           </div>
         )}
 
         {/* Attached thumbnail preview chips if inline uploader is collapsed on desktop */}
-        {!isMobile && !showInlineUploader && images.length > 0 && (
+        {!previewing && !isMobile && !showInlineUploader && images.length > 0 && (
           <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1">
             {images.map((item) => (
               <div
                 key={item.id}
                 className="relative w-14 h-14 rounded-[12px] overflow-hidden shrink-0 group"
               >
-                <img
-                  src={item.url}
-                  alt="Thumbnail"
-                  className="w-full h-full object-cover"
-                />
+                {item.isVideo ? (
+                  <video src={item.url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                ) : (
+                  <img src={item.url} alt="Thumbnail" className="w-full h-full object-cover" />
+                )}
               </div>
             ))}
             <button
@@ -264,7 +298,7 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               onClick={() => setShowInlineUploader(true)}
               className="text-xs text-[#9747FF] hover:underline font-medium px-2 py-1"
             >
-              Edit photos ({images.length})
+              Edit ({images.length})
             </button>
           </div>
         )}
@@ -278,6 +312,16 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
         <div className="flex items-center justify-between mt-4">
           {/* Left Media Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
+            {previewing ? (
+              <button
+                type="button"
+                onClick={() => setPreviewing(false)}
+                className="h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                <Edit2 size={20} color="currentColor" variant="Linear" />
+                Edit
+              </button>
+            ) : (<>
             <button
               type="button"
               onClick={handleOpenImageUploader}
@@ -285,10 +329,10 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
                 'h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full text-[15px] font-medium transition-colors cursor-pointer',
                 images.length > 0 ? 'bg-purple-50 dark:bg-purple-950/50 text-[#9747FF]' : 'text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/10'
               )}
-              aria-label="Add photos"
+              aria-label="Add photos or videos"
             >
               <Gallery size={22} color="currentColor" variant="Linear" />
-              {images.length > 0 && <span>{images.length}/5</span>}
+              {images.length > 0 && <span>{images.length}/{MAX_POST_MEDIA}</span>}
             </button>
 
             <button
@@ -302,6 +346,22 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
             >
               <Link21 size={22} color="currentColor" variant="Linear" />
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setShowInlineUploader(false);
+                setPreviewing(true);
+              }}
+              disabled={!description.trim() && images.length === 0}
+              className="w-[44px] h-[44px] inline-flex items-center justify-center rounded-full text-[#111827] dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              aria-label="Preview post"
+              data-testid="preview-post"
+            >
+              <Eye size={22} color="currentColor" variant="Linear" />
+            </button>
+            </>)}
           </div>
 
           {/* Right: Character Limit Progress Ring & Publish Button */}
@@ -362,7 +422,15 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
               disabled={isSubmitting || isOverLimit || !description.trim()}
               className="h-[44px] px-6 rounded-full bg-[#9747FF] hover:bg-[#8534f0] text-white text-[16px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isSubmitting ? <Spinner size="sm" variant="white" /> : 'Post'}
+              {isSubmitting ? (
+                stage && progress > 0 && progress < 99 ? (
+                  <span className="tabular-nums">{progress}%</span>
+                ) : stage === 'video' ? (
+                  <span className="inline-flex items-center gap-2"><Spinner size="sm" variant="white" />Processing</span>
+                ) : (
+                  <Spinner size="sm" variant="white" />
+                )
+              ) : 'Post'}
             </button>
           </div>
         </div>
@@ -375,8 +443,8 @@ export function PostComposer({ onPostCreated, className, autoOpenImageUploader }
           onClose={() => setShowMobileDrawer(false)}
           images={images}
           onImagesChange={setImages}
-          maxImages={5}
-          maxSizeMB={20}
+          maxImages={MAX_POST_MEDIA}
+          maxSizeMB={MAX_PHOTO_MB}
         />
       )}
     </div>

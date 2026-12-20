@@ -282,7 +282,9 @@ export function Messages() {
         })
         .catch(() => {});
     }
-    const t = setInterval(() => fetchMessages(selected), 10000);
+    const t = setInterval(() => {
+      if (!document.hidden) fetchMessages(selected);
+    }, 10000);
     return () => clearInterval(t);
   }, [selected, fetchMessages]);
 

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft2, ArrowRight2 } from 'iconsax-reactjs';
 import { X } from 'lucide-react';
 import { getImageUrl } from '@/lib/imageUrl';
+import { isVideoUrl, posterOf } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
 /*
@@ -23,8 +24,10 @@ export function ImageViewer({
   open,
   onClose,
   alt,
+  videoAt,
 }: {
   images: string[];
+  videoAt?: boolean[];
   index: number;
   open: boolean;
   onClose: () => void;
@@ -229,7 +232,21 @@ export function ImageViewer({
         >
           {images.map((src, i) => (
             <div key={i} className="w-full h-full shrink-0 snap-center snap-always flex items-center justify-center overflow-hidden">
-              {i === index ? (
+              {(videoAt ? videoAt[i] : isVideoUrl(src)) ? (
+                i === index ? (
+                  <video
+                    src={getImageUrl(src)}
+                    poster={isVideoUrl(src) ? getImageUrl(posterOf(src)) : undefined}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="max-w-full max-h-full"
+                    data-testid="viewer-video"
+                  />
+                ) : (
+                  isVideoUrl(src) ? <img src={getImageUrl(posterOf(src))} alt="" draggable={false} className="max-w-full max-h-full object-contain select-none" loading="lazy" /> : <div className="w-full h-full bg-black" />
+                )
+              ) : i === index ? (
                 <div
                   ref={stageRef}
                   className="w-full h-full flex items-center justify-center"

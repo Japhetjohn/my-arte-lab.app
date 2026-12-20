@@ -190,7 +190,7 @@ router.get('/reconcile', protect, catchAsync(async (req, res) => {
     }
   }
 
-  const feeRecipient = process.env.FEE_COLLECTION_WALLET || process.env.PLATFORM_WALLET_ADDRESS;
+  const feeRecipient = process.env.FEE_COLLECTION_WALLET;
 
   res.json({
     success: true,
@@ -445,7 +445,7 @@ router.post('/quote', protect, catchAsync(async (req, res) => {
 
   const cleanCurrency = req.body.currency ? String(req.body.currency).trim().toUpperCase() : getDefaultCurrency(cleanCountry);
 
-  const devFeeRecipient = process.env.FEE_COLLECTION_WALLET || process.env.PLATFORM_WALLET_ADDRESS;
+  const devFeeRecipient = process.env.FEE_COLLECTION_WALLET;
   try {
     const quote = await switchService.getOnrampQuote({
       amount: Number(amount),
@@ -531,13 +531,14 @@ router.post('/withdraw/quote', protect, catchAsync(async (req, res) => {
         asset: targetAsset
       });
 
-      const liveBal = Number(sourceAssetInfo.balance);
+      // Escrow, withdrawals in flight and unsent settlements also sit in this wallet; they are not spendable.
+      const liveBal = Number(sourceAssetInfo.balance) - (await require('../services/settlementService').heldOnChain(req.user._id));
       if (typeof liveBal === 'number' && !isNaN(liveBal)) {
         const maxSpendable = Math.max(0, Math.floor((liveBal - networkTransferFee) * 100) / 100);
         if (numAmount > maxSpendable || (numAmount + networkTransferFee > liveBal)) {
           return res.status(400).json({
             success: false,
-            error: `Insufficient Solana USDC balance on Switch to cover withdrawal and network transfer fee. Switch requires ~$${networkTransferFee.toFixed(2)} USDC for Solana network transfer fees. Your maximum spendable withdrawal amount is $${maxSpendable.toFixed(2)} USDC.`
+            error: (await require('../services/settlementService').arrivingNote(req.user._id)) + `Insufficient Solana USDC balance on Switch to cover withdrawal and network transfer fee. Switch requires ~$${networkTransferFee.toFixed(2)} USDC for Solana network transfer fees. Your maximum spendable withdrawal amount is $${maxSpendable.toFixed(2)} USDC.`
           });
         }
       }
@@ -546,7 +547,7 @@ router.post('/withdraw/quote', protect, catchAsync(async (req, res) => {
     }
   }
 
-  const devFeeRecipient = process.env.FEE_COLLECTION_WALLET || process.env.PLATFORM_WALLET_ADDRESS;
+  const devFeeRecipient = process.env.FEE_COLLECTION_WALLET;
   try {
     const quote = await switchService.getOfframpQuote({
       amount: numAmount,
@@ -763,7 +764,7 @@ router.post('/fund/initiate', protect, catchAsync(async (req, res) => {
     });
   }
 
-  const devFeeRecipient = process.env.FEE_COLLECTION_WALLET || process.env.PLATFORM_WALLET_ADDRESS;
+  const devFeeRecipient = process.env.FEE_COLLECTION_WALLET;
 
   // 2. Fetch fresh quote from Switch to verify live rate & corridor limits
   const quote = await switchService.getOnrampQuote({
@@ -1631,7 +1632,7 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
     try {
       const switchBalanceInfo = await switchService.getWalletBalance(switchWallet.switchWalletId);
       if (switchBalanceInfo?.isLive && typeof switchBalanceInfo.balance === 'number') {
-        const liveBal = switchBalanceInfo.balance;
+        const liveBal = switchBalanceInfo.balance - (await require('../services/settlementService').heldOnChain(req.user._id));
         networkTransferFee = await switchService.getNetworkTransferFee({
           walletId: switchWallet.switchWalletId,
           amount: numAmount,
@@ -1642,7 +1643,7 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
         if (numAmount > maxSpendable || (numAmount + networkTransferFee > liveBal)) {
           return res.status(400).json({
             success: false,
-            error: `Insufficient wallet balance on Switch to cover transfer and network fee. Switch requires about ${networkTransferFee.toFixed(2)} USDC for network transfer fees. Your maximum withdrawal from this wallet is ${maxSpendable.toFixed(2)} USDC.`
+            error: (await require('../services/settlementService').arrivingNote(req.user._id)) + `Insufficient wallet balance on Switch to cover transfer and network fee. Switch requires about ${networkTransferFee.toFixed(2)} USDC for network transfer fees. Your maximum withdrawal from this wallet is ${maxSpendable.toFixed(2)} USDC.`
           });
         }
       }
@@ -1731,63 +1732,10 @@ router.get('/withdraw/solana/:reference', protect, catchAsync(async (req, res) =
  * @desc    Atomic internal wallet-to-wallet transfer between MyArteLab users
  * @access  Private
  */
-router.post('/transfer', protect, catchAsync(async (req, res) => {
-  const { recipient, amount, note, idempotencyKey } = req.body;
-
-  const numAmount = parseFloat(Number(amount).toFixed(6));
-  if (isNaN(numAmount) || numAmount <= 0) {
-    return res.status(400).json({
-      success: false,
-      error: 'Please provide a valid transfer amount greater than 0 USDC'
-    });
-  }
-
-  const cleanRecipient = String(recipient || '').trim();
-  if (!cleanRecipient) {
-    return res.status(400).json({
-      success: false,
-      error: 'Recipient is required (email, username, or user ID)'
-    });
-  }
-
-  let recipientUser = null;
-  if (/^[a-f0-9]{24}$/i.test(cleanRecipient)) {
-    recipientUser = await User.findById(cleanRecipient);
-  }
-  if (!recipientUser && cleanRecipient.includes('@')) {
-    recipientUser = await User.findOne({ email: cleanRecipient.toLowerCase() });
-  }
-  if (!recipientUser) {
-    recipientUser = await User.findOne({ username: cleanRecipient.toLowerCase() });
-  }
-
-  if (!recipientUser) {
-    return res.status(404).json({
-      success: false,
-      error: 'Recipient user not found. Please verify the email, username, or user ID.'
-    });
-  }
-
-  if (recipientUser._id.toString() === req.user._id.toString()) {
-    return res.status(400).json({
-      success: false,
-      error: 'Cannot transfer funds to yourself'
-    });
-  }
-
-  const transferResult = await ledgerService.transferBetweenWallets({
-    senderId: req.user._id,
-    recipientId: recipientUser._id,
-    amount: numAmount,
-    note,
-    idempotencyKey
-  });
-
-  res.status(transferResult.alreadyProcessed ? 200 : 201).json({
-    success: true,
-    message: `Successfully transferred ${numAmount} USDC to ${recipientUser.name || recipientUser.email}`,
-    data: transferResult
-  });
-}));
+// Person-to-person sends are switched off: they only moved ledger balances while the USDC stayed in the
+// sender's wallet, and the app does not offer them.
+router.post('/transfer', protect, (req, res) => {
+  res.status(410).json({ success: false, error: 'Sending to another user is not available.' });
+});
 
 module.exports = router;

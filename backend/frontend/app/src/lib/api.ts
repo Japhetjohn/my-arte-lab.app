@@ -139,6 +139,19 @@ export const uploadService = {
     });
   },
 
+  /** Post video: can take a while (upload + conversion on the server), so it gets a long timeout. */
+  uploadVideo: (file: File, onProgress?: (progress: number) => void) => {
+    const formData = new FormData();
+    formData.append('video', file);
+    return api.post('/upload/video', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 10 * 60 * 1000,
+      onUploadProgress: (e) => {
+        if (onProgress && e.total) onProgress(Math.round((e.loaded * 100) / e.total));
+      },
+    });
+  },
+
   uploadMultiple: (files: File[], onProgress?: (progress: number) => void) => {
     const formData = new FormData();
     files.forEach((file) => formData.append('images', file));

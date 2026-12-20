@@ -35,9 +35,22 @@ const passwordResetLimiter = rateLimit({
   }
 });
 
+function signedInUserId(req) {
+  if (req.user?._id) return String(req.user._id);
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  try {
+    return String(require('../utils/jwtUtils').verifyToken(header.slice(7)).id || '') || null;
+  } catch {
+    return null;
+  }
+}
+
+// Per signed-in person (mobile carriers put many people behind one IP); per IP when signed out.
 const apiLimiter = rateLimit({
   windowMs: RATE_LIMITS.API.WINDOW_MS,
-  max: RATE_LIMITS.API.MAX_REQUESTS,
+  max: (req) => (signedInUserId(req) ? RATE_LIMITS.API.MAX_REQUESTS : RATE_LIMITS.API.MAX_REQUESTS * 2),
+  keyGenerator: (req) => signedInUserId(req) || req.ip,
   message: 'Too many requests from this IP, please try again later',
   standardHeaders: true,
   legacyHeaders: false,
@@ -88,7 +101,35 @@ const adminLimiter = rateLimit({
   }
 });
 
+/**
+ * Per-person limit for sensitive or heavy actions (money, uploads). Keyed by the signed-in user, so people
+ * sharing one network (office, mobile carrier) do not block each other; falls back to the IP.
+ */
+const perUserLimiter = (name, windowMs, max, error = 'Too many requests. Please wait a moment and try again.') => rateLimit({
+  windowMs,
+  max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `${name}:${signedInUserId(req) || req.ip}`,
+  handler: (req, res) => {
+    res.status(429).json({ success: false, error, retryAfter: Math.ceil(windowMs / 1000) });
+  }
+});
+
+// Money actions: paying, releasing, refunding, withdrawing, sending.
+const moneyLimiter = perUserLimiter('money', 10 * 60 * 1000, 20, 'Too many payment actions. Please wait a few minutes.');
+// Price checks and account lookups call the payment provider.
+const quoteLimiter = perUserLimiter('quote', 10 * 60 * 1000, 60, 'Too many requests. Please wait a moment.');
+// Posting, booking, applying, messaging: generous for people, tight for spam bots.
+const createLimiter = perUserLimiter('create', 60 * 60 * 1000, 60, 'You are doing that a lot. Please try again later.');
+const chatLimiter = perUserLimiter('chat', 60 * 1000, 40, 'Slow down a little.');
+
 module.exports = {
+  perUserLimiter,
+  moneyLimiter,
+  quoteLimiter,
+  createLimiter,
+  chatLimiter,
   authLimiter,
   passwordResetLimiter,
   apiLimiter,

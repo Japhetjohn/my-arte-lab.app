@@ -8,6 +8,9 @@ const walletEncryption = require('./walletEncryption');
  * Provides backend communication with Switch API (Sandbox & Production).
  * Keeps credentials on the server side and enforces safe request handling and webhook verification.
  */
+// Requests that send funds or start a payout.
+const MONEY_ENDPOINTS = ['/wallet/transfer', '/wallet/rescue', '/offramp/initiate', '/onramp/initiate', '/payment/confirm'];
+
 class SwitchService {
   constructor() {
     this.baseUrl = (process.env.SWITCH_BASE_URL || 'https://api.onswitch.xyz').replace(/\/+$/, '');
@@ -39,7 +42,7 @@ class SwitchService {
 
   /**
    * Resolves and validates developer recipient wallet address on Solana (Base58, 32-44 characters).
-   * Checks explicit param first, then FEE_COLLECTION_WALLET, then PLATFORM_WALLET_ADDRESS.
+   * Checks explicit param first, then the MyArteLab wallet (FEE_COLLECTION_WALLET).
    * @private
    * @param {string} [recipient]
   /**
@@ -50,7 +53,7 @@ class SwitchService {
    * @returns {string|undefined}
    */
   _resolveDeveloperRecipient(recipient, asset = 'solana:usdc') {
-    const raw = recipient || process.env.FEE_COLLECTION_WALLET || process.env.PLATFORM_WALLET_ADDRESS;
+    const raw = recipient || process.env.FEE_COLLECTION_WALLET;
     if (!raw) return undefined;
     const trimmed = String(raw).trim();
     const cleanAsset = String(asset || '').toLowerCase();
@@ -138,7 +141,11 @@ class SwitchService {
       return data;
     } catch (err) {
       clearTimeout(timeout);
-      if (retries > 0 && (err.cause?.code === 'UND_ERR_CONNECT_TIMEOUT' || err.code === 'UND_ERR_CONNECT_TIMEOUT' || err.name === 'TypeError')) {
+      // A request that moves money is only repeated when it never reached Switch (connection timeout).
+      // Any other network error may have happened after Switch acted on it, so repeating could send twice.
+      const neverConnected = err.cause?.code === 'UND_ERR_CONNECT_TIMEOUT' || err.code === 'UND_ERR_CONNECT_TIMEOUT';
+      const movesMoney = MONEY_ENDPOINTS.some((p) => endpoint.startsWith(p));
+      if (retries > 0 && (neverConnected || (!movesMoney && err.name === 'TypeError'))) {
         await new Promise(r => setTimeout(r, 1500));
         return this._request(endpoint, options, retries - 1);
       }
@@ -229,10 +236,8 @@ class SwitchService {
           id: sandboxId,
           name: sanitizedName,
           private_key: crypto.randomBytes(32).toString('hex'),
-          address: {
-            SOLANA: process.env.PLATFORM_WALLET_ADDRESS || 'Gy2n4pZePk1vZyx76GtNERaLSgcoQYD2MnohMxFWbtCV',
-            BASE: '0xA3B3b28d8E3ec225f555f4AB9fC3607De545Ff49'
-          },
+          // No real address in sandbox. Never fall back to a shared address: deposits there can't be told apart.
+          address: {},
           note: 'Sandbox simulated wallet (Switch API does not support wallet creation in sandbox environment)'
         };
       }
@@ -258,16 +263,7 @@ class SwitchService {
       });
       return res.data;
     } catch (err) {
-      if (err.status === 404 || err.message?.includes('Resource does not exist')) {
-        return {
-          id: walletId,
-          name: 'MyArteLab Wallet',
-          address: {
-            SOLANA: process.env.PLATFORM_WALLET_ADDRESS || 'Gy2n4pZePk1vZyx76GtNERaLSgcoQYD2MnohMxFWbtCV',
-            BASE: '0xA3B3b28d8E3ec225f555f4AB9fC3607De545Ff49'
-          }
-        };
-      }
+      // A wallet Switch doesn't know is an error, never a stand-in address.
       throw err;
     }
   }
@@ -641,7 +637,10 @@ class SwitchService {
     });
 
     const addresses = switchData.address || {};
-    const solanaAddress = addresses.SOLANA || process.env.PLATFORM_WALLET_ADDRESS || '';
+    const solanaAddress = addresses.SOLANA || '';
+    if (!solanaAddress) {
+      throw new Error('Switch did not return a Solana address for this wallet');
+    }
     const evmAddress = addresses.BASE || addresses.ETHEREUM || '';
 
     // Encrypt private key for secure storage (never expose or return it)

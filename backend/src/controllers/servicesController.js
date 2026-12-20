@@ -1,3 +1,15 @@
+// A post holds up to 10 photos and videos.
+const MAX_POST_MEDIA = 10;
+function isOwnUpload(url) {
+  if (typeof url !== 'string' || !url.trim() || url.length > 500) return false;
+  try {
+    const u = new URL(url.trim(), 'https://app.myartelab.com');
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.pathname.startsWith('/uploads/') && !u.pathname.includes('..');
+  } catch {
+    return false;
+  }
+}
+
 const mongoose = require('mongoose');
 const crypto = require('crypto');
 const User = require('../models/User');
@@ -268,7 +280,9 @@ exports.getFeed = catchAsync(async (req, res, next) => {
   // If client asked for new posts since a given timestamp (Refresh / New Post detection)
   if (since) {
     const sinceDate = new Date(since);
-    const newItems = allCandidatePosts.filter(p => new Date(p.createdAt) > sinceDate);
+    const newItems = allCandidatePosts
+      .filter(p => new Date(p.createdAt) > sinceDate)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return successResponse(res, 200, 'New posts count retrieved', {
       newPostsCount: newItems.length,
       newPosts: newItems.slice(0, 10)
@@ -828,8 +842,9 @@ exports.addService = catchAsync(async (req, res, next) => {
     ? title.trim().slice(0, 100)
     : (trimmedDesc.slice(0, 60) + (trimmedDesc.length > 60 ? '...' : ''));
 
+  // Photos and videos, in the order the creator chose. Only files uploaded to MyArteLab are accepted.
   const imageList = Array.isArray(images)
-    ? images.filter(img => typeof img === 'string' && img.trim().length > 0).slice(0, 5)
+    ? images.filter(isOwnUpload).slice(0, MAX_POST_MEDIA)
     : [];
 
   // Normalize direct link: ensure valid http(s) URL if provided
@@ -951,8 +966,8 @@ exports.uploadServiceImage = catchAsync(async (req, res, next) => {
     return next(new ErrorHandler('Service not found', 404));
   }
 
-  if (service.images.length >= 5) {
-    return next(new ErrorHandler('Maximum 5 images allowed per service', 400));
+  if (service.images.length >= MAX_POST_MEDIA) {
+    return next(new ErrorHandler('Up to 10 photos and videos allowed per service', 400));
   }
 
   const result = await uploadServiceImage(req.file.buffer);

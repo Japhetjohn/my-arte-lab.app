@@ -131,7 +131,8 @@ class WithdrawalService {
     if (switchWallet?.switchWalletId) {
       try {
         const sourceAssetInfo = await switchService.resolveWalletSourceAsset(switchWallet.switchWalletId);
-        const liveBal = Number(sourceAssetInfo.balance);
+        // Escrow, withdrawals in flight and unsent settlements also sit in this wallet; they are not spendable.
+        const liveBal = Number(sourceAssetInfo.balance) - (await require('./settlementService').heldOnChain(userId));
         if (typeof liveBal === 'number' && !isNaN(liveBal)) {
           const estimatedFee = await switchService.getNetworkTransferFee({
             walletId: switchWallet.switchWalletId,
@@ -141,7 +142,9 @@ class WithdrawalService {
 
           const maxSpendable = Math.max(0, Math.floor((liveBal - estimatedFee) * 100) / 100);
           if (numAmount > maxSpendable || (numAmount + estimatedFee > liveBal)) {
+            const arrivingNote = await require('./settlementService').arrivingNote(userId);
             const balErr = new Error(
+              arrivingNote +
               `Insufficient Solana USDC balance on Switch to cover withdrawal and network transfer fee. ` +
               `Switch requires about ${estimatedFee.toFixed(2)} USDC for Solana network transfer fees. ` +
               `Your maximum withdrawal from this wallet is ${maxSpendable.toFixed(2)} USDC.`
@@ -158,7 +161,7 @@ class WithdrawalService {
       }
     }
 
-    const devFeeRecipient = process.env.FEE_COLLECTION_WALLET || process.env.PLATFORM_WALLET_ADDRESS;
+    const devFeeRecipient = process.env.FEE_COLLECTION_WALLET;
     const quote = await switchService.getOfframpQuote({
       amount: numAmount,
       country: cleanCountry,

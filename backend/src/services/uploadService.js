@@ -31,10 +31,11 @@ const storage = multer.memoryStorage();
 const upload = multer({
   storage,
   limits: {
-    fileSize: 20 * 1024 * 1024 // 20MB limit (matches Reference Image 1 spec)
+    fileSize: 20 * 1024 * 1024, // 20MB
+    files: 1
   },
   fileFilter: (req, file, cb) => {
-    if (!file.mimetype.startsWith('image/')) {
+    if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'].includes(String(file.mimetype).toLowerCase())) {
       return cb(new Error('Only image files are allowed'), false);
     }
     cb(null, true);
@@ -109,12 +110,15 @@ const uploadImage = async (fileBuffer, options = {}) => {
   // Process and save image with Sharp
   const sharpFit = getSharpFit(fit);
   
-  await sharp(fileBuffer)
-    .resize(width, height, { 
+  // rotate() applies the phone's orientation; metadata (GPS, camera) is not copied to the output.
+  // Small photos are never blown up; covers/avatars still fill their frame.
+  await sharp(fileBuffer, { limitInputPixels: 100_000_000 })
+    .rotate()
+    .resize(width, height, {
       fit: sharpFit,
-      withoutEnlargement: false 
+      withoutEnlargement: sharpFit === 'inside'
     })
-    .jpeg({ quality, progressive: true })
+    .jpeg({ quality, progressive: true, mozjpeg: true })
     .toFile(filePath);
 
   // Return result in Cloudinary-compatible format
@@ -158,10 +162,10 @@ const uploadCover = async (fileBuffer, originalName = 'cover.jpg', req = null) =
 const uploadPortfolio = async (fileBuffer, originalName = 'portfolio.jpg', req = null) => {
   return uploadImage(fileBuffer, {
     folder: 'portfolio',
-    width: 1200,
-    height: 1200,
+    width: 1600,
+    height: 1600,
     fit: 'inside',
-    quality: 85,
+    quality: 82,
     originalName,
     req
   });
@@ -192,6 +196,7 @@ const deleteImage = async (publicId) => {
 };
 
 module.exports = {
+  getBaseUrl,
   upload,
   uploadImage,
   uploadAvatar,

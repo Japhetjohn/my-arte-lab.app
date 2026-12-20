@@ -6,13 +6,13 @@ const BOOKING_LIMITS = {
 };
 
 const PLATFORM_CONFIG = {
-  COMMISSION_RATE: parseFloat(process.env.PLATFORM_COMMISSION) || 20,
   COMMISSION_RATE: parseFloat(process.env.PLATFORM_COMMISSION) || 10,
   MINIMUM_WITHDRAWAL: parseFloat(process.env.MINIMUM_WITHDRAWAL) || 0.01,
   SUPPORTED_CURRENCIES: ['USDC', 'DAI'],
   DEFAULT_CURRENCY: 'USDC',
   DEFAULT_NETWORK: 'Solana',
-  PLATFORM_WALLET_ADDRESS: process.env.PLATFORM_WALLET_ADDRESS || '5JV7n8AyDDdgrxhk5Q1wrEdfounkxYchEMSKStLfo48h',
+  // The one MyArteLab wallet (profit). No built-in default: it must be set on the server.
+  PLATFORM_WALLET_ADDRESS: process.env.FEE_COLLECTION_WALLET || '',
   USE_TEMP_WALLETS: false // Send platform fees directly to main platform wallet
 };
 

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const settlementService = require('./settlementService');
 const Project = require('../models/Project');
 const Application = require('../models/Application');
 const User = require('../models/User');
@@ -145,6 +146,11 @@ class ProjectService {
   }
 
   async processProjectPayment(projectId, clientId) {
+    // Escrow must be real USDC in the client's wallet, not just a number in our records.
+    const accepted = await Application.findOne({ projectId, status: 'accepted' }).select('proposedBudget').lean();
+    const owner = await Project.exists({ _id: projectId, clientId, status: 'awaiting_payment' });
+    if (owner && accepted) await settlementService.assertBacked(clientId, Number(accepted.proposedBudget?.amount));
+
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -388,8 +394,10 @@ class ProjectService {
       }
 
       // Remove from client's pending balance
-      await User.findByIdAndUpdate(
-        clientId,
+      const escrowTaken = await User.findOneAndUpdate(
+        // The client's escrow must really hold this amount. Otherwise the payout would come out of
+        // money the client never put in escrow.
+        { _id: clientId, 'wallet.pendingBalance': { $gte: projectAmount - 1e-9 } },
         {
           $inc: {
             'wallet.pendingBalance': -projectAmount,
@@ -398,6 +406,9 @@ class ProjectService {
         },
         { session }
       );
+      if (!escrowTaken) {
+        throw new ErrorHandler('This payment is not fully held in escrow, so it cannot be released. Please contact support.', 409);
+      }
 
       const timestamp = Date.now().toString(36).toUpperCase();
       const random = Math.random().toString(36).substring(2, 10).toUpperCase();
@@ -441,7 +452,18 @@ class ProjectService {
         })
       ]);
 
+      const settlementKey = await settlementService.record({
+        kind: 'project',
+        ref: project._id,
+        client: clientId,
+        creator: creator._id,
+        amount: projectAmount,
+        creatorAmount,
+        platformFee
+      }, session);
+
       await session.commitTransaction();
+      settlementService.kick(settlementKey);
 
       return {
         project,

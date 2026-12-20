@@ -15,6 +15,13 @@ const catchAsync = (fn) => {
 };
 
 const sendErrorResponse = (err, res) => {
+  // Upload limits (file too big, too many files) are the person's mistake, not a server error.
+  if (err.name === 'MulterError') {
+    err.statusCode = 400;
+    err.isOperational = true;
+    if (err.code === 'LIMIT_FILE_SIZE') err.message = 'This file is too big.';
+    else if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') err.message = 'Too many files at once.';
+  }
   const statusCode = err.statusCode || err.status || 500;
   const message = err.message || 'Internal Server Error';
 

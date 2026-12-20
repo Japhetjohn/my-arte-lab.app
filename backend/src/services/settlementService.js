@@ -1,0 +1,281 @@
+const Settlement = require('../models/Settlement');
+const SwitchWallet = require('../models/SwitchWallet');
+const User = require('../models/User');
+const switchService = require('./switchService');
+
+const ASSET = 'solana:usdc';
+const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const MAX_ATTEMPTS = 8;
+const LOCK_MS = 3 * 60 * 1000;
+
+const round6Down = (n) => Math.floor(Number(n) * 1e6) / 1e6;
+const backoffMs = (attempts) => Math.min(6 * 60 * 60 * 1000, 2 * 60 * 1000 * 2 ** Math.max(0, attempts - 1));
+
+/** Switch answered with a 4xx: it refused the request, so nothing was sent and it is safe to try again later. */
+function isDefiniteRejection(err) {
+  const status = Number(err?.status || err?.statusCode);
+  return status >= 400 && status < 500;
+}
+
+function extractHash(result) {
+  const r = result || {};
+  return r.transaction_hash || r.data?.transaction_hash || r.hash || r.signature || r.txHash || null;
+}
+
+/**
+ * The one MyArteLab wallet: every profit (10% of bookings, verification fees, provider developer fees)
+ * goes here. It is never used as anyone's deposit address.
+ */
+function feeWallet() {
+  const raw = String(process.env.FEE_COLLECTION_WALLET || '').trim();
+  return SOLANA_ADDRESS.test(raw) ? raw : null;
+}
+
+function opError(message, status = 400) {
+  const err = new Error(message);
+  err.statusCode = status;
+  err.status = status;
+  err.isOperational = true;
+  return err;
+}
+
+class SettlementService {
+  constructor() {
+    this.timer = null;
+  }
+
+  /**
+   * Records the on-chain settlement owed for a release. Call inside the release transaction so the
+   * ledger move and the settlement record commit (or abort) together.
+   */
+  async record({ kind, ref, client, creator, amount, creatorAmount, platformFee }, session) {
+    const doc = {
+      key: `${kind}:${ref}`,
+      kind,
+      ref,
+      client,
+      creator,
+      amount: Number(amount),
+      creatorAmount: round6Down(creatorAmount),
+      platformFee: round6Down(platformFee)
+    };
+    await Settlement.create([doc], session ? { session } : undefined);
+    return doc.key;
+  }
+
+  /** Runs a settlement soon, outside the request (the release response does not wait for the chain). */
+  kick(key) {
+    if (process.env.NODE_ENV === 'test') return;
+    setImmediate(() => {
+      this.process(key).catch((err) => console.error(`[Settlement] ${key} failed to run:`, err.message));
+    });
+  }
+
+  /** USDC this person's wallet still owes to settlements (released or charged, not yet sent on-chain). */
+  async owedFrom(userId) {
+    const rows = await Settlement.find({ client: userId, status: { $ne: 'completed' } }).select('creatorAmount platformFee creatorTransfer feeTransfer').lean();
+    return rows.reduce((sum, r) => sum
+      + (r.creatorTransfer?.sentAt ? 0 : r.creatorAmount || 0)
+      + (r.feeTransfer?.sentAt || r.feeTransfer?.skippedReason ? 0 : r.platformFee || 0), 0);
+  }
+
+  /**
+   * USDC in this user's own wallet that is already promised elsewhere: escrow held, withdrawals in flight,
+   * and settlements not yet sent. A withdrawal may only spend what is left after this.
+   */
+  async heldOnChain(userId) {
+    const user = await User.findById(userId).select('wallet').lean();
+    return (Math.max(0, Number(user?.wallet?.pendingBalance) || 0))
+      + (Math.max(0, Number(user?.wallet?.pendingWithdrawal) || 0))
+      + (await this.owedFrom(userId));
+  }
+
+  /**
+   * Escrow and fees must be backed by real USDC in the payer's own wallet, not just by a balance in our
+   * records. Checks the live on-chain balance covers what is already committed (escrow held, withdrawals in
+   * flight, settlements not yet sent) plus this new amount. Refuses when the provider can't be reached.
+   */
+  async assertBacked(userId, amount) {
+    if (this.skipBackingCheck) return;
+    const wallet = await SwitchWallet.findOne({ user: userId }).lean();
+    if (!wallet?.switchWalletId) throw opError('Add funds to your wallet first.');
+    const user = await User.findById(userId).select('wallet pendingBalance').lean();
+    let live;
+    try {
+      live = await switchService.getWalletBalance(wallet.switchWalletId);
+    } catch {
+      live = null;
+    }
+    if (!live || live.isLive === false || typeof live.balance !== 'number') {
+      throw opError('We could not confirm your wallet balance right now. Nothing was charged. Please try again in a minute.', 503);
+    }
+    const breakdown = Array.isArray(live.breakdown) ? live.breakdown : [];
+    const usdc = breakdown.find((b) => b.id === 'solana:usdc');
+    const onChain = usdc ? Number(usdc.balance) || 0 : Number(live.balance) || 0;
+    const committed = (Number(user?.wallet?.pendingBalance) || 0) + (Number(user?.wallet?.pendingWithdrawal) || 0) + (await this.owedFrom(userId));
+    const available = round6Down(onChain - committed);
+    if (available + 1e-6 < Number(amount)) {
+      throw opError(`Your wallet has ${Math.max(0, available).toFixed(2)} USDC available. Add funds to continue. Nothing was charged.`);
+    }
+  }
+
+  async claim(key) {
+    const now = new Date();
+    return Settlement.findOneAndUpdate(
+      {
+        key,
+        status: { $in: ['pending', 'failed', 'creator_sent'] },
+        nextAttemptAt: { $lte: now },
+        $or: [{ lockedUntil: null }, { lockedUntil: { $lt: now } }]
+      },
+      { $set: { lockedUntil: new Date(now.getTime() + LOCK_MS) }, $inc: { attempts: 1 } },
+      { new: true }
+    );
+  }
+
+  async flag(s, message) {
+    console.error(`[Settlement] ${s.key} needs review: ${message}`);
+    await Settlement.updateOne({ _id: s._id }, { $set: { status: 'needs_review', lastError: message, lockedUntil: null } });
+  }
+
+  async retryLater(s, status, message) {
+    if (s.attempts >= MAX_ATTEMPTS) return this.flag(s, `Gave up after ${s.attempts} attempts: ${message}`);
+    await Settlement.updateOne(
+      { _id: s._id },
+      { $set: { status, lastError: message, lockedUntil: null, nextAttemptAt: new Date(Date.now() + backoffMs(s.attempts)) } }
+    );
+  }
+
+  /**
+   * Sends one transfer. Returns { ok } when Switch accepted it, { retry } when Switch refused it (nothing
+   * moved), and { unknown } when we cannot tell whether it moved (never resent automatically).
+   */
+  async send({ walletId, recipient, amount }) {
+    try {
+      const result = await switchService.transferFunds({ walletId, asset: ASSET, recipient, amount });
+      return { ok: true, result, hash: extractHash(result) };
+    } catch (err) {
+      if (isDefiniteRejection(err)) return { retry: true, message: err.message };
+      return { unknown: true, message: err.message || 'No answer from Switch' };
+    }
+  }
+
+  async process(key) {
+    const s = await this.claim(key);
+    if (!s) return null;
+
+    // Mark the claim as processing so a crash mid-transfer is visible (and never blindly resent).
+    await Settlement.updateOne({ _id: s._id }, { $set: { status: 'processing' } });
+
+    const clientWallet = await SwitchWallet.findOne({ user: s.client }).lean();
+    if (!clientWallet?.switchWalletId) return this.flag(s, 'Client has no Switch wallet to pay from');
+
+    // 1. Creator's share (fee-only charges such as verification have none)
+    if (!(s.creatorAmount > 0) && !s.creatorTransfer?.sentAt) {
+      s.creatorTransfer = { amount: 0, skippedReason: 'No creator share', sentAt: new Date() };
+      await Settlement.updateOne({ _id: s._id }, { $set: { creatorTransfer: s.creatorTransfer } });
+    }
+    if (!s.creatorTransfer?.sentAt) {
+      let creatorAddress;
+      try {
+        const creator = await User.findById(s.creator).select('firstName lastName name').lean();
+        const w = await switchService.getOrCreateUserWallet(s.creator, creator?.name || '');
+        creatorAddress = w?.solanaAddress;
+      } catch (err) {
+        return this.retryLater(s, 'failed', `Creator wallet unavailable: ${err.message}`);
+      }
+      const platformAddress = String(process.env.PLATFORM_WALLET_ADDRESS || '').trim();
+      if (!creatorAddress || !SOLANA_ADDRESS.test(creatorAddress) || creatorAddress === platformAddress) {
+        return this.flag(s, 'Creator has no valid Switch Solana address');
+      }
+      if (creatorAddress === clientWallet.solanaAddress) return this.flag(s, 'Client and creator share a wallet');
+
+      const sent = await this.send({ walletId: clientWallet.switchWalletId, recipient: creatorAddress, amount: s.creatorAmount });
+      if (sent.retry) return this.retryLater(s, 'failed', `Creator transfer refused: ${sent.message}`);
+      if (sent.unknown) {
+        await Settlement.updateOne({ _id: s._id }, { $set: { 'creatorTransfer.recipient': creatorAddress, 'creatorTransfer.amount': s.creatorAmount } });
+        return this.flag(s, `Creator transfer outcome unknown, check Switch before doing anything: ${sent.message}`);
+      }
+      s.creatorTransfer = { amount: s.creatorAmount, recipient: creatorAddress, hash: sent.hash, result: sent.result, sentAt: new Date() };
+      await Settlement.updateOne({ _id: s._id }, { $set: { creatorTransfer: s.creatorTransfer, status: 'creator_sent', lastError: null } });
+      console.log(`[Settlement] ${s.key}: ${s.creatorAmount} USDC sent to creator (${sent.hash || 'no hash yet'})`);
+    }
+
+    // 2. Platform's share
+    if (!s.feeTransfer?.sentAt && !s.feeTransfer?.skippedReason) {
+      const recipient = feeWallet();
+      if (!recipient) return this.retryLater(s, 'creator_sent', 'FEE_COLLECTION_WALLET is not set to a valid Solana address');
+
+      // The two transfers each cost a network fee, paid from the client's wallet. The platform absorbs both
+      // out of its share, so the client is charged exactly the booking amount and the creator gets exactly 90%.
+      const networkFee = await switchService.getNetworkTransferFee({ walletId: clientWallet.switchWalletId, amount: s.platformFee, asset: ASSET });
+      const transfers = s.creatorAmount > 0 ? 2 : 1;
+      const feeAmount = round6Down(s.platformFee - transfers * networkFee);
+      if (!(feeAmount > 0)) {
+        await Settlement.updateOne({ _id: s._id }, {
+          $set: { status: 'completed', lockedUntil: null, feeTransfer: { amount: 0, skippedReason: `Platform share ${s.platformFee} does not cover network fees` } }
+        });
+        return Settlement.findById(s._id);
+      }
+
+      const sent = await this.send({ walletId: clientWallet.switchWalletId, recipient, amount: feeAmount });
+      if (sent.retry) return this.retryLater(s, 'creator_sent', `Fee transfer refused: ${sent.message}`);
+      if (sent.unknown) {
+        await Settlement.updateOne({ _id: s._id }, { $set: { 'feeTransfer.recipient': recipient, 'feeTransfer.amount': feeAmount } });
+        return this.flag(s, `Fee transfer outcome unknown, check Switch before doing anything: ${sent.message}`);
+      }
+      await Settlement.updateOne({ _id: s._id }, {
+        $set: { feeTransfer: { amount: feeAmount, recipient, hash: sent.hash, result: sent.result, sentAt: new Date() } }
+      });
+      console.log(`[Settlement] ${s.key}: ${feeAmount} USDC platform fee sent (${sent.hash || 'no hash yet'})`);
+    }
+
+    await Settlement.updateOne({ _id: s._id }, { $set: { status: 'completed', lockedUntil: null, lastError: null } });
+    return Settlement.findById(s._id);
+  }
+
+  /** USDC released to this creator that has not reached their wallet yet. */
+  async arrivingFor(userId) {
+    const rows = await Settlement.find({ creator: userId, creatorAmount: { $gt: 0 }, status: { $ne: 'completed' }, 'creatorTransfer.sentAt': { $exists: false } })
+      .select('creatorAmount').lean();
+    return round6Down(rows.reduce((sum, r) => sum + (r.creatorAmount || 0), 0));
+  }
+
+  /** Message for a withdrawal blocked because released payments are still on their way. */
+  async arrivingNote(userId) {
+    const arriving = await this.arrivingFor(userId).catch(() => 0);
+    return arriving > 0 ? `${arriving} USDC from a released payment is still arriving in your wallet. Try again in a few minutes. ` : '';
+  }
+
+  /** Picks up settlements that are due (new, refused earlier, or waiting on the fee) and stale claims. */
+  async runDue(limit = 20) {
+    const now = new Date();
+    // A claim that stayed "processing" past its lock means the process stopped mid-transfer: never resend.
+    const stale = await Settlement.find({ status: 'processing', lockedUntil: { $lt: now } }).limit(limit);
+    for (const s of stale) await this.flag(s, 'Stopped while sending; check Switch before doing anything');
+
+    const due = await Settlement.find({ status: { $in: ['pending', 'failed', 'creator_sent'] }, nextAttemptAt: { $lte: now } })
+      .select('key').limit(limit).lean();
+    for (const { key } of due) {
+      try {
+        await this.process(key);
+      } catch (err) {
+        console.error(`[Settlement] ${key}:`, err.message);
+      }
+    }
+  }
+
+  start(intervalMs = 2 * 60 * 1000) {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.runDue().catch((e) => console.error('[Settlement] run failed:', e.message)), intervalMs);
+    setTimeout(() => this.runDue().catch(() => {}), 15000);
+  }
+
+  stop() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+}
+
+module.exports = new SettlementService();
+module.exports.feeWallet = feeWallet;

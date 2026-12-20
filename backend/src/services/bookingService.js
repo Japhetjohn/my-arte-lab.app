@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const settlementService = require('./settlementService');
 const Booking = require('../models/Booking');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
@@ -71,6 +72,10 @@ class BookingService {
   }
 
   async processBookingPayment(bookingId, clientId) {
+    // Escrow must be real USDC in the client's wallet, not just a number in our records.
+    const due = await Booking.findOne({ _id: bookingId, client: clientId, status: 'awaiting_payment' }).select('amount').lean();
+    if (due) await settlementService.assertBacked(clientId, Number(due.amount));
+
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -260,6 +265,16 @@ class BookingService {
         throw new ErrorHandler('Insufficient funds in escrow', 400);
       }
 
+      // Claim the release first so a repeated or concurrent release can never pay twice.
+      const claimed = await Booking.updateOne(
+        { _id: booking._id, paymentStatus: 'paid', fundsReleased: { $ne: true } },
+        { $set: { fundsReleased: true } },
+        { session }
+      );
+      if (claimed.modifiedCount !== 1) {
+        throw new ErrorHandler('Escrow funds for this booking are not available to release', 400);
+      }
+
       const creator = await User.findById(booking.creator._id).session(session);
 
       const creatorUpdate = await User.findOneAndUpdate(
@@ -293,8 +308,10 @@ class BookingService {
 
       const client = await User.findById(clientId).session(session);
 
-      await User.findByIdAndUpdate(
-        clientId,
+      const escrowTaken = await User.findOneAndUpdate(
+        // The client's escrow must really hold this amount. Otherwise the payout would come out of
+        // money the client never put in escrow.
+        { _id: clientId, 'wallet.pendingBalance': { $gte: booking.amount - 1e-9 } },
         {
           $inc: {
             'wallet.pendingBalance': -booking.amount,
@@ -303,6 +320,9 @@ class BookingService {
         },
         { session }
       );
+      if (!escrowTaken) {
+        throw new ErrorHandler('This payment is not fully held in escrow, so it cannot be released. Please contact support.', 409);
+      }
 
       // Generate transaction ID
       const timestamp = Date.now().toString(36).toUpperCase();
@@ -364,7 +384,19 @@ class BookingService {
         })
       ]);
 
+      // The USDC is still in the client's Switch wallet: record the on-chain payout in the same transaction.
+      const settlementKey = await settlementService.record({
+        kind: 'booking',
+        ref: booking._id,
+        client: clientId,
+        creator: creator._id,
+        amount: booking.amount,
+        creatorAmount: booking.creatorAmount,
+        platformFee: booking.platformFee
+      }, session);
+
       await session.commitTransaction();
+      settlementService.kick(settlementKey);
       
       // Create review record if review data was provided (outside transaction)
       if (reviewData && reviewData.rating) {
@@ -443,7 +475,8 @@ class BookingService {
 
       // Return full amount to client's wallet
       const refundedClient = await User.findOneAndUpdate(
-        { _id: client._id, __v: client.__v },
+        // Only money that is really held in escrow can be returned.
+        { _id: client._id, __v: client.__v, 'wallet.pendingBalance': { $gte: booking.amount - 1e-9 } },
         {
           $inc: {
             'wallet.balance': booking.amount,
@@ -463,6 +496,9 @@ class BookingService {
       if (!refundedClient) {
         // Without this check a concurrent change to the client document would leave the booking marked
         // refunded while the client was never credited.
+        if ((client.wallet?.pendingBalance || 0) < booking.amount - 1e-9) {
+          throw new ErrorHandler('This payment is not held in escrow, so it cannot be refunded here. Please contact support.', 409);
+        }
         throw new ErrorHandler('The client account changed while processing this refund. Nothing was refunded; please try again.', 409);
       }
 

@@ -82,8 +82,14 @@ function AppContent() {
     };
     
     fetchCounts();
-    // Poll every 30 seconds
-    const interval = setInterval(fetchCounts, 30000);
+    // Poll every 30 seconds while the app is on screen; catch up as soon as it comes back.
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchCounts();
+    }, 30000);
+    const onVisible = () => {
+      if (!document.hidden) fetchCounts();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     
     // Listen for messages being marked as read
     const handleMessagesRead = () => {
@@ -103,6 +109,7 @@ function AppContent() {
     
     return () => {
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('messagesRead', handleMessagesRead);
       window.removeEventListener('notificationsUpdated', handleNotificationsUpdated);
     };

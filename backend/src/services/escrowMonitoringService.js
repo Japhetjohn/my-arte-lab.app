@@ -43,6 +43,29 @@ class EscrowMonitoringService {
         console.log('⏹️  [Escrow Monitoring] Stopped');
     }
 
+    // Move an amount from the client's escrow back to their balance. Only money that is actually held in
+    // escrow can come back: if the escrow figure is lower than the amount, nothing moves and the refund
+    // is left for review, so a broken record can never create balance out of nothing.
+    async returnEscrow(clientId, amount, session) {
+        const updated = await User.findOneAndUpdate(
+            { _id: clientId, 'wallet.pendingBalance': { $gte: amount - 1e-9 } },
+            {
+                $inc: {
+                    'wallet.balance': amount,
+                    'balance': amount,
+                    'wallet.pendingBalance': -amount,
+                    'pendingBalance': -amount
+                },
+                $set: { 'wallet.lastUpdated': new Date(), 'lastUpdated': new Date() }
+            },
+            { session, new: true }
+        );
+        if (!updated) {
+            throw new Error(`escrow for client ${clientId} is below ${amount}; refund needs review`);
+        }
+        return updated;
+    }
+
     async checkAllStagnantEscrows() {
         try {
             await this.checkStagnantBookings();
@@ -109,11 +132,7 @@ class EscrowMonitoringService {
             const client = await User.findById(booking.client).session(session);
             if (client) {
                 // Refund full amount to client
-                client.wallet.balance += booking.amount;
-                client.balance = (client.balance || 0) + booking.amount;
-                client.wallet.pendingBalance -= booking.amount;
-                client.pendingBalance = Math.max(0, (client.pendingBalance || 0) - booking.amount);
-                await client.save({ session, validateBeforeSave: false });
+                await this.returnEscrow(client._id, booking.amount, session);
 
                 // Record refund transaction
                 await Transaction.create([{
@@ -174,11 +193,7 @@ class EscrowMonitoringService {
             const client = await User.findById(project.clientId).session(session);
 
             if (client) {
-                client.wallet.balance += amount;
-                client.balance = (client.balance || 0) + amount;
-                client.wallet.pendingBalance -= amount;
-                client.pendingBalance = Math.max(0, (client.pendingBalance || 0) - amount);
-                await client.save({ session, validateBeforeSave: false });
+                await this.returnEscrow(client._id, amount, session);
 
                 await Transaction.create([{
                     transactionId: `TXN-AUTOREFUND-PRJ-${project._id}`,

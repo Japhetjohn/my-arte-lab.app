@@ -18,6 +18,11 @@ const {
   securityLogger
 } = require('./middleware/security');
 const {
+  authLimiter,
+  moneyLimiter,
+  quoteLimiter,
+  createLimiter,
+  chatLimiter,
   passwordResetLimiter,
   apiLimiter,
   webhookLimiter,
@@ -50,7 +55,7 @@ app.set('trust proxy', 1);
 const requiredEnvVars = [
   'MONGODB_URI',
   'JWT_SECRET',
-  'PLATFORM_WALLET_ADDRESS',
+  'FEE_COLLECTION_WALLET',
   'WALLET_ENCRYPTION_KEY'
 ];
 
@@ -256,6 +261,20 @@ app.use(securityLogger);
 
 
 app.use('/api/', apiLimiter);
+// Login, sign-up and code checks: slows down password and code guessing (successful tries don't count).
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/google', '/api/auth/verify-email', '/api/auth/resend-verification', '/api/auth/verify-reset-code', '/api/auth/2fa'], authLimiter);
+// Per-person limits on money and heavy actions (only writes; reading is unaffected).
+const onlyWrites = (limiter) => (req, res, next) => (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' ? next() : limiter(req, res, next));
+app.use([
+  '/api/wallet/withdraw/initiate', '/api/wallet/withdraw/solana', '/api/wallet/transfer', '/api/wallet/fund/initiate',
+  '/api/wallet/rescue', '/api/wallet/solana/verify-deposit', '/api/verification/subscribe'
+], onlyWrites(moneyLimiter));
+app.use(/^\/api\/(bookings|projects)\/[^/]+\/(pay|release-funds|refund|accept-counter|dispute)$/, onlyWrites(moneyLimiter));
+app.use(['/api/wallet/quote', '/api/wallet/withdraw/quote', '/api/wallet/resolve-account'], onlyWrites(quoteLimiter));
+app.use(/^\/api\/(services|bookings|projects)\/?$/, onlyWrites(createLimiter));
+app.use(/^\/api\/projects\/[^/]+\/apply$/, onlyWrites(createLimiter));
+app.use(/^\/api\/services\/[^/]+\/comments/, onlyWrites(chatLimiter));
+app.use(/^\/api\/messages/, onlyWrites(chatLimiter));
 app.use('/api/auth/forgot-password', passwordResetLimiter);
 app.use('/api/auth/reset-password', passwordResetLimiter);
 
@@ -663,7 +682,8 @@ app.get('/post/:identifier', async (req, res, next) => {
     let twitterCard = 'summary_large_image';
 
     if (service.images && service.images[0]) {
-      image = toAbsoluteUrl(req, service.images[0]);
+      // A video's cover frame sits next to it as .jpg.
+      image = toAbsoluteUrl(req, String(service.images[0]).replace(/\.mp4(\?.*)?$/i, '.jpg'));
       imageType = getMimeTypeFromUrl(image);
       imageWidth = 800;
       imageHeight = 533;
@@ -760,6 +780,9 @@ const server = app.listen(PORT, () => {
   const solanaWithdrawalService = require('./services/solanaWithdrawalService');
   solanaWithdrawalService.start();
 
+  // Sends released escrow on-chain (creator share, then platform fee); exactly-once per release.
+  require('./services/settlementService').start();
+
   // Backfill SEO slugs for existing creators that don't have one
   const generateMissingSlugs = async () => {
     try {
@@ -837,6 +860,7 @@ process.on('SIGTERM', () => {
   const verificationExpiryService = require('./services/verificationExpiryService');
   verificationExpiryService.stop();
   require('./services/solanaWithdrawalService').stop();
+  require('./services/settlementService').stop();
 
   server.close(async () => {
     try {
