@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { forgotPasswordSchema, type ForgotPasswordFormData } from '@/lib/validations/authSchemas';
-import { Mail, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { VerificationCodeScreen } from '@/components/auth/VerificationCodeScreen';
 import { useSEO } from '@/hooks/useSEO';
@@ -18,7 +18,6 @@ import {
   AUTH_FIELD_GROUP_CLASS,
   AUTH_LABEL_CLASS,
   AUTH_ERROR_CLASS,
-  AUTH_ICON_CLASS,
   AUTH_LINK_CLASS,
 } from '@/components/auth/authFormStyles';
 
@@ -75,13 +74,12 @@ export function ForgotPassword() {
     return (
       <VerificationCodeScreen
         email={targetEmail}
-        heading="Reset your password"
-        subheadingPrefix="We sent a 6-digit reset code to: "
-        illustration="/images/undraw_opened_47gd.svg"
+        heading="Check your email"
+        subheadingPrefix="Enter the 6-digit code sent to "
         onVerify={handleVerifyResetCode}
         onResend={handleResendCode}
         onBack={() => setStep('request')}
-        submitButtonText="Verify code"
+        submitButtonText="Verify"
       />
     );
   }
@@ -91,8 +89,7 @@ export function ForgotPassword() {
     <AuthLayout
       minimal
       title="Forgot password?"
-      subtitle="Enter your email and we'll send you a 6-digit reset code."
-      illustration="/images/undraw_opened_47gd.svg"
+      subtitle="We'll email you a code to reset it."
     >
       <form onSubmit={handleSubmit(onRequestSubmit)} className={AUTH_FORM_CLASS} noValidate>
         <div className={AUTH_FIELD_GROUP_CLASS}>
@@ -100,13 +97,12 @@ export function ForgotPassword() {
             Email address
           </Label>
           <div className="relative">
-            <Mail className={AUTH_ICON_CLASS} />
             <Input
               id="email"
               type="email"
               autoComplete="email"
               inputMode="email"
-              placeholder="you@example.com"
+              placeholder="Email"
               aria-invalid={errors.email ? true : undefined}
               aria-describedby={errors.email ? 'email-error' : undefined}
               className={AUTH_FIELD_CLASS}

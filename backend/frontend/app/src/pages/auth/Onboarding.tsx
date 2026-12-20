@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin } from 'lucide-react';
+
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
@@ -18,7 +18,6 @@ import {
   AUTH_FIELD_GROUP_CLASS,
   AUTH_LABEL_CLASS,
   AUTH_ERROR_CLASS,
-  AUTH_ICON_CLASS,
 } from '@/components/auth/authFormStyles';
 
 const MAX_FIELDS = 3;
@@ -87,10 +86,10 @@ export function Onboarding() {
     <AuthLayout minimal title="Set up your profile" subtitle="A few details so we can show you the right work.">
       <form onSubmit={handleSubmit} className={AUTH_FORM_CLASS} noValidate data-testid="onboarding">
         {/* Account type: the same switch as sign-up */}
-        <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[14px] dark:bg-[#202327]">
+        <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-[4px] p-[4px] bg-black/[0.04] rounded-[12px] dark:bg-[#202327]">
           {([
-            ['client', 'Client (hire talent)'],
-            ['creator', 'Creator (get booked)'],
+            ['client', 'I’m hiring'],
+            ['creator', 'I’m a creator'],
           ] as const).map(([value, label]) => (
             <button
               key={value}
@@ -99,8 +98,8 @@ export function Onboarding() {
               aria-checked={role === value}
               onClick={() => { setRole(value); setError(''); }}
               className={cn(
-                'h-[48px] px-[8px] rounded-[11px] text-[14px] leading-[1.25] text-center transition-all cursor-pointer',
-                role === value ? 'bg-white text-gray-900 font-semibold shadow-sm dark:bg-black dark:text-[#e7e9ea]' : 'text-gray-500 font-medium hover:text-gray-800 dark:text-[#71767b] dark:hover:text-[#e7e9ea]'
+                'h-[40px] px-[8px] rounded-[9px] text-[15px] leading-[1.25] text-center transition-all cursor-pointer',
+                role === value ? 'bg-white text-gray-900 font-semibold dark:bg-black dark:text-[#e7e9ea]' : 'text-gray-500 font-medium hover:text-gray-800 dark:text-[#71767b] dark:hover:text-[#e7e9ea]'
               )}
             >
               {label}
@@ -141,13 +140,12 @@ export function Onboarding() {
           <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
             <Label htmlFor="country" className={AUTH_LABEL_CLASS}>Country</Label>
             <div className="relative">
-              <MapPin className={AUTH_ICON_CLASS} />
-              <Input id="country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Nigeria" className={AUTH_FIELD_CLASS} />
+              <Input id="country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Country" className={AUTH_FIELD_CLASS} />
             </div>
           </div>
           <div className={`${AUTH_FIELD_GROUP_CLASS} min-w-0`}>
             <Label htmlFor="state" className={AUTH_LABEL_CLASS}>State or city</Label>
-            <Input id="state" value={state} onChange={(e) => setState(e.target.value)} placeholder="Lagos" className={`${AUTH_FIELD_CLASS} ${AUTH_FIELD_NO_ICON_CLASS}`} />
+            <Input id="state" value={state} onChange={(e) => setState(e.target.value)} placeholder="State or city" className={`${AUTH_FIELD_CLASS} ${AUTH_FIELD_NO_ICON_CLASS}`} />
           </div>
         </div>
 
@@ -155,7 +153,7 @@ export function Onboarding() {
           <Label htmlFor="phoneNumber" className={AUTH_LABEL_CLASS}>
             Phone <span className="text-gray-400 font-normal">(optional)</span>
           </Label>
-          <Input id="phoneNumber" type="tel" inputMode="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+234 801 234 5678" className={`${AUTH_FIELD_CLASS} ${AUTH_FIELD_NO_ICON_CLASS}`} />
+          <Input id="phoneNumber" type="tel" inputMode="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="Phone number" className={`${AUTH_FIELD_CLASS} ${AUTH_FIELD_NO_ICON_CLASS}`} />
         </div>
 
         <div className={AUTH_FIELD_GROUP_CLASS}>

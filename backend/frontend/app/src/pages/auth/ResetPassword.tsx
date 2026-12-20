@@ -11,7 +11,7 @@ import { CheckCircle2, ArrowLeft } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
-import { Lock } from 'lucide-react';
+
 import {
   AUTH_PASSWORD_FIELD_CLASS,
   AUTH_PRIMARY_BUTTON_CLASS,
@@ -66,7 +66,6 @@ export function ResetPassword() {
         minimal
         title="Link expired"
         subtitle="This password reset session is invalid or has expired."
-        illustration="/images/undraw_opened_47gd.svg"
         showBackButton={false}
       >
         <div className="text-center space-y-6">
@@ -98,7 +97,6 @@ export function ResetPassword() {
         minimal
         title="Password updated"
         subtitle="Your password has been changed."
-        illustration="/images/undraw_opened_47gd.svg"
         showBackButton={false}
       >
         <div className="text-center space-y-6">
@@ -131,7 +129,6 @@ export function ResetPassword() {
       minimal
       title="Reset password"
       subtitle="Choose a new password for your account."
-      illustration="/images/undraw_opened_47gd.svg"
       showBackButton={false}
     >
       <form onSubmit={handleSubmit(onSubmit)} className={AUTH_FORM_CLASS} noValidate>
@@ -141,8 +138,7 @@ export function ResetPassword() {
             label="New password"
             showStrength
             autoComplete="new-password"
-            placeholder="Create a new password"
-            leftIcon={<Lock className="w-[18px] h-[18px]" />}
+            placeholder="New password"
             className={AUTH_PASSWORD_FIELD_CLASS}
             error={errors.password?.message}
             {...register('password')}
@@ -154,8 +150,7 @@ export function ResetPassword() {
             id="confirmPassword"
             label="Confirm password"
             autoComplete="new-password"
-            placeholder="Confirm your new password"
-            leftIcon={<Lock className="w-[18px] h-[18px]" />}
+            placeholder="Confirm new password"
             className={AUTH_PASSWORD_FIELD_CLASS}
             error={errors.confirmPassword?.message}
             {...register('confirmPassword')}

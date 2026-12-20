@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { AuthLayout } from '@/layouts/AuthLayout';
+import { AUTH_PRIMARY_BUTTON_CLASS } from './authFormStyles';
 import { Spinner } from '@/components/ui/spinner';
 
 export interface VerificationCodeScreenProps {
@@ -16,13 +17,12 @@ export interface VerificationCodeScreenProps {
 
 export function VerificationCodeScreen({
   email,
-  heading = 'Verify your email address',
-  subheadingPrefix = 'Email: ',
-  illustration = '/images/undraw_opened_47gd.svg',
+  heading = 'Check your email',
+  subheadingPrefix = 'Enter the 6-digit code sent to ',
   onVerify,
   onResend,
   onBack,
-  submitButtonText = 'Verify code',
+  submitButtonText = 'Verify',
   initialCooldown = 30,
 }: VerificationCodeScreenProps) {
   const [code, setCode] = useState<string[]>(['', '', '', '', '', '']);
@@ -170,127 +170,65 @@ export function VerificationCodeScreen({
 
   const isComplete = code.join('').length === 6;
 
+  // Same clean page as the rest of sign in: heading, one line, six filled boxes, one button.
   return (
-    <div className="min-h-[100dvh] w-full bg-white sm:bg-gray-50 flex flex-col justify-between sm:justify-center sm:items-center sm:p-6 transition-colors dark:bg-black dark:sm:bg-[#16181c]">
-      <div className="w-full sm:max-w-md bg-white sm:rounded-3xl sm:shadow-sm sm:border sm:border-gray-100 flex flex-col flex-1 sm:flex-initial min-h-[100dvh] sm:min-h-[620px] justify-between p-6 sm:p-10 dark:bg-black dark:sm:border-[#2f3336]">
-        {/* Top Header Section */}
-        <div>
-          {/* Back button if supported */}
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="inline-flex items-center min-h-[44px] text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors mb-2 cursor-pointer -ml-1 group dark:text-[#71767b] dark:hover:text-[#e7e9ea]"
-              aria-label="Go back"
-            >
-              <ArrowLeft className="w-4 h-4 mr-1.5 transition-transform group-hover:-translate-x-0.5" />
-              Back
-            </button>
-          )}
-
-          {/* Centered Downloaded SVG Illustration */}
-          {illustration && (
-            <div className="flex justify-center mb-6">
-              <img
-                src={illustration}
-                alt="Confirmation Illustration"
-                className="h-28 sm:h-36 w-auto object-contain mx-auto drop-shadow-sm select-none"
-              />
-            </div>
-          )}
-
-          {/* Heading */}
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight leading-[1.2] whitespace-pre-line text-center sm:text-left">
-            {heading}
-          </h1>
-
-          {/* Subheading / Email */}
-          <p className="text-sm sm:text-base text-gray-600 font-normal mt-2.5 break-all text-center sm:text-left dark:text-[#71767b]">
-            {subheadingPrefix}
-            <span className="text-gray-900 font-semibold dark:text-[#e7e9ea]">{email || 'your email'}</span>
-          </p>
-
-          {/* Verification Code Inputs (6 boxes in a horizontal row) */}
-          <div className="mt-7 sm:mt-8">
-            <div className="flex items-center justify-between gap-2 sm:gap-3">
-              {code.map((digit, index) => {
-                return (
-                  <input
-                    key={index}
-                    ref={(el) => {
-                      inputRefs.current[index] = el;
-                    }}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={digit}
-                    onChange={(e) => handleInputChange(index, e.target.value)}
-                    onKeyDown={(e) => handleKeyDown(index, e)}
-                    onPaste={handlePaste}
-                    disabled={isLoading}
-                    aria-label={`Digit ${index + 1}`}
-                    className={`w-11 h-14 sm:w-14 sm:h-16 text-center text-2xl sm:text-3xl font-bold rounded-[10px] border-2 transition-all duration-150 select-none outline-none caret-[#9747FF] ${
-                      hasError
-                        ? 'border-red-400 bg-red-50/30 text-red-900 focus:border-red-500 focus:ring-4 focus:ring-red-500/15'
-                        : digit
-                        ? 'border-[#9747FF]/70 bg-white text-gray-950 focus:border-[#9747FF] focus:ring-4 focus:ring-[#9747FF]/15'
-                        : 'border-gray-200 bg-white text-gray-900 focus:border-[#9747FF] focus:ring-4 focus:ring-[#9747FF]/15'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-
-            {/* Error Message */}
-            {hasError && errorMessage && (
-              <p role="alert" className="text-[14px] text-red-600 font-medium mt-3 text-left">
-                {errorMessage}
-              </p>
-            )}
-
-            {/* Resend Button - Aligned to the Right */}
-            <div className="flex justify-end mt-5 sm:mt-6">
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={cooldown > 0 || isResending || isLoading}
-                className={`rounded-[10px] min-h-[44px] px-6 py-2 text-sm font-semibold border transition-all duration-150 cursor-pointer ${
-                  cooldown > 0 || isResending
-                    ? 'border-gray-200 text-gray-400 bg-transparent cursor-not-allowed'
-                    : 'border-[#9747FF] text-[#9747FF] bg-white hover:bg-[#9747FF]/5 active:scale-95 shadow-sm'
-                }`}
-              >
-                {isResending ? 'Sending...' : cooldown > 0 ? `Resend (${cooldown}s)` : 'Resend'}
-              </button>
-            </div>
-          </div>
+    <AuthLayout title={heading} subtitle={`${subheadingPrefix}${email || 'your email'}`}>
+      <div className="space-y-[16px]" data-testid="verify-code">
+        <div className="grid grid-cols-6 gap-[8px]">
+          {code.map((digit, index) => (
+            <input
+              key={index}
+              ref={(el) => {
+                inputRefs.current[index] = el;
+              }}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={digit}
+              onChange={(e) => handleInputChange(index, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(index, e)}
+              onPaste={handlePaste}
+              disabled={isLoading}
+              aria-label={`Digit ${index + 1}`}
+              className={`w-full h-[52px] rounded-[12px] border-0 text-center text-[22px] font-semibold outline-none caret-[#9747FF] transition-colors ${
+                hasError
+                  ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'
+                  : 'bg-black/[0.04] text-[#111827] focus:bg-black/[0.07] dark:bg-[#202327] dark:text-[#e7e9ea] dark:focus:bg-[#26292d]'
+              }`}
+            />
+          ))}
         </div>
 
-        {/* Bottom Section: Submit Button with Mobile Safe Area */}
-        <div className="mt-auto pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-0">
+        {hasError && errorMessage && (
+          <p role="alert" className="text-[14px] text-red-600 dark:text-red-400">
+            {errorMessage}
+          </p>
+        )}
+
+        <button type="button" onClick={() => triggerVerify(code.join(''))} disabled={!isComplete || isLoading} className={AUTH_PRIMARY_BUTTON_CLASS}>
+          {isLoading ? <Spinner size="sm" variant="white" /> : submitButtonText}
+        </button>
+
+        <div className="flex items-center justify-between text-[14px]">
+          {onBack ? (
+            <button type="button" onClick={onBack} className="min-h-[40px] text-gray-500 dark:text-[#71767b] cursor-pointer">
+              Back
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
-            onClick={() => triggerVerify(code.join(''))}
-            disabled={!isComplete || isLoading}
-            className={`w-full h-[56px] rounded-[10px] text-[16px] font-semibold tracking-wide transition-all duration-200 flex items-center justify-center ${
-              isComplete && !isLoading
-                ? 'bg-[#9747FF] hover:bg-[#8534f0] text-white shadow-md shadow-[#9747FF]/25 active:scale-[0.99] cursor-pointer'
-                : 'bg-[#94a3b8] text-white cursor-not-allowed opacity-90'
-            }`}
+            onClick={handleResend}
+            disabled={cooldown > 0 || isResending || isLoading}
+            className="min-h-[40px] font-semibold text-[#9747FF] disabled:text-gray-400 dark:disabled:text-[#71767b] cursor-pointer disabled:cursor-not-allowed"
           >
-            {isLoading ? (
-              <>
-                <Spinner size="sm" variant="white" className="mr-2" />
-                <span>Verifying...</span>
-              </>
-            ) : (
-              submitButtonText
-            )}
+            {isResending ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
           </button>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

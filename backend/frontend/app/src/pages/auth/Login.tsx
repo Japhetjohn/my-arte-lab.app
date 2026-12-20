@@ -3,15 +3,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router-dom';
 
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/shared/PasswordInput';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 import { AuthLayout } from '@/layouts/AuthLayout';
+import { VerifyCodeStep } from '@/components/auth/VerifyCodeStep';
 import { useAuth, api } from '@/contexts/AuthContext';
 import { loginSchema, type LoginFormData } from '@/lib/validations/authSchemas';
-import { Mail, Lock } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import { useSEO } from '@/hooks/useSEO';
@@ -25,16 +24,9 @@ import {
   AUTH_LABEL_CLASS,
   AUTH_ERROR_CLASS,
   AUTH_LINK_CLASS,
-  AUTH_ICON_CLASS,
   AUTH_FOOTNOTE_CLASS,
 } from '@/components/auth/authFormStyles';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 
 export function Login() {
   const { login, loginWithGoogle } = useAuth();
@@ -178,15 +170,27 @@ export function Login() {
     }
   };
 
+  if (showVerifyModal) {
+    return (
+      <VerifyCodeStep
+        email={verifyEmail}
+        code={verifyCode}
+        inputRefs={inputRefs}
+        onCodeChange={handleCodeChange}
+        onKeyDown={handleKeyDown}
+        onVerify={handleVerify}
+        verifying={isVerifying}
+        onResend={handleResend}
+        resending={isResending}
+        onBack={() => setShowVerifyModal(false)}
+      />
+    );
+  }
+
   return (
     <AuthLayout
-      title={
-        <>
-          <span className="text-[#9747FF]">Ready to get</span>
-          <br />
-          creative?
-        </>
-      }
+      title="Sign in"
+      subtitle="Welcome back to MyArteLab."
       illustration="/images/auth-illustration.svg"
       minimal
     >
@@ -194,17 +198,16 @@ export function Login() {
         {/* Email Input */}
         <div className={AUTH_FIELD_GROUP_CLASS}>
           <Label htmlFor="email" className={AUTH_LABEL_CLASS}>
-            Enter your email address
+            Email
           </Label>
           <div className="relative">
-            <Mail className={AUTH_ICON_CLASS} />
             <Input
               id="email"
               aria-invalid={errors.email ? true : undefined}
               aria-describedby={errors.email ? 'email-error' : undefined}
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder="Email"
               className={AUTH_FIELD_CLASS}
               {...register('email')}
             />
@@ -224,8 +227,7 @@ export function Login() {
             aria-invalid={errors.password ? true : undefined}
             aria-describedby={errors.password ? 'password-error' : undefined}
             autoComplete="current-password"
-            placeholder="Your password"
-            leftIcon={<Lock className="w-[18px] h-[18px]" />}
+            placeholder="Password"
             className={AUTH_PASSWORD_FIELD_CLASS}
             {...register('password')}
           />
@@ -286,74 +288,6 @@ export function Login() {
         </p>
       </form>
 
-      {/* Email Verification Modal */}
-      <Dialog open={showVerifyModal} onOpenChange={(open) => !open && setShowVerifyModal(false)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader className="text-center sm:text-center">
-            <DialogTitle className="text-center text-xl font-bold text-gray-900 dark:text-[#e7e9ea]">
-              Verify your email
-            </DialogTitle>
-          </DialogHeader>
-          
-          <div className="py-2 sm:py-4">
-            <div className="text-center mb-6">
-              <div className="w-14 h-14 bg-[#9747FF]/10 text-[#9747FF] rounded-2xl flex items-center justify-center mx-auto mb-3">
-                <Mail className="w-7 h-7" />
-              </div>
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-[#71767b]">
-                Enter the 6-digit code sent to<br />
-                <span className="font-semibold text-gray-900 dark:text-[#e7e9ea]">{verifyEmail}</span>
-              </p>
-            </div>
-
-            {/* Code Input */}
-            <div className="flex justify-center gap-2 mb-6">
-              {verifyCode.map((digit, index) => (
-                <Input
-                  key={index}
-                  ref={el => { inputRefs.current[index] = el; }}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                  aria-label={`Digit ${index + 1} of 6`}
-                  maxLength={6}
-                  value={digit}
-                  onChange={(e) => handleCodeChange(index, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(index, e)}
-                  className="w-11 sm:w-12 h-13 sm:h-14 text-center text-xl sm:text-2xl font-bold border-2 border-gray-200 dark:border-[#2f3336] dark:bg-black dark:text-[#e7e9ea] rounded-[10px] focus-visible:border-[#9747FF] focus-visible:ring-[#9747FF]/20"
-                />
-              ))}
-            </div>
-
-            <Button
-              onClick={handleVerify}
-              disabled={isVerifying}
-              className={AUTH_PRIMARY_BUTTON_CLASS}
-            >
-              {isVerifying ? (
-                <>
-                  <Spinner size="sm" variant="white" className="mr-2" />
-                  Verifying...
-                </>
-              ) : (
-                'Verify Email'
-              )}
-            </Button>
-
-            <p className="text-center text-xs sm:text-sm text-gray-500 dark:text-[#71767b] mt-4">
-              Didn&apos;t receive the code?{' '}
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={isResending}
-                className="inline-flex items-center min-h-[44px] px-1 text-[#9747FF] hover:text-[#8534f0] hover:underline font-semibold disabled:opacity-50 cursor-pointer ml-1"
-              >
-                {isResending ? 'Sending...' : 'Resend'}
-              </button>
-            </p>
-          </div>
-        </DialogContent>
-      </Dialog>
     </AuthLayout>
   );
 }
