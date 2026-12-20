@@ -39,6 +39,7 @@ import {
   priceForRole,
   statusView,
   TRANSACTION_LABEL,
+  formatExactMoney,
 } from '@/lib/bookingStatus';
 import { useNetworkFee, formatFee } from '@/lib/networkFee';
 import { ActionScreen, Avatar, ErrorLine, Fact, MenuRow, ResultView, StatusDot, type ResultTone } from '@/components/booking/BookingScreen';
@@ -742,7 +743,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
               ? [
                   ['Price', formatMoney(breakdown.total, cur)],
                   ['Network fee', formatFee(booking.networkFee)],
-                  ['You paid', formatMoney(Math.round((breakdown.total + booking.networkFee) * 1e6) / 1e6, cur)],
+                  ['You paid', formatExactMoney(breakdown.total + booking.networkFee, cur)],
                 ]
               : [['You pay', formatMoney(breakdown.total, cur)]]
           ).map(([k, v]) => (
@@ -762,9 +763,10 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                     <span className="block text-[15px] text-[#111827] dark:text-[#e7e9ea]">{TRANSACTION_LABEL[t.type] || formatCategory(t.type)}</span>
                     <span className="block text-[13px] text-gray-500 dark:text-[#71767b]">
                       {formatCategory(t.status)} · {shortDate(t.completedAt || t.createdAt)}
+                      {t.networkFee ? ` · incl. ${formatFee(t.networkFee)} network fee` : ''}
                     </span>
                   </span>
-                  <span className="text-[15px] font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea] whitespace-nowrap">{formatMoney(t.amount, t.currency)}</span>
+                  <span className="text-[15px] font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea] whitespace-nowrap">{t.networkFee ? formatFee(Math.round((t.amount + t.networkFee) * 1e6) / 1e6) : formatMoney(t.amount, t.currency)}</span>
                 </div>
               ))}
             </div>

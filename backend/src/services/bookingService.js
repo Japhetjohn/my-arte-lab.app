@@ -169,20 +169,10 @@ class BookingService {
             currency: booking.currency,
             status: 'completed',
             booking: booking._id,
+            networkFee,
             description: `Escrow payment for ${booking.serviceTitle}`,
             completedAt: new Date()
           },
-          ...(networkFee > 0 ? [{
-            transactionId: `${transactionId}-NF`,
-            user: client._id,
-            type: 'network_fee',
-            amount: networkFee,
-            currency: booking.currency,
-            status: 'completed',
-            booking: booking._id,
-            description: `Network fee for ${booking.serviceTitle}`,
-            completedAt: new Date()
-          }] : [])
         ],
         { session, ordered: true }
       );

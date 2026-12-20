@@ -20,6 +20,8 @@ export interface BookingLike {
   _id: string;
   status: string;
   paymentStatus?: string;
+  /** Network fee the client paid inside the payment transaction. */
+  networkFee?: number;
   amount: number;
   currency?: string;
   platformCommission?: number;
@@ -67,6 +69,12 @@ export function formatMoney(amount: number | undefined, currency = 'USDC'): stri
   return `${n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currency}`;
 }
 
+/** Exact amount (up to 6 decimals) for totals that include a network fee, so nothing is rounded away. */
+export function formatExactMoney(amount: number | undefined, currency = 'USDC'): string {
+  const n = Math.round((Number(amount) || 0) * 1e6) / 1e6;
+  return `${n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 6 })} ${currency}`;
+}
+
 /** Fee split as recorded on the booking (falls back to the commission rate only if a field is missing). */
 export function priceBreakdown(b: BookingLike, amount = b.amount) {
   const rate = b.platformCommission ?? 10;
@@ -85,7 +93,12 @@ export function priceForRole(b: BookingLike, role: BookingRole): { label: string
   if (role === 'creator') {
     return { label: 'You receive', value: formatMoney(p.net, cur), detail: `${formatMoney(p.total, cur)} minus ${p.rate}% platform fee` };
   }
-  if (role === 'client') return { label: 'You pay', value: formatMoney(p.total, cur) };
+  if (role === 'client') {
+    const fee = Number(b.networkFee) || 0;
+    // Once paid, show what actually left the balance: the price plus the network fee in the same transaction.
+    if (b.paymentStatus === 'paid' && fee > 0) return { label: 'You paid', value: formatExactMoney(p.total + fee, cur) };
+    return { label: 'You pay', value: formatMoney(p.total, cur) };
+  }
   return { label: 'Price', value: formatMoney(p.total, cur) };
 }
 

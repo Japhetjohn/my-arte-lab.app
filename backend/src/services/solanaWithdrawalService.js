@@ -79,6 +79,7 @@ class SolanaWithdrawalService {
         type: 'withdrawal',
         amount,
         netAmount: amount,
+        networkFee,
         currency: 'USDC',
         status: 'pending',
         reference: crypto.randomUUID(),
@@ -241,17 +242,6 @@ class SolanaWithdrawalService {
       await User.findByIdAndUpdate(settled.user, { $inc: { 'wallet.balance': -amount, balance: -amount }, $set: { 'wallet.lastUpdated': now, lastUpdated: now } });
       await Transaction.updateOne({ _id: settled._id }, { $set: { 'metadata.needsReview': true, 'metadata.reviewReason': 'Settled on-chain but its reservation was missing; reservation not adjusted.' } });
       console.error(`[SolanaWithdrawal] RESERVATION ANOMALY settling ${settled.reference} for user ${settled.user}`);
-    }
-    const networkFee = Number(settled.metadata?.networkFee) || 0;
-    if (networkFee > 0) {
-      await Transaction.updateOne(
-        { transactionId: `${settled.transactionId}-NF` },
-        { $setOnInsert: {
-          transactionId: `${settled.transactionId}-NF`, user: settled.user, type: 'network_fee', amount: networkFee, currency: 'USDC',
-          status: 'completed', reference: `${settled.reference}-NF`, description: 'Network fee for Solana withdrawal', completedAt: now
-        } },
-        { upsert: true }
-      );
     }
     await ledgerService.roundUserBalances(settled.user);
     return { tx: settled, state: 'completed' };

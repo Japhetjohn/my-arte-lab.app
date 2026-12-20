@@ -104,6 +104,7 @@ export interface BookingTransaction {
   transactionId: string;
   type: string;
   amount: number;
+  networkFee?: number;
   currency: string;
   status: string;
   description?: string;

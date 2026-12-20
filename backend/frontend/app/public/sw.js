@@ -12,7 +12,7 @@
  * 6. Isolated cache namespace: "myartelab-static-v1" (safe from other sites and LagosLife).
  */
 
-const CACHE_VERSION = 'v7';
+const CACHE_VERSION = 'v8';
 const STATIC_CACHE = `myartelab-static-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline.html';
 
@@ -21,11 +21,11 @@ const PRECACHE_ASSETS = [
   '/images/offline.webp',
   '/images/offline.png',
   '/manifest.webmanifest',
-  '/icons/icon-192-v7.png',
-  '/icons/icon-maskable-192-v7.png',
-  '/icons/icon-512-v7.png',
-  '/icons/icon-maskable-512-v7.png',
-  '/icons/apple-touch-icon-v7.png',
+  '/icons/icon-192-v6.png',
+  '/icons/icon-maskable-192-v6.png',
+  '/icons/icon-512-v6.png',
+  '/icons/icon-maskable-512-v6.png',
+  '/icons/apple-touch-icon-v6.png',
   '/favicon.ico',
 ];
 

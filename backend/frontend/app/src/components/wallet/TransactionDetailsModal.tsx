@@ -17,7 +17,7 @@ import { ArrowLeft,
 } from 'lucide-react';
 import { FULL_PAGE_SHEET } from '@/components/booking/BookingScreen';
 import { cn } from '@/lib/utils';
-import { describeTransaction, formatUsdcNumber, isDirectSolanaWithdrawal, type TxTone } from '@/lib/walletDisplay';
+import { describeTransaction, formatExactUsdcNumber, formatUsdcNumber, isDirectSolanaWithdrawal, transactionTotal, type TxTone } from '@/lib/walletDisplay';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/components/ui/sonner';
 import { walletService } from '@/lib/api';
@@ -103,6 +103,8 @@ export function TransactionDetailsModal({
 
   // Format currency and amount
   const rawAmount = Number(currentTx.amount) || 0;
+  // Network fee paid inside this same transaction (the total that left the balance is amount + fee).
+  const networkFee = Number(currentTx.networkFee) || 0;
   const currency = (currentTx.currency || 'USDC').toUpperCase();
   const isDeposit = currentTx.type === 'deposit' || currentTx.type === 'transfer_in' || currentTx.type === 'earning';
   const isWithdrawal = currentTx.type === 'withdrawal' || currentTx.type === 'transfer_out' || currentTx.type === 'payment';
@@ -191,12 +193,19 @@ export function TransactionDetailsModal({
             {view.statusLabel}
           </p>
           <p className="mt-1 text-[17px] font-medium text-gray-600 dark:text-[#e7e9ea] tabular-nums">
-            {formatUsdcNumber(rawAmount)} {currency}
+            {networkFee > 0 ? formatExactUsdcNumber(transactionTotal(currentTx)) : formatUsdcNumber(rawAmount)} {currency}
           </p>
           {message && <p className="mt-2 px-6 text-[14px] text-gray-500 dark:text-[#71767b]">{message}</p>}
         </div>
 
         <div className="px-1 text-[15px]">
+          {networkFee > 0 && (
+            <>
+              <Row label="Amount"><span className="tabular-nums">{formatExactUsdcNumber(rawAmount)} {currency}</span></Row>
+              <Row label="Network fee"><span data-testid="tx-detail-network-fee" className="tabular-nums">{formatExactUsdcNumber(networkFee)} {currency}</span></Row>
+              <Row label="Total"><span className="tabular-nums">{formatExactUsdcNumber(transactionTotal(currentTx))} {currency}</span></Row>
+            </>
+          )}
           {formattedDate && <Row label="Date">{formattedDate}</Row>}
           {currentTx.beneficiary?.bankName && (
             <Row label="Bank">

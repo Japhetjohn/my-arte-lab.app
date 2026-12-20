@@ -84,6 +84,12 @@ const transactionSchema = new mongoose.Schema({
     default: 0
   },
 
+  // Solana network fee this user paid inside this same transaction, on top of amount.
+  networkFee: {
+    type: Number,
+    default: 0
+  },
+
   netAmount: Number,
 
   reference: String,                 // Unique reference for the transaction

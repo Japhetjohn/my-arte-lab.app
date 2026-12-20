@@ -266,7 +266,7 @@ exports.getBooking = catchAsync(async (req, res, next) => {
 
   // The requester's own ledger records for this booking, so they can trace payment, release or refund.
   const transactions = await Transaction.find({ booking: booking._id, user: req.user._id })
-    .select('transactionId type amount currency status description createdAt completedAt -_id')
+    .select('transactionId type amount networkFee currency status description createdAt completedAt -_id')
     .sort({ createdAt: 1 })
     .lean();
 

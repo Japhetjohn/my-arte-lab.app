@@ -19,6 +19,18 @@ export function formatAmountWithCurrency(value: number | string | undefined | nu
   return `${formatUsdcNumber(value)} ${code}`;
 }
 
+/** What this transaction took from the balance: the amount plus the network fee paid inside it. */
+export function transactionTotal(tx: Transaction): number {
+  const fee = Number(tx.networkFee) || 0;
+  return Math.round(((Number(tx.amount) || 0) + fee) * 1e6) / 1e6;
+}
+
+/** Exact amount (up to 6 decimals, at least 2) so a total that includes a network fee is not rounded away. */
+export function formatExactUsdcNumber(value: number): string {
+  const n = Math.abs(Number(value) || 0);
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+}
+
 export type TxTone = 'success' | 'pending' | 'failed' | 'escrow' | 'neutral';
 export type TxIcon = 'in' | 'out' | 'escrow' | 'refund';
 
@@ -64,7 +76,9 @@ export function describeTransaction(tx: Transaction): TransactionView {
   const kind = kindOf(tx);
   const booking = (tx as unknown as { booking?: { serviceTitle?: string } }).booking;
   const base = {
-    amountText: formatAmountWithCurrency(tx.amount, tx.currency),
+    amountText: Number(tx.networkFee) > 0
+      ? `${formatExactUsdcNumber(transactionTotal(tx))} ${(tx.currency || 'USDC').toUpperCase()}`
+      : formatAmountWithCurrency(tx.amount, tx.currency),
     reference: tx.reference || tx.transactionId || undefined,
     bookingTitle: booking && typeof booking === 'object' ? booking.serviceTitle : undefined,
   };

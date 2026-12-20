@@ -113,6 +113,7 @@ class VerificationService {
         type: 'verification',
         amount: VERIFICATION_PRICE,
         currency: VERIFICATION_CURRENCY,
+        networkFee,
         status: 'completed',
         description: 'Verification badge subscription (1 month)',
         completedAt: now,
@@ -121,16 +122,7 @@ class VerificationService {
           expiresAt: newExpiresAt.toISOString(),
           notes: 'Platform verification subscription'
         }
-      }, ...(networkFee > 0 ? [{
-        transactionId: `${verificationTxId}-NF`,
-        user: userId,
-        type: 'network_fee',
-        amount: networkFee,
-        currency: VERIFICATION_CURRENCY,
-        status: 'completed',
-        description: 'Network fee for verification',
-        completedAt: now
-      }] : [])], { session, ordered: true });
+      }], { session });
 
       // Send the fee on-chain to the MyArteLab wallet (exactly once, after commit).
       const settlementKey = await settlementService.record({

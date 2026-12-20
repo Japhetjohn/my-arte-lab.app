@@ -7,30 +7,33 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#FFFFFF",
-  "theme_color": "#9747FF",
+  "background_color": "#FDFDFD",
+  "theme_color": "#9842FD",
   "prefer_related_applications": false,
+  "related_applications": [
+    { "platform": "webapp", "url": "https://app.myartelab.com/manifest.webmanifest" }
+  ],
   "icons": [
     {
-      "src": "/icons/icon-192-v7.png",
+      "src": "/icons/icon-192-v6.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable-192-v7.png",
+      "src": "/icons/icon-maskable-192-v6.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/icon-512-v7.png",
+      "src": "/icons/icon-512-v6.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable-512-v7.png",
+      "src": "/icons/icon-maskable-512-v6.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -123,6 +123,8 @@ export interface Transaction {
   transactionId?: string;
   type: 'deposit' | 'withdrawal' | 'payment' | 'earning' | 'refund' | 'platform_fee' | 'escrow' | 'verification' | 'transfer_in' | 'transfer_out' | 'network_fee' | string;
   amount: number;
+  /** Network fee paid inside this same transaction, on top of amount. */
+  networkFee?: number;
   fee?: number;
   netAmount?: number;
   currency: string;

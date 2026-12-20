@@ -470,9 +470,11 @@ describe('The person making the transaction pays the network fee, quoted by the 
     await bookingService.processBookingPayment(b._id, client._id);
     assert.deepEqual(await wallet(client._id), { balance: 49.8, legacyBalance: 49.8, pending: 0, escrow: 50.2 });
     assert.equal((await Booking.findById(b._id)).networkFee, 0.2);
-    const nf = await Transaction.find({ user: client._id, type: 'network_fee' });
-    assert.equal(nf.length, 1);
-    assert.equal(nf[0].amount, 0.2);
+    // Like a Solana wallet: the fee is inside the same payment transaction, not a separate row.
+    assert.equal(await Transaction.countDocuments({ user: client._id, type: 'network_fee' }), 0);
+    const pays = await Transaction.find({ user: client._id, type: 'payment' });
+    assert.equal(pays.length, 1);
+    assert.deepEqual([pays[0].amount, pays[0].networkFee], [50, 0.2]);
     assert.equal((await ledgerService.calculateAuthoritativeBalance(client._id)).totalDebits, 50.2);
 
     await Booking.updateOne({ _id: b._id }, { $set: { status: 'delivered' } });
@@ -489,6 +491,30 @@ describe('The person making the transaction pays the network fee, quoted by the 
     await Booking.updateOne({ _id: b2._id }, { $set: { status: 'in_progress' } });
     await bookingService.refundBookingWithTransaction(b2._id, client._id, 'test');
     assert.deepEqual(await wallet(client._id), { balance: 49.8, legacyBalance: 49.8, pending: 0, escrow: 0 });
+  });
+
+  it('the history balances: deposit - (amount + network fee) + refunds = wallet balance', async () => {
+    settlementService.fixedNetworkFeeForTests = 0.0731;
+    const creator = await makeUser({ role: 'creator' });
+    const client = await makeUser({ balance: 100 });
+    await Transaction.create({ transactionId: `TXN-DEP-${crypto.randomUUID()}`, user: client._id, type: 'deposit', amount: 100, currency: 'USDC', status: 'completed' });
+    const paid = await makeBooking({ client, creator, amount: 25 });
+    await bookingService.processBookingPayment(paid._id, client._id);
+    const refunded = await makeBooking({ client, creator, amount: 10 });
+    await bookingService.processBookingPayment(refunded._id, client._id);
+    await Booking.updateOne({ _id: refunded._id }, { $set: { status: 'in_progress' } });
+    await bookingService.refundBookingWithTransaction(refunded._id, client._id, 'test');
+    await verificationService.subscribe(client._id);
+
+    const w = await wallet(client._id);
+    const ledger = await ledgerService.calculateAuthoritativeBalance(client._id);
+    // 100 - (25 + 0.1462) - 1.0731 = 73.7807 (the refunded booking returned price and fee exactly)
+    assert.equal(w.balance, 73.7807);
+    assert.equal(ledger.calculatedBalance, Math.round(w.balance * 100) / 100);
+    const rows = await Transaction.find({ user: client._id, status: 'completed' }).lean();
+    const signed = rows.reduce((sum, t) => sum + (['deposit', 'refund'].includes(t.type) ? t.amount : -(t.amount + (t.networkFee || 0))), 0);
+    assert.equal(Math.round(signed * 1e6) / 1e6, w.balance);
+    assert.equal(rows.filter((t) => t.type === 'network_fee').length, 0);
   });
 
   it('refuses to charge when Switch cannot quote the fee, and charges nothing', async () => {
@@ -534,6 +560,9 @@ describe('The person making the transaction pays the network fee, quoted by the 
     const u = await makeUser({ balance: 5 });
     await verificationService.subscribe(u._id);
     assert.equal((await wallet(u._id)).balance, 3.9);
+    const vtx = await Transaction.findOne({ user: u._id, type: 'verification' });
+    assert.deepEqual([vtx.amount, vtx.networkFee], [1, 0.1]);
+    assert.equal(await Transaction.countDocuments({ user: u._id, type: 'network_fee' }), 0);
     const s2 = await Settlement.findOne({ kind: 'verification' });
     assert.deepEqual([s2.platformFee, s2.networkFee], [1, 0.1]);
   });
@@ -601,6 +630,20 @@ describe('Bank withdrawals: settlement, failure, reversal, reservations, history
     const rows = await Transaction.find({ reference: wd.reference });
     assert.equal(rows.length, 1);
     assert.equal(rows[0].status, 'completed');
+  });
+
+  it('a bank withdrawal settles amount + network fee in ONE history row, and the ledger matches', async () => {
+    const user = await makeUser({ balance: 100 });
+    await Transaction.create({ transactionId: `TXN-T-${crypto.randomUUID()}`, user: user._id, type: 'deposit', amount: 100, currency: 'USDC', status: 'completed' });
+    await ledgerService.reserveWithdrawalBalance(user._id, 40.0731);
+    const wd = await makeWithdrawal(user, 40, { reserve: false });
+    await WithdrawalTransaction.updateOne({ _id: wd._id }, { $set: { networkFeeUsdc: 0.0731, 'reservation.isReserved': true } });
+    await ledgerService.settleCompletedWithdrawal(await WithdrawalTransaction.findById(wd._id));
+    assert.deepEqual(await wallet(user._id), { balance: 59.9269, legacyBalance: 59.9269, pending: 0, escrow: 0 });
+    const rows = await Transaction.find({ user: user._id, type: { $in: ['withdrawal', 'network_fee'] } });
+    assert.equal(rows.length, 1);
+    assert.deepEqual([rows[0].type, rows[0].amount, rows[0].networkFee, rows[0].status], ['withdrawal', 40, 0.0731, 'completed']);
+    assert.equal((await ledgerService.calculateAuthoritativeBalance(user._id)).calculatedBalance, 59.93);
   });
 
   it('a failed withdrawal releases only its own reservation, once', async () => {
@@ -674,6 +717,7 @@ describe('Bank withdrawals: settlement, failure, reversal, reservations, history
     assert.equal((await WithdrawalTransaction.findOne({ user: user._id })).networkFeeUsdc, 0.1);
     const row = await Transaction.findOne({ user: user._id, type: 'withdrawal' });
     assert.equal(row.status, 'processing');
+    assert.deepEqual([row.amount, row.networkFee], [20, 0.1]);
   });
 
   it('a provider-rejected bank withdrawal is visible in history as failed and releases its reservation', async () => {
@@ -727,11 +771,10 @@ describe('Direct Solana withdrawals', () => {
     const done = await Transaction.findById(tx._id);
     assert.equal(done.status, 'completed');
     assert.ok(done.metadata.networkConfirmedAt);
-    // The user pays the network fee: 25 sent + 0.1 fee, with its own history row, charged once.
+    // The user pays the network fee: 25 sent + 0.1 fee, inside the same withdrawal transaction, charged once.
     assert.deepEqual(await wallet(user._id), { balance: 74.9, legacyBalance: 74.9, pending: 0, escrow: 0 });
-    const fees = await Transaction.find({ user: user._id, type: 'network_fee' });
-    assert.equal(fees.length, 1);
-    assert.equal(fees[0].amount, 0.1);
+    assert.deepEqual([done.amount, done.networkFee], [25, 0.1]);
+    assert.equal(await Transaction.countDocuments({ user: user._id, type: 'network_fee' }), 0);
   });
 
   it('an on-chain failure releases the reservation and debits nothing', async () => {

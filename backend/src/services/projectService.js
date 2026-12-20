@@ -243,20 +243,10 @@ class ProjectService {
             currency: application.proposedBudget.currency || 'USDC',
             status: 'completed',
             project: project._id,
+            networkFee,
             description: `Escrow payment for project "${project.title}"`,
             completedAt: new Date()
           },
-          ...(networkFee > 0 ? [{
-            transactionId: `${transactionId}-NF`,
-            user: client._id,
-            type: 'network_fee',
-            amount: networkFee,
-            currency: application.proposedBudget.currency || 'USDC',
-            status: 'completed',
-            project: project._id,
-            description: `Network fee for project "${project.title}"`,
-            completedAt: new Date()
-          }] : [])
         ],
         { session, ordered: true }
       );

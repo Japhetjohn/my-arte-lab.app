@@ -58,10 +58,12 @@ class LedgerService {
    */
   async upsertWithdrawalLedgerRecord(withdrawalTx, status, extra = {}) {
     const amount = parseFloat(Number(withdrawalTx.amountUsdc).toFixed(6));
+    const networkFee = parseFloat(Number(withdrawalTx.networkFeeUsdc || 0).toFixed(6));
     const update = {
       status,
       amount,
       netAmount: amount,
+      networkFee,
       currency: 'USDC',
       ...(status === 'completed' ? { completedAt: new Date() } : {}),
       ...(status === 'failed' ? { failedAt: new Date() } : {}),
@@ -443,17 +445,6 @@ class LedgerService {
       'metadata.beneficiary': lockedWithdrawalTx.beneficiary,
       'metadata.switchReference': lockedWithdrawalTx.switchReference
     });
-    if (networkFee > 0) {
-      await Transaction.updateOne(
-        { transactionId: `TXN-NF-${String(lockedWithdrawalTx.reference).replace(/[^A-Za-z0-9-]/g, '').slice(0, 48)}` },
-        { $setOnInsert: {
-          transactionId: `TXN-NF-${String(lockedWithdrawalTx.reference).replace(/[^A-Za-z0-9-]/g, '').slice(0, 48)}`,
-          user: lockedWithdrawalTx.user, type: 'network_fee', amount: networkFee, currency: 'USDC', status: 'completed',
-          reference: `${lockedWithdrawalTx.reference}-NF`, description: 'Network fee for withdrawal', completedAt: now
-        } },
-        { upsert: true }
-      );
-    }
 
     console.log(`[Ledger] Settled withdrawal of ${settleAmount} USDC for user ${lockedWithdrawalTx.user}. New balance: ${userUpdate?.wallet?.balance} USDC. LedgerTx: ${ledgerTx?.transactionId}`);
 
@@ -596,13 +587,15 @@ class LedgerService {
 
     for (const tx of completedTransactions) {
       const amt = parseFloat(tx.amount) || 0;
+      // A debit also cost the network fee paid inside the same transaction.
+      const fee = parseFloat(tx.networkFee) || 0;
       const curr = (tx.currency || 'USDC').toUpperCase();
       if (curr !== 'USDC') continue;
 
       if (['deposit', 'earning', 'bonus', 'onramp', 'refund', 'transfer_in'].includes(tx.type)) {
         totalCredits += amt;
       } else if (['withdrawal', 'payment', 'escrow', 'verification', 'offramp', 'platform_fee', 'transfer_out', 'network_fee'].includes(tx.type)) {
-        totalDebits += amt;
+        totalDebits += amt + fee;
       }
     }
 

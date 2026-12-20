@@ -96,6 +96,60 @@ export function detectIsStandalone(): boolean {
   return isDisplayStandalone || isDisplayFullscreen || isDisplayMinimalUi || isIOSStandalone;
 }
 
+/** Phones and tablets only: the install popup never opens by itself on a laptop or desktop. */
+function detectIsMobile(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = window.navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua)) return true;
+  // iPadOS reports itself as a Mac; a touch screen without a mouse gives it away.
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches && !window.matchMedia?.('(any-pointer: fine)').matches;
+  return Boolean(coarse && navigator.maxTouchPoints > 1);
+}
+
+const AUTO_PROMPTED_KEY = 'myartelab_pwa_auto_prompted';
+
+/** True when this device already has the app (opened from it now, installed earlier, or reported by the browser). */
+async function detectInstalled(): Promise<boolean> {
+  if (detectIsStandalone()) return true;
+  try {
+    if (localStorage.getItem(PWA_CONFIG.storageKeys.installed) === 'true') return true;
+  } catch {
+    // Storage blocked: fall through to the browser's own check.
+  }
+  try {
+    const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
+    if (typeof nav.getInstalledRelatedApps === 'function') {
+      const apps = await nav.getInstalledRelatedApps();
+      if (Array.isArray(apps) && apps.length > 0) return true;
+    }
+  } catch {
+    // Not supported in this browser.
+  }
+  return false;
+}
+
+/**
+ * The popup opens by itself at most once per device, only on a phone or tablet, and never when the app is
+ * installed. After that, installing stays available from Settings.
+ */
+async function mayAutoPrompt(): Promise<boolean> {
+  if (!detectIsMobile()) return false;
+  try {
+    if (localStorage.getItem(AUTO_PROMPTED_KEY)) return false;
+  } catch {
+    return false;
+  }
+  return !(await detectInstalled());
+}
+
+function markAutoPrompted() {
+  try {
+    localStorage.setItem(AUTO_PROMPTED_KEY, String(Date.now()));
+  } catch {
+    // Storage blocked: mayAutoPrompt already refuses when it can't read the marker.
+  }
+}
+
 export function detectIsIOS(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent || '';
@@ -136,6 +190,11 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
     setHasNativePrompt(nativePromptAvailable);
 
     if (standalone) {
+      try {
+        localStorage.setItem(PWA_CONFIG.storageKeys.installed, 'true');
+      } catch {
+        // Storage blocked: standalone mode alone still marks it installed.
+      }
       setStatus('installed');
       setModalMode('installed');
       return;
@@ -168,23 +227,20 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
 
     evaluateState();
 
-    const isAlreadyInstalled = () => {
-      const standalone = detectIsStandalone();
-      const marker = typeof localStorage !== 'undefined' && localStorage.getItem(PWA_CONFIG.storageKeys.installed) === 'true';
-      return standalone || marker;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const autoOpen = (mode: PwaModalMode, delay: number) => {
+      if (timer) return;
+      timer = setTimeout(async () => {
+        if (!(await mayAutoPrompt())) return;
+        markAutoPrompted();
+        setModalMode(mode);
+        setIsPromptOpen(true);
+      }, delay);
     };
 
     const handleBeforePrompt = () => {
       evaluateState();
-      if (!isAlreadyInstalled() && !isDismissCooldownActive()) {
-        const timer = setTimeout(() => {
-          if (!isAlreadyInstalled()) {
-            setModalMode('native');
-            setIsPromptOpen(true);
-          }
-        }, 3500);
-        return () => clearTimeout(timer);
-      }
+      autoOpen('native', 3500);
     };
 
     const handleInstalled = () => {
@@ -192,35 +248,20 @@ export function PwaInstallProvider({ children }: { children: React.ReactNode }) 
       setIsPromptOpen(false);
     };
 
-    window.addEventListener('beforeinstallprompt', handleBeforePrompt);
-    window.addEventListener('appinstalled', handleInstalled);
     window.addEventListener('myartelab:beforeinstallprompt', handleBeforePrompt);
     window.addEventListener('myartelab:appinstalled', handleInstalled);
 
-    const ios = detectIsIOS();
-    if (ios && !isAlreadyInstalled() && !isDismissCooldownActive()) {
-      const timer = setTimeout(() => {
-        if (!isAlreadyInstalled()) {
-          setModalMode('instructions-ios');
-          setIsPromptOpen(true);
-        }
-      }, 4000);
-      return () => {
-        clearTimeout(timer);
-        window.removeEventListener('beforeinstallprompt', handleBeforePrompt);
-        window.removeEventListener('appinstalled', handleInstalled);
-        window.removeEventListener('myartelab:beforeinstallprompt', handleBeforePrompt);
-        window.removeEventListener('myartelab:appinstalled', handleInstalled);
-      };
-    }
+    // iPhone/iPad have no install event: offer the Add to Home Screen steps once, in Safari only.
+    if (detectIsIOS() && !detectIsStandalone()) autoOpen('instructions-ios', 4000);
+    // The browser may have offered the install before this screen mounted.
+    if (globalDeferredPrompt) autoOpen('native', 3500);
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforePrompt);
-      window.removeEventListener('appinstalled', handleInstalled);
+      if (timer) clearTimeout(timer);
       window.removeEventListener('myartelab:beforeinstallprompt', handleBeforePrompt);
       window.removeEventListener('myartelab:appinstalled', handleInstalled);
     };
-  }, [evaluateState, isDismissCooldownActive]);
+  }, [evaluateState]);
 
   const promptInstall = useCallback(async () => {
     if (promptAttemptInProgressRef.current) return;
