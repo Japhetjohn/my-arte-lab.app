@@ -42,3 +42,7 @@ backend/.env
 
 # Git repositories
 *.git/
+
+# Web root: the deploy copies the built app (backend/frontend/app/dist) here; never commit build output.
+/backend/frontend/*
+!/backend/frontend/app/

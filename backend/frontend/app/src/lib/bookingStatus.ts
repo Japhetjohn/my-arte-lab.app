@@ -62,7 +62,7 @@ export function bookingRole(b: BookingLike, userId?: string | null): BookingRole
 export const hasActiveCounter = (b: BookingLike) =>
   !!(b.counterProposal && b.counterProposal.amount && !b.counterProposal.applied && ['pending', 'awaiting_payment'].includes(b.status));
 
-export const isRevision = (b: BookingLike) => b.status === 'in_progress' && (b.revisionRequests?.length || 0) > 0;
+const isRevision = (b: BookingLike) => b.status === 'in_progress' && (b.revisionRequests?.length || 0) > 0;
 
 export function formatMoney(amount: number | undefined, currency = 'USDC'): string {
   const n = Number(amount) || 0;
@@ -207,33 +207,12 @@ export function escrowView(b: BookingLike, role: BookingRole): { label: string; 
 /** Mirrors Booking.canBeCancelled() on the server. */
 export const canCancel = (b: BookingLike) => b.paymentStatus !== 'paid' && ['pending', 'awaiting_payment', 'confirmed'].includes(b.status);
 
-const DAY = 86_400_000;
 const dateFmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 export function formatDate(s?: string): string {
   if (!s) return '';
   const d = new Date(s);
   return Number.isNaN(d.getTime()) ? '' : dateFmt(d);
-}
-
-/** Dates in words. `overdue` only applies while work is actually underway. */
-export function bookingTiming(b: BookingLike, now = Date.now()): { text: string; overdue: boolean } {
-  if (b.status === 'completed' && b.completedAt) return { text: `Completed ${formatDate(b.completedAt)}`, overdue: false };
-  const start = b.startDate ? new Date(b.startDate) : null;
-  const end = b.endDate ? new Date(b.endDate) : null;
-  if (!end || Number.isNaN(end.getTime())) return { text: '', overdue: false };
-  const range =
-    start && !Number.isNaN(start.getTime()) && startOfDay(start) !== startOfDay(end)
-      ? `${dateFmt(start)} – ${dateFmt(end)}`
-      : dateFmt(end);
-  if (['confirmed', 'in_progress'].includes(b.status)) {
-    const days = Math.round((startOfDay(end) - startOfDay(new Date(now))) / DAY);
-    if (days < 0) return { text: `Due ${dateFmt(end)} · ${-days} ${-days === 1 ? 'day' : 'days'} overdue`, overdue: true };
-    if (days === 0) return { text: `Due today (${dateFmt(end)})`, overdue: false };
-    return { text: `Due ${dateFmt(end)} · in ${days} ${days === 1 ? 'day' : 'days'}`, overdue: false };
-  }
-  return { text: `Requested for ${range}`, overdue: false };
 }
 
 /** Bookings needing this person's action first, then active, then finished; newest first within a group. */

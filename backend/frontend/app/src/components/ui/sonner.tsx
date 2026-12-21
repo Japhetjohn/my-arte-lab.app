@@ -52,7 +52,7 @@ export interface ToasterProps {
   expand?: boolean;
 }
 
-export const TOAST_DURATIONS: Record<ToastType, number> = {
+const TOAST_DURATIONS: Record<ToastType, number> = {
   success: 3000,
   info: 3500,
   update: 4500,

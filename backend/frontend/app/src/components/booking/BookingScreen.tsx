@@ -67,9 +67,6 @@ export function Fact({ label, value, className }: { label: string; value: React.
   );
 }
 
-export const CARD = 'bg-white dark:bg-black rounded-[24px]';
-
-
 /**
  * One booking as a card: ID + status, a hairline, photo + title + person + two facts,
  * a hairline, then the buttons. `titleHref` makes the whole card open that page.
@@ -152,11 +149,6 @@ export function BookingCard({
       {footer && <div className="relative z-10 pt-4">{footer}</div>}
     </article>
   );
-}
-
-/** A white card of rows with hairlines between them (the reference's settings list). */
-export function RowCard({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn(CARD, 'px-5 flex flex-col', className)}>{children}</div>;
 }
 
 /** One row: icon, label, optional value, chevron. */

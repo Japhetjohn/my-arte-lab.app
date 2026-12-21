@@ -86,7 +86,7 @@ if (typeof window !== 'undefined') {
   });
 }
 
-export function detectIsStandalone(): boolean {
+function detectIsStandalone(): boolean {
   if (typeof window === 'undefined') return false;
   const isDisplayStandalone = window.matchMedia('(display-mode: standalone)').matches;
   const isDisplayFullscreen = window.matchMedia('(display-mode: fullscreen)').matches;
@@ -150,7 +150,7 @@ function markAutoPrompted() {
   }
 }
 
-export function detectIsIOS(): boolean {
+function detectIsIOS(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent || '';
   const isIOSPlatform = /iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream;

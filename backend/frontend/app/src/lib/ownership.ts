@@ -15,7 +15,7 @@ export type EntityWithId =
 /**
  * Safely extracts a normalized string ID from a user, creator, or raw identifier.
  */
-export function normalizeEntityId(entity: EntityWithId): string {
+function normalizeEntityId(entity: EntityWithId): string {
   if (!entity) return '';
   if (typeof entity === 'string') return entity.trim();
   if (typeof entity === 'object') {
@@ -34,28 +34,6 @@ export function isSameAccount(entityA: EntityWithId, entityB: EntityWithId): boo
   const idB = normalizeEntityId(entityB);
   if (!idA || !idB) return false;
   return idA === idB;
-}
-
-/**
- * Determines whether an action targeted at `targetEntity` is a self-interaction
- * by the currently authenticated user `currentUser`.
- */
-export function isSelfAction(currentUser: EntityWithId, targetEntity: EntityWithId): boolean {
-  return isSameAccount(currentUser, targetEntity);
-}
-
-/**
- * Evaluates available creator profile interaction permissions.
- */
-export function getCreatorInteractionPermissions(currentUser: EntityWithId, creator: EntityWithId) {
-  const isSelf = isSameAccount(currentUser, creator);
-  return {
-    isSelf,
-    canBook: !isSelf,
-    canMessage: !isSelf,
-    canFavorite: !isSelf,
-    canReview: !isSelf,
-  };
 }
 
 /**

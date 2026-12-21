@@ -18,7 +18,7 @@ export interface NetworkFeeQuote {
   currency: string;
 }
 
-export async function getNetworkFee(params: NetworkFeeFor): Promise<NetworkFeeQuote> {
+async function getNetworkFee(params: NetworkFeeFor): Promise<NetworkFeeQuote> {
   const res = await api.get('/wallet/network-fee', { params, timeout: 20000 });
   return res.data?.data as NetworkFeeQuote;
 }

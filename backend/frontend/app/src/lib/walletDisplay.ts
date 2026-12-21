@@ -10,11 +10,8 @@ export function formatUsdcNumber(value: number | string | undefined | null): str
   return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** "1,234.50 USDC" */
-export const formatUsdc = (value: number | string | undefined | null) => `${formatUsdcNumber(value)} USDC`;
-
 /** Amount in a transaction's own currency: "150,000.00 NGN" or "20.00 USDC" (no currency symbols). */
-export function formatAmountWithCurrency(value: number | string | undefined | null, currency?: string): string {
+function formatAmountWithCurrency(value: number | string | undefined | null, currency?: string): string {
   const code = (currency || 'USDC').toUpperCase() === 'USD' ? 'USDC' : (currency || 'USDC').toUpperCase();
   return `${formatUsdcNumber(value)} ${code}`;
 }
@@ -150,43 +147,9 @@ export function describeTransaction(tx: Transaction): TransactionView {
   }
 }
 
-/** Short reference for list rows: first 8 characters of the reference or transaction ID. */
-export const shortReference = (ref?: string) => (ref ? (ref.length > 12 ? `${ref.slice(0, 8)}…` : ref) : '');
-
 export interface TransactionGroup {
   key: string;
   label: string;
   items: Transaction[];
 }
 
-/** Groups transactions by calendar day: Today, Yesterday, then dates. Platform fees are internal and hidden. */
-export function groupTransactionsByDay(transactions: Transaction[], now = new Date()): TransactionGroup[] {
-  const groups = new Map<string, TransactionGroup>();
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  for (const tx of transactions) {
-    if ((tx.type as string) === 'platform_fee') continue;
-    const d = tx.createdAt ? new Date(tx.createdAt) : null;
-    let key = 'earlier';
-    let label = 'Earlier';
-    if (d && !isNaN(d.getTime())) {
-      if (d.toDateString() === now.toDateString()) {
-        key = 'today';
-        label = 'Today';
-      } else if (d.toDateString() === yesterday.toDateString()) {
-        key = 'yesterday';
-        label = 'Yesterday';
-      } else {
-        key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-        label = d.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
-        });
-      }
-    }
-    if (!groups.has(key)) groups.set(key, { key, label, items: [] });
-    groups.get(key)!.items.push(tx);
-  }
-  return [...groups.values()];
-}

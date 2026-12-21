@@ -26,9 +26,13 @@ ssh -F /dev/null -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} << 'REMOTE_SC
   
   echo "📥 Pulling latest code from git..."
   cd /var/www/myartelab
+  # Keep the live site serving while the code updates: the web root is build output, not tracked by git.
+  rm -rf /tmp/mal-webroot && mkdir -p /tmp/mal-webroot
+  (cd backend/frontend && find . -mindepth 1 -maxdepth 1 ! -name app -exec cp -a {} /tmp/mal-webroot/ \;)
   git reset --hard HEAD
   git clean -fd
   git pull origin main
+  cp -an /tmp/mal-webroot/. backend/frontend/
   
   echo ""
   echo "📦 Installing backend dependencies..."
@@ -45,6 +49,8 @@ ssh -F /dev/null -o StrictHostKeyChecking=no ${VPS_USER}@${VPS_IP} << 'REMOTE_SC
   echo "📂 Copying build files to web root..."
   cp -r dist/* /var/www/myartelab/backend/frontend/
   cp -r dist/assets /var/www/myartelab/backend/frontend/
+  # Old build chunks stay a week for pages still open on an older version, then go.
+  find /var/www/myartelab/backend/frontend/assets -type f -mtime +7 -delete || true
 
   echo ""
   echo "🗺️ Generating production sitemap with live creators..."

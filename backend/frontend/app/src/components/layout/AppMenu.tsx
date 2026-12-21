@@ -57,7 +57,7 @@ function Row({
 
 /**
  * Signed in: Home, Creators, Opportunities, Bookings, Wallet, Messages, Notifications,
- * and Log out at the bottom (Help lives in Profile & Settings). Profile & Settings is the header avatar.
+ * Support, and Log out at the bottom. Profile & Settings is the header avatar.
  * Guests: Home, Creators, Opportunities, and Log in (the sign-in page links to sign-up).
  *
  * `fill` stretches the menu to its container's height so Log out / Log in sits at the bottom.
@@ -67,7 +67,7 @@ export function MenuList({ onNavigate, className, fill = false }: { onNavigate?:
   const unread = useUnread();
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
   const signedIn = !!user;
-  const main = signedIn ? [...PRIMARY_NAV, NAV.messages, NAV.notifications] : PRIMARY_NAV.filter((i) => !i.authOnly);
+  const main = signedIn ? [...PRIMARY_NAV, NAV.messages, NAV.notifications, NAV.support] : PRIMARY_NAV.filter((i) => !i.authOnly);
   const badgeFor = (item: NavDestination) =>
     item === NAV.messages ? unread.messages : item === NAV.notifications ? unread.notifications : 0;
 

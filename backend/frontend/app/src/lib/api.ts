@@ -1,38 +1,5 @@
 import { api } from '@/contexts/AuthContext';
 
-// Auth Service
-export const authService = {
-  login: (email: string, password: string) =>
-    api.post('/auth/login', { email, password }),
-
-  register: (data: any) =>
-    api.post('/auth/register', data),
-
-  verifyEmail: (code: string) =>
-    api.post('/auth/verify-email', { code }),
-
-  resendVerification: () =>
-    api.post('/auth/resend-verification'),
-
-  forgotPassword: (email: string) =>
-    api.post('/auth/forgot-password', { email }),
-
-  resetPassword: (token: string, newPassword: string) =>
-    api.post('/auth/reset-password', { token, newPassword }),
-
-  getMe: () =>
-    api.get('/auth/me'),
-
-  logout: () =>
-    api.post('/auth/logout'),
-
-  updateProfile: (data: any) =>
-    api.put('/auth/profile', data),
-
-  refreshToken: () =>
-    api.post('/auth/refresh-token'),
-};
-
 // Wallet Service
 export const walletService = {
   getWallet: () =>
@@ -170,87 +137,6 @@ export const uploadService = {
   },
 };
 
-// User Service
-export const userService = {
-  getProfile: () =>
-    api.get('/users/profile'),
-
-  updateProfile: (data: any) =>
-    api.put('/users/profile', data),
-
-  changePassword: (oldPassword: string, newPassword: string) =>
-    api.put('/users/change-password', { oldPassword, newPassword }),
-
-  getNotifications: (params?: { page?: number; limit?: number }) =>
-    api.get('/users/notifications', { params }),
-
-  markNotificationAsRead: (id: string) =>
-    api.put(`/users/notifications/${id}/read`),
-
-  markAllNotificationsAsRead: () =>
-    api.put('/users/notifications/read-all'),
-};
-
-// Creator Service
-export const creatorService = {
-  getCreators: (params?: { page?: number; limit?: number; category?: string; search?: string }) =>
-    api.get('/creators', { params }),
-
-  getCreator: (id: string) =>
-    api.get(`/creators/${id}`),
-
-  getCreatorPortfolio: (id: string) =>
-    api.get(`/creators/${id}/portfolio`),
-
-  getCreatorReviews: (id: string, params?: { page?: number; limit?: number }) =>
-    api.get(`/creators/${id}/reviews`, { params }),
-};
-
-// Booking Service
-export const bookingService = {
-  getBookings: (params?: { page?: number; limit?: number; status?: string }) =>
-    api.get('/bookings', { params }),
-
-  getBooking: (id: string) =>
-    api.get(`/bookings/${id}`),
-
-  createBooking: (data: any) =>
-    api.post('/bookings', data),
-
-  updateBookingStatus: (id: string, status: string) =>
-    api.put(`/bookings/${id}/status`, { status }),
-
-  cancelBooking: (id: string, reason?: string) =>
-    api.post(`/bookings/${id}/cancel`, { reason }),
-};
-
-// Message Service
-export const messageService = {
-  getConversations: () =>
-    api.get('/messages/conversations'),
-
-  getMessages: (conversationId: string, params?: { page?: number; limit?: number }) =>
-    api.get(`/messages/conversations/${conversationId}/messages`, { params }),
-
-  sendMessage: (conversationId: string, content: string) =>
-    api.post(`/messages/conversations/${conversationId}/messages`, { content }),
-
-  createConversation: (participantId: string) =>
-    api.post('/messages/conversations', { participantId }),
-
-  markAsRead: (conversationId: string) =>
-    api.put(`/messages/conversations/${conversationId}/read`),
-};
-
-// Categories Service
-export const categoryService = {
-  getCategories: () =>
-    api.get('/categories'),
-
-  getCategory: (id: string) =>
-    api.get(`/categories/${id}`),
-};
-
 // Social Feed & Services API
 function deviceViewerId(): string | undefined {
   try {
@@ -359,5 +245,4 @@ export const projectService = {
   sendProjectMessage: (projectId: string, message: string) =>
     api.post(`/projects/${projectId}/messages`, { message }),
 };
-
 

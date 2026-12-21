@@ -645,4 +645,3 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
   );
 }
 
-export default CreatorProfile;

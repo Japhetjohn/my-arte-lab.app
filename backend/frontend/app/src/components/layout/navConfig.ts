@@ -1,4 +1,4 @@
-import { Home2, Profile2User, Briefcase, Calendar, EmptyWallet, Messages2, Notification, type Icon } from 'iconsax-reactjs';
+import { Home2, Profile2User, Briefcase, Calendar, EmptyWallet, MessageQuestion, Messages2, Notification, type Icon } from 'iconsax-reactjs';
 
 /**
  * Single navigation map for the whole app (side menu on phones, left column on desktop).
@@ -64,6 +64,13 @@ export const NAV = {
     authOnly: true,
     isActive: (p) => startsWithAny(p, ['/notifications']),
   },
+  support: {
+    label: 'Support',
+    path: '/support',
+    icon: MessageQuestion,
+    authOnly: true,
+    isActive: (p) => startsWithAny(p, ['/support']),
+  },
 } satisfies Record<string, NavDestination>;
 
 export const PRIMARY_NAV: NavDestination[] = [
@@ -73,8 +80,5 @@ export const PRIMARY_NAV: NavDestination[] = [
   NAV.bookings,
   NAV.wallet,
 ];
-
-export const visibleNav = (items: NavDestination[], signedIn: boolean) =>
-  items.filter((item) => !item.authOnly || signedIn);
 
 export const formatBadge = (count: number) => (count > 99 ? '99+' : String(count));

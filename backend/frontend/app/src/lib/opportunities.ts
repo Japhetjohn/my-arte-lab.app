@@ -97,47 +97,6 @@ export function applicationState(appStatus?: string, projectStatus?: string): Ap
   return 'submitted';
 }
 
-export const APPLICATION_STATE_LABEL: Record<ApplicationState, string> = {
-  submitted: 'Submitted',
-  accepted: 'Accepted',
-  declined: 'Not selected',
-  withdrawn: 'Withdrawn',
-  closed: 'Closed',
-};
-
-/** What happens next, for the creator. Accepted proposals follow the project's escrow status. */
-export function applicationNextStep(state: ApplicationState, projectStatus?: string): string {
-  switch (state) {
-    case 'submitted':
-      return 'The client is reviewing proposals. You will be notified if they accept yours.';
-    case 'declined':
-      return 'The client chose another proposal for this project.';
-    case 'withdrawn':
-      return 'This proposal was withdrawn.';
-    case 'closed':
-      return 'This opportunity is no longer taking proposals.';
-    case 'accepted':
-      if (projectStatus === 'awaiting_payment') return 'Waiting for the client to fund escrow before work starts.';
-      if (projectStatus === 'in_progress') return 'Escrow is funded. Work is in progress.';
-      if (projectStatus === 'delivered') return 'Work delivered. Waiting for the client to approve and release payment.';
-      if (projectStatus === 'completed') return 'Completed and paid.';
-      if (projectStatus === 'cancelled') return 'This project was cancelled.';
-      return 'The client accepted your proposal.';
-  }
-}
-
-/** Project status in words, for the client's own list. */
-const PROJECT_STATUS_LABEL: Record<string, string> = {
-  open: 'Open for proposals',
-  in_review: 'In review',
-  awaiting_payment: 'Awaiting escrow deposit',
-  in_progress: 'In progress',
-  delivered: 'Delivered',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-};
-export const projectStatusLabel = (s?: string) => (s ? PROJECT_STATUS_LABEL[s] || formatCategory(s) : '');
-
 // ---------------------------------------------------------------------------------------------
 // Search, category filter and sort (client-side over the open opportunities the page loads)
 // ---------------------------------------------------------------------------------------------

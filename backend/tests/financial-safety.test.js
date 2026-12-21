@@ -121,6 +121,14 @@ async function makeUser({ balance = 0, pending = 0, escrow = 0, role = 'client' 
   return User.findById(_id);
 }
 
+async function makeAdmin(email, password, bcryptjs) {
+  await User.collection.deleteOne({ email });
+  await User.collection.insertOne({
+    firstName: 'Admin', lastName: 'Test', name: 'Admin Test', email, role: 'creator', isEmailVerified: true, isActive: true,
+    password: bcryptjs.hashSync(password, 4), loginAttempts: 0, wallet: { balance: 0, pendingBalance: 0, pendingWithdrawal: 0, currency: 'USDC' }, __v: 0
+  });
+}
+
 async function makeBooking({ client, creator, amount, status = 'awaiting_payment', paymentStatus = 'pending', counterProposal = null }) {
   const now = new Date();
   return Booking.create({
@@ -1438,17 +1446,24 @@ describe('Analytics dashboard: owner-only sign-in, read-only numbers that add up
   const OWNER = 'owner@example.test';
   const PASS = 'correct-horse-battery';
   let app;
-  before(() => {
-    process.env.DASHBOARD_ADMIN_EMAIL = OWNER;
-    process.env.DASHBOARD_ADMIN_PASSWORD_HASH = bcryptjs.hashSync(PASS, 4);
+  before(async () => {
+    process.env.DASHBOARD_ADMIN_EMAILS = `${OWNER}, second-admin@example.test`;
     app = dashApp();
   });
-  after(() => { delete process.env.DASHBOARD_ADMIN_EMAIL; delete process.env.DASHBOARD_ADMIN_PASSWORD_HASH; });
-  const signIn = async () => (await request(app).post('/api/analystics/login').send({ email: OWNER, password: PASS })).body.data.token;
+  after(() => { delete process.env.DASHBOARD_ADMIN_EMAILS; });
+  const signIn = async () => {
+    await makeAdmin(OWNER, PASS, bcryptjs);
+    return (await request(app).post('/api/analystics/login').send({ email: OWNER, password: PASS })).body.data.token;
+  };
 
-  it('only the owner email + password signs in; everything else is refused', async () => {
+  it('only listed admins sign in, with their MyArteLab password; everyone else is refused', async () => {
+    await makeAdmin(OWNER, PASS, bcryptjs);
     assert.equal((await request(app).post('/api/analystics/login').send({ email: OWNER, password: 'wrong' })).status, 401);
-    assert.equal((await request(app).post('/api/analystics/login').send({ email: 'someone@example.test', password: PASS })).status, 401);
+    // A real MyArteLab user with the right password, but not an admin.
+    await makeAdmin('regular@example.test', PASS, bcryptjs);
+    assert.equal((await request(app).post('/api/analystics/login').send({ email: 'regular@example.test', password: PASS })).status, 401);
+    // Listed as admin but no account.
+    assert.equal((await request(app).post('/api/analystics/login').send({ email: 'second-admin@example.test', password: PASS })).status, 401);
     assert.equal((await request(app).get('/api/analystics/overview')).status, 401);
     // A normal app session token is not a dashboard token.
     const userToken = jwt.sign({ id: new mongoose.Types.ObjectId().toString() }, process.env.JWT_SECRET, { expiresIn: '1h' });
@@ -1456,6 +1471,11 @@ describe('Analytics dashboard: owner-only sign-in, read-only numbers that add up
     const token = await signIn();
     assert.ok(token);
     assert.equal((await request(app).get('/api/analystics/session').set('Authorization', `Bearer ${token}`)).status, 200);
+    // Removing someone from the admin list ends their session straight away.
+    const saved = process.env.DASHBOARD_ADMIN_EMAILS;
+    process.env.DASHBOARD_ADMIN_EMAILS = 'second-admin@example.test';
+    assert.equal((await request(app).get('/api/analystics/session').set('Authorization', `Bearer ${token}`)).status, 401);
+    process.env.DASHBOARD_ADMIN_EMAILS = saved;
   });
 
   it('overview: revenue is the 10% fee on released bookings, GMV is what clients paid', async () => {
@@ -1543,9 +1563,8 @@ describe('Support tickets: users open and follow tickets, the dashboard answers 
   let app;
   let sent;
   let notes;
-  before(() => {
-    process.env.DASHBOARD_ADMIN_EMAIL = OWNER;
-    process.env.DASHBOARD_ADMIN_PASSWORD_HASH = bcryptjs.hashSync(PASS, 4);
+  before(async () => {
+    process.env.DASHBOARD_ADMIN_EMAILS = OWNER;
     app = express();
     app.use(express.json());
     app.use('/api/support', require(path.join(SRC, 'routes/supportRoutes')));
@@ -1557,8 +1576,11 @@ describe('Support tickets: users open and follow tickets, the dashboard answers 
     stub(emailService, 'sendCustomEmail', async (m) => { sent.push(m); return { ok: true }; });
     stub(notificationService, 'createNotification', async (n) => { notes.push(n); return n; });
   });
-  after(() => { restoreStubs(); delete process.env.DASHBOARD_ADMIN_EMAIL; delete process.env.DASHBOARD_ADMIN_PASSWORD_HASH; });
-  const owner = async () => `Bearer ${(await request(app).post('/api/analystics/login').send({ email: OWNER, password: PASS })).body.data.token}`;
+  after(() => { restoreStubs(); delete process.env.DASHBOARD_ADMIN_EMAILS; });
+  const owner = async () => {
+    await makeAdmin(OWNER, PASS, bcryptjs);
+    return `Bearer ${(await request(app).post('/api/analystics/login').send({ email: OWNER, password: PASS })).body.data.token}`;
+  };
   const open = (body) => request(app).post('/api/support/tickets').send({ category: 'payments', subject: 'Deposit not showing', description: 'I sent 20 USDC an hour ago and it is not in my wallet yet.', ...body });
 
   it('opening a ticket gives a MAL reference, a confirmation email and a high priority for money topics', async () => {

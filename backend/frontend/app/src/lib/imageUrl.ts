@@ -52,10 +52,3 @@ export function getAvatarUrl(url: string | undefined | null, fallback: string = 
   return resolved || fallback;
 }
 
-/**
- * Get cover image URL with fallback
- */
-export function getCoverImageUrl(url: string | undefined | null, fallback: string = '/images/hero-bg.jpg'): string {
-  const resolved = getImageUrl(url);
-  return resolved || fallback;
-}

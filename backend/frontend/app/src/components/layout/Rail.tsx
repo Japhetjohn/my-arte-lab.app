@@ -1,6 +1,3 @@
-import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
-import { getAvatarUrl } from '@/lib/imageUrl';
 import { SidebarNav } from './Sidebar';
 
 /*
@@ -12,102 +9,6 @@ import { SidebarNav } from './Sidebar';
  * - Purple is reserved for links/actions and the active state; no other accent colours.
  * - Sections are separated by spacing and a single hairline, with a small uppercase heading.
  */
-
-export const RAIL_HEADING_CLASS =
-  'text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-[#71767b]';
-
-interface RailSectionProps {
-  title?: string;
-  action?: { label: string; href?: string; onClick?: () => void };
-  children: ReactNode;
-  className?: string;
-}
-
-/** A titled group in a side column. Sections are separated by space. */
-export function RailSection({ title, action, children, className }: RailSectionProps) {
-  return (
-    <section className={cn('pt-7 first:pt-0', className)}>
-      {(title || action) && (
-        <div className="flex items-center justify-between mb-3">
-          {title && <h3 className={RAIL_HEADING_CLASS}>{title}</h3>}
-          {action &&
-            (action.href ? (
-              <a href={action.href} className="text-xs font-medium text-[#9747FF] hover:underline">
-                {action.label}
-              </a>
-            ) : (
-              <button type="button" onClick={action.onClick} className="text-xs font-medium text-[#9747FF] hover:underline cursor-pointer">
-                {action.label}
-              </button>
-            ))}
-        </div>
-      )}
-      {children}
-    </section>
-  );
-}
-
-/** Label / value row for small summaries (counts, amounts, dates). */
-export function RailStat({ label, value, emphasis = false }: { label: string; value: ReactNode; emphasis?: boolean }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <span className="text-sm text-gray-500 dark:text-[#71767b]">{label}</span>
-      <span
-        className={cn(
-          'text-sm tabular-nums text-right',
-          emphasis ? 'font-semibold text-gray-900 dark:text-[#e7e9ea]' : 'font-medium text-gray-800 dark:text-[#e7e9ea]'
-        )}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-/** Short explanatory copy. */
-export function RailText({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn('text-sm leading-relaxed text-gray-600 dark:text-[#71767b]', className)}>{children}</p>;
-}
-
-/** Plain list of short points (no icons). */
-export function RailList({ items }: { items: string[] }) {
-  return (
-    <ul className="space-y-2">
-      {items.map((item) => (
-        <li key={item} className="text-sm leading-snug text-gray-600 dark:text-[#71767b]">
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Text link row, e.g. "Explore creators". */
-export function RailLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} className="block py-1.5 text-sm font-medium text-[#9747FF] hover:underline">
-      {children}
-    </a>
-  );
-}
-
-/** Small avatar with an initial fallback, in neutral tones. */
-export function RailAvatar({ src, name, size = 36 }: { src?: string; name?: string; size?: number }) {
-  return (
-    <span
-      className="rounded-full overflow-hidden bg-gray-100 dark:bg-[#26292d] flex items-center justify-center shrink-0"
-      style={{ width: size, height: size }}
-    >
-      {src ? (
-        <img src={getAvatarUrl(src)} alt="" className="w-full h-full object-cover" />
-      ) : (
-        <span className="text-gray-600 dark:text-[#e7e9ea] font-semibold" style={{ fontSize: Math.round(size * 0.4) }}>
-          {(name || '?').trim().charAt(0).toUpperCase()}
-        </span>
-      )}
-    </span>
-  );
-}
 
 /**
  * Left column shared by every desktop page: just the menu, as tall as the window,
@@ -121,20 +22,3 @@ export function AppSidebar() {
   );
 }
 
-/** Shared escrow explainer, so every page tells the same story in the same words. */
-export function EscrowNote({ title = 'Escrow protection' }: { title?: string }) {
-  return (
-    <RailSection title={title}>
-      <RailText className="mb-3">
-        Payments are held in escrow and only released when the client approves the delivered work.
-      </RailText>
-      <RailList
-        items={[
-          'Funds released only after approval',
-          'Clear milestones and revision rounds',
-          'Refunds if a project is not delivered',
-        ]}
-      />
-    </RailSection>
-  );
-}

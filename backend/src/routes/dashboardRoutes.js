@@ -2,11 +2,10 @@
  * Analytics dashboard API. Mounted at /api/analystics. Read-only except for support tickets
  * (replies, internal notes, status and priority), which are the owner's support desk.
  *
- * Sign-in is separate from user accounts: one owner email and a bcrypt password hash, both only in the
- * server environment (DASHBOARD_ADMIN_EMAIL, DASHBOARD_ADMIN_PASSWORD_HASH). Nothing here changes money or ledger data.
+ * Sign-in uses MyArteLab accounts (same email and password as the app), and only the accounts listed in
+ * DASHBOARD_ADMIN_EMAILS (comma-separated, server environment) can open it. Nothing here changes money or ledger data.
  */
 const express = require('express');
-const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
@@ -52,44 +51,68 @@ const loginLimiter = rateLimit({
   handler: (req, res) => res.status(429).json({ success: false, error: 'Too many attempts. Try again in 15 minutes.' })
 });
 
-const safeEqual = (a, b) => {
-  const x = crypto.createHash('sha256').update(String(a)).digest();
-  const y = crypto.createHash('sha256').update(String(b)).digest();
-  return crypto.timingSafeEqual(x, y);
+const adminEmails = () =>
+  String(process.env.DASHBOARD_ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+// A throwaway hash so an unknown email takes as long as a wrong password.
+let dummyHash = null;
+const dummyCompare = async (password) => {
+  if (!dummyHash) dummyHash = await bcrypt.hash('not-a-real-password', 12);
+  return bcrypt.compare(password, dummyHash);
 };
 
 router.post('/login', loginLimiter, catchAsync(async (req, res) => {
-  const ownerEmail = (process.env.DASHBOARD_ADMIN_EMAIL || '').trim().toLowerCase();
-  const hash = process.env.DASHBOARD_ADMIN_PASSWORD_HASH || '';
-  if (!ownerEmail || !hash || !process.env.JWT_SECRET) {
+  const admins = adminEmails();
+  if (!admins.length || !process.env.JWT_SECRET) {
     return res.status(503).json({ success: false, error: 'Dashboard sign-in is not set up on the server.' });
   }
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
-  // Always run the hash check so a wrong email and a wrong password take the same time.
-  const passwordOk = await bcrypt.compare(password, hash);
-  if (!safeEqual(email, ownerEmail) || !passwordOk) {
+  const user = admins.includes(email) ? await User.findOne({ email }).select('+password') : null;
+  if (!user) {
+    await dummyCompare(password);
     console.warn(`[SECURITY] Failed analytics dashboard sign-in from IP: ${req.ip}`);
     return res.status(401).json({ success: false, error: 'Wrong email or password.' });
   }
-  const token = jwt.sign({ sub: 'dashboard-owner', email: ownerEmail }, process.env.JWT_SECRET, { audience: AUDIENCE, expiresIn: `${TOKEN_HOURS}h` });
-  res.json({ success: true, data: { token, email: ownerEmail, expiresIn: TOKEN_HOURS * 3600 } });
+  if (user.isLocked()) {
+    return res.status(423).json({ success: false, error: 'Account is locked after too many attempts. Try again later.' });
+  }
+  if (!(await user.comparePassword(password))) {
+    await user.incLoginAttempts();
+    console.warn(`[SECURITY] Failed analytics dashboard sign-in for an admin account from IP: ${req.ip}`);
+    return res.status(401).json({ success: false, error: 'Wrong email or password.' });
+  }
+  if (user.isActive === false) return res.status(403).json({ success: false, error: 'This account is disabled.' });
+  if (user.loginAttempts > 0) await user.resetLoginAttempts();
+  const token = jwt.sign({ sub: String(user._id), email: user.email }, process.env.JWT_SECRET, { audience: AUDIENCE, expiresIn: `${TOKEN_HOURS}h` });
+  res.json({ success: true, data: { token, email: user.email, name: fullName(user), expiresIn: TOKEN_HOURS * 3600 } });
 }));
 
-const requireOwner = (req, res, next) => {
+// Every request re-checks the account: removing an email from DASHBOARD_ADMIN_EMAILS or disabling the account
+// ends access straight away.
+const requireOwner = catchAsync(async (req, res, next) => {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return res.status(401).json({ success: false, error: 'Sign in required.' });
+  const deny = (error) => res.status(401).json({ success: false, error });
+  if (!token) return deny('Sign in required.');
+  let payload;
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET, { audience: AUDIENCE });
-    const ownerEmail = (process.env.DASHBOARD_ADMIN_EMAIL || '').trim().toLowerCase();
-    if (payload.sub !== 'dashboard-owner' || !ownerEmail || payload.email !== ownerEmail) throw new Error('not owner');
-    res.set('Cache-Control', 'no-store');
-    next();
+    payload = jwt.verify(token, process.env.JWT_SECRET, { audience: AUDIENCE });
   } catch {
-    return res.status(401).json({ success: false, error: 'Session expired. Sign in again.' });
+    return deny('Session expired. Sign in again.');
   }
-};
+  const user = oid(payload.sub) ? await User.findById(payload.sub).select('email isActive').lean() : null;
+  const email = String(user?.email || '').toLowerCase();
+  if (!user || user.isActive === false || !adminEmails().includes(email) || email !== String(payload.email || '').toLowerCase()) {
+    return deny('Session expired. Sign in again.');
+  }
+  req.dashboardAdmin = { id: user._id, email };
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 router.use(requireOwner);
 router.get('/session', (req, res) => res.json({ success: true, data: { ok: true } }));

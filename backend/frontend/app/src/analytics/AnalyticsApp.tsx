@@ -125,7 +125,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <AuthLayout
       title="Analytics"
-      subtitle="Sign in to see everything happening on MyArteLab."
+      subtitle="Sign in with your MyArteLab account. Admins only."
       actions={
         <button type="submit" form="analytics-sign-in" disabled={busy} className={AUTH_PRIMARY_BUTTON_CLASS}>
           {busy ? <Spinner size="sm" variant="white" /> : 'Sign in'}

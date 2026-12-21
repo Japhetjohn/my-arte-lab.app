@@ -21,7 +21,6 @@ import {
   ImportCurve,
   Lock1,
   Logout,
-  MessageQuestion,
   Moon,
   Notification,
   ShieldTick,
@@ -458,7 +457,6 @@ export function Settings() {
 
           <Section title="Security">
             <MenuRow icon={Lock1} label="Password" onClick={() => setIsPasswordOpen(true)} testId="row-password" />
-            <MenuRow icon={MessageQuestion} label="Help & support" value="Tickets" href="/support" testId="row-support" />
             <MenuRow icon={Logout} label="Sign out" danger onClick={() => setIsLogoutOpen(true)} testId="row-sign-out" />
           </Section>
 
@@ -742,6 +740,3 @@ export function Settings() {
   );
 }
 
-// Also export as Profile for alias compatibility
-export const Profile = Settings;
-export default Settings;

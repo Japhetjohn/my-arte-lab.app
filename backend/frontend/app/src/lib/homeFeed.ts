@@ -13,17 +13,3 @@ export function timeAgo(date?: string | Date): string {
   return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-/**
- * Rotate the activity-ranked creator list so the module does not always feature the same accounts:
- * the top `pinned` creators stay (relevance), the remaining slots step through the rest of the
- * ranked pool once per day. Deterministic within a day, so the rail does not reshuffle on every visit.
- */
-export function rotateFeatured<T>(ranked: T[], count = 5, pinned = 2): T[] {
-  if (ranked.length <= count) return ranked;
-  const head = ranked.slice(0, pinned);
-  const pool = ranked.slice(pinned);
-  const slots = count - pinned;
-  const day = Math.floor(Date.now() / 86_400_000);
-  const start = (day * slots) % pool.length;
-  return [...head, ...Array.from({ length: slots }, (_, i) => pool[(start + i) % pool.length])];
-}

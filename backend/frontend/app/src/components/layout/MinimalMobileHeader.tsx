@@ -68,5 +68,3 @@ export function AppHeader({ desktopSidebar = true }: { desktopSidebar?: boolean 
   );
 }
 
-/** @deprecated kept for older imports; the header is now rendered once by App. */
-export const MinimalMobileHeader = AppHeader;

@@ -26,7 +26,7 @@ export interface DiscoverableCreator {
 }
 
 /** The specialties MyArteLab offers, in display order. */
-export const SPECIALTIES: { slug: string; label: string }[] = [
+const SPECIALTIES: { slug: string; label: string }[] = [
   { slug: 'photography', label: 'Photography' },
   { slug: 'videography', label: 'Videography' },
   { slug: 'graphic_design', label: 'Graphic Design' },
@@ -127,11 +127,3 @@ export function discoverCreators<T extends DiscoverableCreator>(list: T[], f: Di
   return result; // 'recommended' keeps the API's activity-based order
 }
 
-/** Specialty chips: only specialties that at least one creator has, most common first, "Other" last. */
-export function specialtyCounts(list: DiscoverableCreator[]): { slug: string; label: string; count: number }[] {
-  const counts = new Map<string, number>();
-  list.forEach((c) => creatorSpecialties(c).forEach((s) => counts.set(s, (counts.get(s) || 0) + 1)));
-  return SPECIALTIES.filter((s) => counts.has(s.slug))
-    .map((s) => ({ ...s, count: counts.get(s.slug)! }))
-    .sort((a, b) => (a.slug === 'other' ? 1 : b.slug === 'other' ? -1 : b.count - a.count));
-}
