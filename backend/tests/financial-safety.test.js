@@ -1533,3 +1533,103 @@ describe('Analytics dashboard: owner-only sign-in, read-only numbers that add up
     assert.equal(row.path, '/api/bookings/:id');
   });
 });
+
+describe('Support tickets: users open and follow tickets, the dashboard answers them', () => {
+  const bcryptjs = require('bcryptjs');
+  const SupportTicket = require(path.join(SRC, 'models/SupportTicket'));
+  const emailService = require(path.join(SRC, 'services/emailService'));
+  const OWNER = 'owner@example.test';
+  const PASS = 'correct-horse-battery';
+  let app;
+  let sent;
+  let notes;
+  before(() => {
+    process.env.DASHBOARD_ADMIN_EMAIL = OWNER;
+    process.env.DASHBOARD_ADMIN_PASSWORD_HASH = bcryptjs.hashSync(PASS, 4);
+    app = express();
+    app.use(express.json());
+    app.use('/api/support', require(path.join(SRC, 'routes/supportRoutes')));
+    app.use('/api/analystics', require(path.join(SRC, 'routes/dashboardRoutes')));
+  });
+  beforeEach(() => {
+    sent = [];
+    notes = [];
+    stub(emailService, 'sendCustomEmail', async (m) => { sent.push(m); return { ok: true }; });
+    stub(notificationService, 'createNotification', async (n) => { notes.push(n); return n; });
+  });
+  after(() => { restoreStubs(); delete process.env.DASHBOARD_ADMIN_EMAIL; delete process.env.DASHBOARD_ADMIN_PASSWORD_HASH; });
+  const owner = async () => `Bearer ${(await request(app).post('/api/analystics/login').send({ email: OWNER, password: PASS })).body.data.token}`;
+  const open = (body) => request(app).post('/api/support/tickets').send({ category: 'payments', subject: 'Deposit not showing', description: 'I sent 20 USDC an hour ago and it is not in my wallet yet.', ...body });
+
+  it('opening a ticket gives a MAL reference, a confirmation email and a high priority for money topics', async () => {
+    currentUser = await makeUser();
+    const res = await open({});
+    assert.equal(res.status, 201);
+    const t = res.body.data.ticket;
+    assert.match(t.ticketId, /^MAL-[A-Z2-9]{6}$/);
+    assert.equal(t.status, 'open');
+    assert.equal(t.messages.length, 1);
+    assert.equal((await SupportTicket.findOne({ ticketId: t.ticketId })).priority, 'high');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].subject, new RegExp(t.ticketId));
+    assert.equal(sent[0].to, currentUser.email);
+  });
+
+  it('refuses vague tickets and unknown topics', async () => {
+    currentUser = await makeUser();
+    assert.equal((await open({ description: 'help' })).status, 400);
+    assert.equal((await open({ subject: 'hi' })).status, 400);
+    assert.equal((await open({ category: 'nope' })).status, 400);
+  });
+
+  it('a user only sees their own tickets, and never internal notes', async () => {
+    const alice = await makeUser();
+    currentUser = alice;
+    const { ticketId } = (await open({})).body.data.ticket;
+    const auth = await owner();
+    await request(app).post(`/api/analystics/support/${ticketId}/note`).set('Authorization', auth).send({ body: 'Checked Switch: deposit pending.' });
+    const mine = await request(app).get(`/api/support/tickets/${ticketId}`);
+    assert.equal(mine.status, 200);
+    assert.ok(!mine.body.data.ticket.messages.some((m) => m.body.includes('Checked Switch')));
+    currentUser = await makeUser();
+    assert.equal((await request(app).get(`/api/support/tickets/${ticketId}`)).status, 404);
+    assert.equal((await request(app).get('/api/support/tickets')).body.data.tickets.length, 0);
+  });
+
+  it('support replies reach the user by email and notification; resolving asks for feedback; a reply reopens it', async () => {
+    currentUser = await makeUser();
+    const { ticketId } = (await open({})).body.data.ticket;
+    const auth = await owner();
+    const list = await request(app).get('/api/analystics/support').set('Authorization', auth);
+    assert.ok(list.body.data.tickets.some((t) => t.ticketId === ticketId && t.unread));
+    sent = [];
+    const reply = await request(app).post(`/api/analystics/support/${ticketId}/reply`).set('Authorization', auth).send({ body: 'Your deposit is confirming on Switch.', status: 'awaiting_user' });
+    assert.equal(reply.status, 200);
+    assert.equal(reply.body.data.ticket.status, 'awaiting_user');
+    assert.ok(reply.body.data.ticket.firstResponseAt);
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].subject, /^Re: /);
+    assert.ok(notes.some((n) => String(n.user) === String(currentUser._id) && n.type === 'support_reply' && n.link === `/support/${ticketId}`));
+    const userView = await request(app).get('/api/support/tickets');
+    assert.equal(userView.body.data.unread, 1);
+
+    // Feedback only once it is resolved.
+    assert.equal((await request(app).post(`/api/support/tickets/${ticketId}/feedback`).send({ rating: 5 })).status, 409);
+    await request(app).patch(`/api/analystics/support/${ticketId}`).set('Authorization', auth).send({ status: 'resolved' });
+    assert.ok(sent.some((m) => /^Resolved: /.test(m.subject)));
+    const fb = await request(app).post(`/api/support/tickets/${ticketId}/feedback`).send({ rating: 5, comment: 'Fast and clear' });
+    assert.equal(fb.body.data.ticket.feedback.rating, 5);
+    assert.equal((await request(app).post(`/api/support/tickets/${ticketId}/feedback`).send({ rating: 4 })).status, 409);
+
+    const again = await request(app).post(`/api/support/tickets/${ticketId}/messages`).send({ body: 'Actually it is still missing.' });
+    assert.equal(again.body.data.ticket.status, 'open');
+    await request(app).post(`/api/support/tickets/${ticketId}/close`);
+    assert.equal((await request(app).post(`/api/support/tickets/${ticketId}/messages`).send({ body: 'hello?' })).status, 409);
+  });
+
+  it('the support desk is owner-only', async () => {
+    assert.equal((await request(app).get('/api/analystics/support')).status, 401);
+    assert.equal((await request(app).post('/api/analystics/support/MAL-AAAAAA/reply').send({ body: 'x' })).status, 401);
+  });
+});

@@ -757,6 +757,66 @@ const emailTemplates = {
     });
   },
 
+  /**
+   * 13. Support ticket: opened, answered or resolved.
+   * kind: 'created' | 'reply' | 'resolved'
+   */
+  supportTicket: ({ kind, firstName, ticket, body }) => {
+    const ticketUrl = `${BASE_APP_URL}/support/${encodeURIComponent(ticket.ticketId)}`;
+    const row = (label, value, last = false) => `
+        <tr>
+          <td style="padding: 12px 16px; font-weight: 600; font-size: 14px; color: ${COLORS.textMuted}; width: 35%;${last ? '' : ` border-bottom: 1px solid ${COLORS.border};`}">${label}</td>
+          <td style="padding: 12px 16px; font-size: 14px; color: ${COLORS.textHeading};${last ? '' : ` border-bottom: 1px solid ${COLORS.border};`}">${value}</td>
+        </tr>`;
+    const details = `
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color: #fafafa; border: 1px solid ${COLORS.border}; border-radius: 12px; margin: 20px 0; overflow: hidden;">
+        ${row('Ticket', `<strong>${escapeHtml(ticket.ticketId)}</strong>`)}
+        ${row('Subject', escapeHtml(ticket.subject))}
+        ${row('Status', escapeHtml(ticket.statusLabel), true)}
+      </table>`;
+    const quote = body
+      ? `<div style="margin: 8px 0 0 0; padding: 16px; border-left: 3px solid ${COLORS.primary}; background: ${COLORS.primaryLight}; border-radius: 8px; font-size: 15px; line-height: 1.6; color: ${COLORS.textHeading}; white-space: pre-wrap;">${escapeHtml(body)}</div>`
+      : '';
+    const hello = `<p style="margin: 0 0 16px 0;">Hi ${escapeHtml(firstName || 'there')},</p>`;
+
+    if (kind === 'reply') {
+      return baseTemplate({
+        title: `Re: ${ticket.subject} [${ticket.ticketId}]`,
+        preheader: `MyArteLab Support replied to ticket ${ticket.ticketId}.`,
+        heading: 'Support replied',
+        subtitle: `Ticket ${ticket.ticketId}`,
+        contentHtml: `${hello}<p style="margin: 0 0 8px 0;">Our support team replied to your ticket:</p>${quote}${details}`,
+        ctaText: 'View and reply',
+        ctaUrl: ticketUrl,
+        noticeText: 'Reply from the ticket page in the app so the whole conversation stays in one place.',
+      });
+    }
+    if (kind === 'resolved') {
+      return baseTemplate({
+        title: `Resolved: ${ticket.subject} [${ticket.ticketId}]`,
+        preheader: `Ticket ${ticket.ticketId} has been marked as resolved.`,
+        heading: 'Your ticket is resolved',
+        subtitle: `Ticket ${ticket.ticketId}`,
+        contentHtml: `${hello}<p style="margin: 0 0 8px 0;">We've marked your ticket as resolved.${body ? ' Here is the final note from our team:' : ''}</p>${quote}${details}<p style="margin: 0;">If anything is still not right, reply on the ticket and it will reopen. You can also rate the help you received.</p>`,
+        ctaText: 'Rate your support',
+        ctaUrl: ticketUrl,
+        noticeType: 'success',
+        noticeText: 'Thank you for helping us improve MyArteLab.',
+      });
+    }
+    return baseTemplate({
+      title: `We received your ticket [${ticket.ticketId}]`,
+      preheader: `Your support ticket ${ticket.ticketId} is open.`,
+      heading: 'We received your ticket',
+      subtitle: `Ticket ${ticket.ticketId}`,
+      contentHtml: `${hello}<p style="margin: 0 0 8px 0;">Thanks for contacting MyArteLab Support. Your ticket is open and our team will review it. Keep this reference for any follow-up.</p>${details}`,
+      ctaText: 'View ticket',
+      ctaUrl: ticketUrl,
+      noticeText: 'We will never ask for your password, recovery phrase or verification codes.',
+      noticeType: 'warning',
+    });
+  },
+
   // Export baseTemplate for custom usage
   baseTemplate,
 };

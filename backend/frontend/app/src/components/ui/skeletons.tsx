@@ -152,3 +152,41 @@ export function DetailSkeleton({ className }: { className?: string }) {
     </Busy>
   );
 }
+
+/** Settings: picture and name, then grouped menu rows. */
+export function SettingsSkeleton({ className }: { className?: string }) {
+  return (
+    <Busy label="Loading settings" className={cn('w-full max-w-xl mx-auto px-1 lg:px-0 pt-4', className)}>
+      <div className="flex items-center gap-4">
+        <Bone className="w-16 h-16 shrink-0" />
+        <div className="flex-1">
+          <Bone className="h-[18px] w-40" />
+          <Bone className="mt-2.5 h-3 w-28" />
+        </div>
+      </div>
+      {[4, 4].map((n, g) => (
+        <div key={g} className="pt-8">
+          <Bone className="h-3.5 w-24" />
+          <div className="mt-3 flex flex-col">
+            {Array.from({ length: n }, (_, i) => (
+              <div key={i} className="h-[60px] flex items-center gap-4">
+                <Bone className="w-[22px] h-[22px] shrink-0" />
+                <Bone className="h-3.5" style={{ width: `${40 + (i % 3) * 12}%` }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Busy>
+  );
+}
+
+/** A page title over a list, for list pages while the app starts. */
+export function TitledListSkeleton({ cards = false, className }: { cards?: boolean; className?: string }) {
+  return (
+    <div className={cn('w-full max-w-xl mx-auto px-1 lg:px-0 pt-2', className)}>
+      <Bone className="h-[22px] w-36" />
+      {cards ? <CardListSkeleton className="mt-6" /> : <RowListSkeleton className="mt-6" count={7} />}
+    </div>
+  );
+}

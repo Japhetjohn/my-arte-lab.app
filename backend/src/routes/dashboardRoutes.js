@@ -1,8 +1,9 @@
 /**
- * Analytics dashboard API (read-only). Mounted at /api/analystics.
+ * Analytics dashboard API. Mounted at /api/analystics. Read-only except for support tickets
+ * (replies, internal notes, status and priority), which are the owner's support desk.
  *
  * Sign-in is separate from user accounts: one owner email and a bcrypt password hash, both only in the
- * server environment (DASHBOARD_ADMIN_EMAIL, DASHBOARD_ADMIN_PASSWORD_HASH). Nothing here changes data.
+ * server environment (DASHBOARD_ADMIN_EMAIL, DASHBOARD_ADMIN_PASSWORD_HASH). Nothing here changes money or ledger data.
  */
 const express = require('express');
 const crypto = require('crypto');
@@ -26,6 +27,8 @@ const Review = require('../models/Review');
 const Application = require('../models/Application');
 const PostView = require('../models/PostView');
 const ErrorLog = require('../models/ErrorLog');
+const SupportTicket = require('../models/SupportTicket');
+const support = require('../services/supportService');
 const { catchAsync } = require('../utils/errorHandler');
 
 const router = express.Router();
@@ -669,6 +672,151 @@ router.get('/health', catchAsync(async (req, res) => {
       errors: errors.map((e) => ({ id: e._id, message: e.message, method: e.method, path: e.path, statusCode: e.statusCode, count: e.count, firstAt: e.firstAt, lastAt: e.lastAt, stack: e.stack }))
     }
   });
+}));
+
+// ---------- Support desk ----------
+
+const ACTIVE_TICKET = ['open', 'in_progress', 'awaiting_user'];
+const PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 };
+const ticketUser = (u) => (u ? { id: u._id, name: fullName(u), email: u.email, role: u.role, avatar: u.avatar } : { id: null, name: 'Deleted user' });
+const ticketRow = (t) => {
+  const visible = (t.messages || []).filter((m) => !m.internal && m.author !== 'system');
+  const last = visible[visible.length - 1];
+  return {
+    ticketId: t.ticketId, subject: t.subject, category: t.category, status: t.status, priority: t.priority,
+    reference: t.reference || '', unread: !!t.supportUnread, user: ticketUser(t.user),
+    preview: last ? last.body.slice(0, 160) : '', lastAuthor: last?.author || 'user', replies: visible.length,
+    createdAt: t.createdAt, lastMessageAt: t.lastMessageAt, firstResponseAt: t.firstResponseAt, resolvedAt: t.resolvedAt,
+    rating: t.feedback?.rating || null
+  };
+};
+
+router.get('/support', catchAsync(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+  const view = String(req.query.view || 'active');
+  const match = {};
+  if (view === 'active') match.status = { $in: ACTIVE_TICKET };
+  else if (SupportTicket.STATUSES.includes(view)) match.status = view;
+  if (SupportTicket.PRIORITIES.includes(String(req.query.priority))) match.priority = String(req.query.priority);
+  if (SupportTicket.CATEGORIES.includes(String(req.query.category))) match.category = String(req.query.category);
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  if (q) {
+    const rx = new RegExp(escapeRegex(q), 'i');
+    const users = await User.find({ $or: [{ email: rx }, { firstName: rx }, { lastName: rx }] }).select('_id').limit(50).lean();
+    match.$or = [{ ticketId: rx }, { subject: rx }, { reference: rx }, { user: { $in: users.map((u) => u._id) } }];
+  }
+  const [rows, total, byStatus, unread, rated, responded] = await Promise.all([
+    SupportTicket.find(match).sort({ supportUnread: -1, lastMessageAt: -1 }).skip((page - 1) * limit).limit(limit)
+      .populate('user', 'firstName lastName email role avatar').lean(),
+    SupportTicket.countDocuments(match),
+    countBy(SupportTicket, 'status'),
+    SupportTicket.countDocuments({ supportUnread: true, status: { $in: ACTIVE_TICKET } }),
+    SupportTicket.aggregate([{ $match: { 'feedback.rating': { $gte: 1 } } }, { $group: { _id: null, avg: { $avg: '$feedback.rating' }, n: { $sum: 1 } } }]),
+    SupportTicket.aggregate([{ $match: { firstResponseAt: { $ne: null } } }, { $group: { _id: null, avg: { $avg: { $subtract: ['$firstResponseAt', '$createdAt'] } } } }])
+  ]);
+  const counts = { open: 0, in_progress: 0, awaiting_user: 0, resolved: 0, closed: 0, ...byStatus };
+  rows.sort((a, b) => (b.supportUnread - a.supportUnread) || (PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]) || (new Date(b.lastMessageAt) - new Date(a.lastMessageAt)));
+  res.json({
+    success: true,
+    data: {
+      total, page, limit, tickets: rows.map(ticketRow),
+      counts: { ...counts, active: counts.open + counts.in_progress + counts.awaiting_user, unread },
+      satisfaction: rated[0] ? { average: Math.round(rated[0].avg * 10) / 10, ratings: rated[0].n } : null,
+      firstResponseMinutes: responded[0] ? Math.round(responded[0].avg / 60000) : null
+    }
+  });
+}));
+
+const findTicket = (id) => SupportTicket.findOne({ ticketId: String(id || '').toUpperCase() });
+const ticketDetail = async (ticket) => {
+  await ticket.populate('user', 'firstName lastName email role avatar createdAt isVerified');
+  const others = await SupportTicket.find({ user: ticket.user?._id, _id: { $ne: ticket._id } }).sort({ createdAt: -1 }).limit(10)
+    .select('ticketId subject status createdAt').lean();
+  return {
+    ...ticketRow(ticket.toObject()),
+    user: { ...ticketUser(ticket.user), joinedAt: ticket.user?.createdAt, verified: !!ticket.user?.isVerified },
+    feedback: ticket.feedback?.rating ? { rating: ticket.feedback.rating, comment: ticket.feedback.comment || '', at: ticket.feedback.at } : null,
+    closedAt: ticket.closedAt,
+    messages: ticket.messages.map((m) => ({ id: m._id, author: m.author, internal: !!m.internal, body: m.body, createdAt: m.createdAt })),
+    otherTickets: others.map((o) => ({ ticketId: o.ticketId, subject: o.subject, status: o.status, createdAt: o.createdAt }))
+  };
+};
+
+router.get('/support/:ticketId', catchAsync(async (req, res) => {
+  const ticket = await findTicket(req.params.ticketId);
+  if (!ticket) return res.status(404).json({ success: false, error: 'Ticket not found.' });
+  if (ticket.supportUnread) {
+    ticket.supportUnread = false;
+    await ticket.save();
+  }
+  res.json({ success: true, data: { ticket: await ticketDetail(ticket) } });
+}));
+
+router.post('/support/:ticketId/reply', catchAsync(async (req, res) => {
+  const body = support.clean(req.body.body, 5000);
+  if (!body) return res.status(400).json({ success: false, error: 'Write a reply.' });
+  const next = String(req.body.status || 'awaiting_user');
+  if (!['in_progress', 'awaiting_user', 'resolved'].includes(next)) return res.status(400).json({ success: false, error: 'Unknown status.' });
+  const ticket = await findTicket(req.params.ticketId);
+  if (!ticket) return res.status(404).json({ success: false, error: 'Ticket not found.' });
+  if (ticket.status === 'closed') return res.status(409).json({ success: false, error: 'This ticket is closed.' });
+  const now = new Date();
+  ticket.messages.push({ author: 'support', body, createdAt: now });
+  ticket.status = next;
+  if (next === 'resolved') ticket.resolvedAt = now;
+  if (!ticket.firstResponseAt) ticket.firstResponseAt = now;
+  ticket.userUnread = true;
+  ticket.supportUnread = false;
+  ticket.lastMessageAt = now;
+  await ticket.save();
+  await ticket.populate('user', 'firstName lastName email role avatar createdAt isVerified');
+  const resolved = next === 'resolved';
+  await Promise.all([
+    support.notifyUser(ticket, resolved ? `Ticket ${ticket.ticketId} resolved` : `Support replied on ${ticket.ticketId}`, body),
+    support.emailUser(resolved ? 'resolved' : 'reply', ticket, ticket.user, body)
+  ]);
+  res.json({ success: true, data: { ticket: await ticketDetail(ticket) } });
+}));
+
+router.post('/support/:ticketId/note', catchAsync(async (req, res) => {
+  const body = support.clean(req.body.body, 5000);
+  if (!body) return res.status(400).json({ success: false, error: 'Write a note.' });
+  const ticket = await findTicket(req.params.ticketId);
+  if (!ticket) return res.status(404).json({ success: false, error: 'Ticket not found.' });
+  ticket.messages.push({ author: 'support', internal: true, body });
+  await ticket.save();
+  res.json({ success: true, data: { ticket: await ticketDetail(ticket) } });
+}));
+
+router.patch('/support/:ticketId', catchAsync(async (req, res) => {
+  const ticket = await findTicket(req.params.ticketId);
+  if (!ticket) return res.status(404).json({ success: false, error: 'Ticket not found.' });
+  const { status, priority } = req.body || {};
+  if (priority !== undefined) {
+    if (!SupportTicket.PRIORITIES.includes(priority)) return res.status(400).json({ success: false, error: 'Unknown priority.' });
+    ticket.priority = priority;
+  }
+  let becameResolved = false;
+  if (status !== undefined && status !== ticket.status) {
+    if (!SupportTicket.STATUSES.includes(status)) return res.status(400).json({ success: false, error: 'Unknown status.' });
+    const now = new Date();
+    becameResolved = status === 'resolved';
+    ticket.status = status;
+    ticket.resolvedAt = status === 'resolved' ? now : status === 'closed' ? ticket.resolvedAt : undefined;
+    ticket.closedAt = status === 'closed' ? now : undefined;
+    ticket.messages.push({ author: 'system', body: `Status changed to ${support.STATUS_LABELS[status]}` });
+    if (becameResolved) ticket.userUnread = true;
+  }
+  await ticket.save();
+  if (becameResolved) {
+    await ticket.populate('user', 'firstName lastName email role avatar createdAt isVerified');
+    await Promise.all([
+      support.notifyUser(ticket, `Ticket ${ticket.ticketId} resolved`, 'Your support ticket has been resolved. Let us know how we did.'),
+      support.emailUser('resolved', ticket, ticket.user)
+    ]);
+  }
+  res.json({ success: true, data: { ticket: await ticketDetail(ticket) } });
 }));
 
 module.exports = router;

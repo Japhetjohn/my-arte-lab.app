@@ -138,7 +138,10 @@
     <script>
       (function() {
         try {
-          var saved = localStorage.getItem('myartelab_theme');
+          // The owner's analytics dashboard has its own theme (light unless switched) and a plain loader.
+          var isAnalytics = /^\/analystics\/?$/.test(location.pathname);
+          if (isAnalytics) document.documentElement.classList.add('is-analytics');
+          var saved = localStorage.getItem(isAnalytics ? 'mal_analytics_theme' : 'myartelab_theme');
           // MyArteLab default is clean light theme. Only apply dark if explicitly set to 'dark' by user in Settings.
           if (saved === 'dark') {
             document.documentElement.classList.add('dark');
@@ -174,6 +177,14 @@
       .il-body { flex: 1; min-width: 0; padding-top: 4px; }
       @media (min-width: 1024px) { .il-bar { padding: 0 32px; } }
       @keyframes il-pulse { 50% { opacity: 0.5; } }
+      .il-plain { background-color: #ffffff !important; }
+      .dark .il-plain { background-color: #000000 !important; }
+      .il-plain .il-bar { display: none; }
+      .is-analytics #initial-loader { background-color: #ffffff; }
+      .is-analytics.dark #initial-loader { background-color: #000000; }
+      .is-analytics .il-bar, .is-analytics .il-feed { display: none; }
+      .is-analytics #initial-loader::after { content: ''; position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 9999px; border: 2.5px solid rgba(151, 71, 255, 0.2); border-top-color: #9747FF; animation: il-spin 0.8s linear infinite; }
+      @keyframes il-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) {
         .il-bone { animation: none; }
       }
@@ -192,6 +203,58 @@
           <div class="il-post"><span class="il-bone" style="width:44px;height:44px;flex-shrink:0"></span><div class="il-body"><span class="il-bone" style="height:14px;width:144px"></span><span class="il-bone" style="margin-top:8px;height:12px;width:96px"></span><span class="il-bone" style="margin-top:16px;height:14px;width:92%"></span><span class="il-bone" style="margin-top:8px;height:14px;width:64%"></span><span class="il-bone" style="margin-top:16px;width:100%;aspect-ratio:4/3;border-radius:18px"></span></div></div>
         </div>
       </div>
+      <script>
+        // The first paint looks like the page that is loading: feed, list, wallet, settings, profile or a plain screen.
+        (function () {
+          try {
+            var p = location.pathname.replace(/\/+$/, '') || '/';
+            var root = document.getElementById('initial-loader');
+            var feed = root && root.querySelector('.il-feed');
+            if (!feed) return;
+            var b = function (st) { return '<span class="il-bone" style="' + st + '"></span>'; };
+            var rows = function (n, square) {
+              var h = '';
+              for (var i = 0; i < n; i++) {
+                h += '<div style="display:flex;align-items:center;gap:16px">' + b('width:48px;height:48px;flex-shrink:0' + (square ? ';border-radius:14px' : '')) +
+                  '<div style="flex:1;min-width:0">' + b('height:14px;width:' + (55 - (i % 3) * 10) + '%') + b('margin-top:10px;height:12px;width:' + (80 - (i % 2) * 20) + '%') + '</div></div>';
+              }
+              return h;
+            };
+            var title = function (w) { return b('height:22px;width:' + w + 'px'); };
+            var menu = function (n) {
+              var h = '';
+              for (var i = 0; i < n; i++) h += '<div style="display:flex;align-items:center;gap:16px;height:44px">' + b('width:22px;height:22px;flex-shrink:0') + b('height:14px;width:' + (40 + (i % 3) * 12) + '%') + '</div>';
+              return h;
+            };
+            var html = null;
+            if (/^\/(login|register|forgot-password|reset-password|verify-email|onboarding)/.test(p)) {
+              root.className = 'il-plain';
+              html = '';
+            } else if (p === '/wallet') {
+              html = '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:12px">' + b('height:14px;width:110px') + b('height:40px;width:200px') +
+                '<div style="display:flex;gap:28px;margin-top:20px">' + b('width:56px;height:56px') + b('width:56px;height:56px') + b('width:56px;height:56px') + '</div></div>' +
+                '<div style="display:flex;flex-direction:column;gap:20px;margin-top:8px">' + title(90) + rows(4) + '</div>';
+            } else if (p === '/settings' || p === '/profile') {
+              html = '<div style="display:flex;align-items:center;gap:16px">' + b('width:64px;height:64px;flex-shrink:0') + '<div style="flex:1">' + b('height:18px;width:160px') + b('margin-top:10px;height:12px;width:120px') + '</div></div>' +
+                '<div>' + b('height:13px;width:90px;margin-bottom:8px') + menu(4) + '</div><div>' + b('height:13px;width:90px;margin-bottom:8px') + menu(4) + '</div>';
+            } else if (/^\/creators?\/./.test(p)) {
+              html = '<div style="display:flex;flex-direction:column;align-items:center;gap:12px">' + b('width:96px;height:96px') + b('height:20px;width:180px') + b('height:13px;width:120px') +
+                '<div style="display:flex;gap:12px;margin-top:8px">' + b('height:44px;width:120px;border-radius:12px') + b('height:44px;width:120px;border-radius:12px') + '</div></div>';
+            } else if (/^\/(bookings?|support)\/./.test(p)) {
+              html = '<div>' + b('height:24px;width:70%') + '<div style="display:flex;gap:12px;margin-top:14px">' + b('height:28px;width:96px') + b('height:13px;width:110px;margin-top:8px') + '</div></div>' +
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">' + b('height:34px;width:80%;border-radius:10px') + b('height:34px;width:80%;border-radius:10px') + b('height:34px;width:70%;border-radius:10px') + b('height:34px;width:70%;border-radius:10px') + '</div>' +
+                b('height:80px;width:100%;border-radius:18px');
+            } else if (/^\/(notifications|messages|bookings|support|projects|opportunities|creators)$/.test(p)) {
+              var square = /^\/(bookings|projects|opportunities)$/.test(p);
+              html = title(150) + '<div style="display:flex;flex-direction:column;gap:22px">' + rows(7, square) + '</div>';
+            }
+            if (html !== null) {
+              feed.innerHTML = html;
+              feed.style.gap = '28px';
+            }
+          } catch (e) {}
+        })();
+      </script>
     </div>
     <noscript>
       <div style="padding: 24px; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #374151;">

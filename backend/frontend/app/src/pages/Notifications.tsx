@@ -15,6 +15,7 @@ import {
   CloseCircle,
   DocumentUpload,
   Heart,
+  MessageQuestion,
   MessageText1,
   MoneyRecive,
   MoneySend,
@@ -43,6 +44,7 @@ function iconFor(type: string): [Icon, Tone] {
   if (type === 'post_like' || type === 'comment_like') return [Heart, 'brand'];
   if (type.startsWith('post_') || type === 'comment_mention' || type === 'message' || type === 'project_message') return [MessageText1, 'brand'];
   if (type === 'review_received') return [Star1, 'brand'];
+  if (type === 'support_reply') return [MessageQuestion, 'brand'];
   if (/(rejected|cancelled|failed|insufficient|unsupported)/.test(type)) return [CloseCircle, 'bad'];
   if (type === 'work_delivered' || type === 'project_delivered') return [DocumentUpload, 'brand'];
   if (type === 'payment_received' || type === 'deposit_credited') return [MoneyRecive, 'good'];

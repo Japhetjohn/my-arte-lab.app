@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Activity, Briefcase, Calendar, Chart, EmptyWallet, Gallery, Logout, Profile2User, ShieldTick, type Icon } from 'iconsax-reactjs';
+import { Activity, Briefcase, Calendar, Chart, EmptyWallet, Gallery, Logout, MessageQuestion, Moon, Profile2User, ShieldTick, Sun1, type Icon } from 'iconsax-reactjs';
 import { PanelLeft } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
@@ -7,17 +7,17 @@ import { PasswordInput } from '@/components/shared/PasswordInput';
 import { Spinner } from '@/components/ui/spinner';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { BrandLockup, Wordmark } from '@/components/layout/Wordmark';
-import { ThemeProvider } from '@/contexts/ThemeContext';
 import {
   AUTH_ERROR_CLASS, AUTH_FIELD_CLASS, AUTH_FIELD_GROUP_CLASS, AUTH_FORM_CLASS, AUTH_LABEL_CLASS,
   AUTH_PASSWORD_FIELD_CLASS, AUTH_PRIMARY_BUTTON_CLASS
 } from '@/components/auth/authFormStyles';
 import { cn } from '@/lib/utils';
 import { clearSession, dash, errorText, readSession, saveSession } from './api';
+import { SupportPage, SupportTicketPage } from './support';
 import { ActivityPage, BookingsPage, ContentPage, HealthPage, MoneyPage, OverviewPage, ProjectsPage, UserDetailPage, UsersPage } from './pages';
 
 /*
- * MyArteLab analytics dashboard, at /analystics. Owner-only, read-only.
+ * MyArteLab analytics dashboard, at /analystics. Owner-only; read-only except the support desk.
  * Same look as the app: Inter, purple #9747FF, Sendana-style side menu, underlined fields.
  */
 
@@ -29,6 +29,7 @@ const NAV: Array<{ id: string; label: string; icon: Icon }> = [
   { id: 'projects', label: 'Opportunities', icon: Briefcase },
   { id: 'money', label: 'Money', icon: EmptyWallet },
   { id: 'content', label: 'Content', icon: Gallery },
+  { id: 'support', label: 'Support', icon: MessageQuestion },
   { id: 'health', label: 'Health', icon: ShieldTick }
 ];
 
@@ -41,6 +42,48 @@ function parseHash() {
   const [pathPart, query = ''] = raw.split('?');
   const [section, id] = pathPart.split('/');
   return { section: NAV.some((n) => n.id === section) ? section : 'overview', id: id || '', params: new URLSearchParams(query), raw };
+}
+
+/** The dashboard's own light/dark setting (light by default), separate from the app's. */
+const THEME_KEY = 'mal_analytics_theme';
+type DashTheme = 'light' | 'dark';
+function readTheme(): DashTheme {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+function applyTheme(t: DashTheme) {
+  document.documentElement.classList.toggle('dark', t === 'dark');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#000000' : '#ffffff');
+}
+function useDashTheme() {
+  const [theme, setTheme] = useState<DashTheme>(readTheme);
+  useEffect(() => {
+    applyTheme(theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Storage blocked: the choice lasts until the page is closed.
+    }
+  }, [theme]);
+  return { theme, toggle: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) };
+}
+
+function ThemeToggle({ theme, onToggle, compact = false }: { theme: DashTheme; onToggle: () => void; compact?: boolean }) {
+  const Icon = theme === 'dark' ? Sun1 : Moon;
+  const text = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  return compact ? (
+    <button type="button" onClick={onToggle} aria-label={`Switch to ${text.toLowerCase()}`} className="w-11 h-11 rounded-full inline-flex items-center justify-center hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer">
+      <Icon size={20} color="currentColor" variant="Linear" />
+    </button>
+  ) : (
+    <button type="button" onClick={onToggle} className={cn(ROW, IDLE)}>
+      <Icon size={20} color="currentColor" variant="Linear" className="shrink-0" />
+      <span>{text}</span>
+    </button>
+  );
 }
 
 function useNoIndex() {
@@ -104,7 +147,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   );
 }
 
-function Menu({ current, go, onSignOut, email }: { current: string; go: (h: string) => void; onSignOut: () => void; email: string }) {
+function Menu({ current, go, onSignOut, email, theme, onToggleTheme, badges }: { current: string; go: (h: string) => void; onSignOut: () => void; email: string; theme: DashTheme; onToggleTheme: () => void; badges: Record<string, number> }) {
   return (
     <nav aria-label="Analytics menu" className="flex flex-col h-full">
       <ul className="grid gap-y-2">
@@ -113,12 +156,18 @@ function Menu({ current, go, onSignOut, email }: { current: string; go: (h: stri
             <button type="button" onClick={() => go(id)} aria-current={current === id ? 'page' : undefined} className={cn(ROW, current === id ? ACTIVE : IDLE)}>
               <I size={20} color="currentColor" variant={current === id ? 'Bold' : 'Linear'} className="shrink-0" />
               <span className="flex-1 min-w-0 truncate">{label}</span>
+              {badges[id] > 0 && (
+                <span aria-label={`${badges[id]} need a reply`} className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#9747FF] text-white text-[12px] font-semibold leading-[22px] text-center tabular-nums">
+                  {badges[id] > 99 ? '99+' : badges[id]}
+                </span>
+              )}
             </button>
           </li>
         ))}
       </ul>
       <div className="mt-auto pt-6">
-        <p className="px-3 pb-2 text-[13px] text-gray-500 dark:text-[#71767b] truncate">{email}</p>
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        <p className="px-3 pt-4 pb-2 text-[13px] text-gray-500 dark:text-[#71767b] truncate">{email}</p>
         <button type="button" onClick={onSignOut} className={cn(ROW, IDLE)}>
           <Logout size={20} color="currentColor" variant="Linear" className="shrink-0" />
           <span>Sign out</span>
@@ -128,10 +177,23 @@ function Menu({ current, go, onSignOut, email }: { current: string; go: (h: stri
   );
 }
 
-function Dashboard({ onSignOut }: { onSignOut: () => void }) {
+function Dashboard({ onSignOut, theme, onToggleTheme }: { onSignOut: () => void; theme: DashTheme; onToggleTheme: () => void }) {
   const [route, setRoute] = useState(parseHash);
   const [menuOpen, setMenuOpen] = useState(false);
   const email = readSession()?.email || '';
+  const [badges, setBadges] = useState<Record<string, number>>({});
+
+  // Tickets waiting for a reply, for the Support badge.
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      dash.get('/support', { params: { limit: 1 } })
+        .then((r) => { if (live) setBadges({ support: r.data?.data?.counts?.unread || 0 }); })
+        .catch(() => {});
+    load();
+    const id = window.setInterval(load, 60000);
+    return () => { live = false; window.clearInterval(id); };
+  }, [route.raw]);
 
   useEffect(() => {
     const onHash = () => {
@@ -158,6 +220,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
       case 'projects': return <ProjectsPage key={raw} go={go} initial={params} />;
       case 'content': return <ContentPage go={go} />;
       case 'health': return <HealthPage go={go} />;
+      case 'support': return id ? <SupportTicketPage key={id} id={id} go={go} /> : <SupportPage key={raw} go={go} initial={params} />;
       default: return <OverviewPage go={go} />;
     }
   })();
@@ -172,6 +235,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
           </button>
           <Wordmark className="text-[20px]" />
           <span className="text-[15px] text-gray-500 dark:text-[#71767b]">Analytics</span>
+          <span className="ml-auto"><ThemeToggle theme={theme} onToggle={onToggleTheme} compact /></span>
         </div>
       </header>
       <Drawer open={menuOpen} onOpenChange={setMenuOpen} direction="left">
@@ -179,7 +243,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
           <DrawerTitle className="sr-only">Menu</DrawerTitle>
           <DrawerDescription className="sr-only">Go to another section</DrawerDescription>
           <div className="px-7 pt-6 pb-8"><BrandLockup /></div>
-          <div className="px-4 flex-1 min-h-0"><Menu current={section} go={go} onSignOut={onSignOut} email={email} /></div>
+          <div className="px-4 flex-1 min-h-0"><Menu current={section} go={go} onSignOut={onSignOut} email={email} theme={theme} onToggleTheme={onToggleTheme} badges={badges} /></div>
         </DrawerContent>
       </Drawer>
 
@@ -187,7 +251,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
         {/* Laptop: fixed side menu like the app's. */}
         <aside className="hidden lg:flex flex-col w-[264px] shrink-0 sticky top-0 h-[100dvh] px-4 py-8">
           <div className="px-3 pb-8"><BrandLockup /><p className="mt-2 text-[14px] text-gray-500 dark:text-[#71767b]">Analytics</p></div>
-          <div className="flex-1 min-h-0"><Menu current={section} go={go} onSignOut={onSignOut} email={email} /></div>
+          <div className="flex-1 min-h-0"><Menu current={section} go={go} onSignOut={onSignOut} email={email} theme={theme} onToggleTheme={onToggleTheme} badges={badges} /></div>
         </aside>
         <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-10 pt-6 lg:pt-10 pb-[calc(48px+env(safe-area-inset-bottom))]">
           {page}
@@ -199,6 +263,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
 
 export default function AnalyticsApp() {
   useNoIndex();
+  const { theme, toggle } = useDashTheme();
   const [signedIn, setSignedIn] = useState(() => !!readSession());
   const [checked, setChecked] = useState(false);
 
@@ -222,14 +287,14 @@ export default function AnalyticsApp() {
   };
 
   return (
-    <ThemeProvider>
+    <>
       {!checked ? (
         <div className="min-h-[100dvh] flex items-center justify-center bg-white dark:bg-black"><Spinner /></div>
       ) : signedIn ? (
-        <Dashboard onSignOut={signOut} />
+        <Dashboard onSignOut={signOut} theme={theme} onToggleTheme={toggle} />
       ) : (
         <SignIn onSignedIn={() => setSignedIn(true)} />
       )}
-    </ThemeProvider>
+    </>
   );
 }

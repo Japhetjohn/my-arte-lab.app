@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { Bone, PostSkeleton } from '@/components/ui/skeletons';
+import { Bone, DetailSkeleton, PostSkeleton, ProfileSkeleton, SettingsSkeleton, TitledListSkeleton, WalletSkeleton } from '@/components/ui/skeletons';
 
 export interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -58,17 +58,30 @@ export function Spinner({
   );
 }
 
-/** While the app starts: the shape of the app (a top bar and posts) in soft pulsing grey. */
+/** The skeleton of the page at `path`, so the start-up screen already looks like the page that is coming. */
+function startupShape(path: string): React.ReactNode | null {
+  const p = path.replace(/\/+$/, '') || '/';
+  if (/^\/(login|register|forgot-password|reset-password|verify-email|onboarding)/.test(p)) return null;
+  if (p === '/wallet') return <WalletSkeleton />;
+  if (p === '/settings' || p === '/profile') return <SettingsSkeleton />;
+  if (/^\/creators?\/./.test(p)) return <ProfileSkeleton />;
+  if (/^\/(bookings?|support)\/./.test(p)) return <DetailSkeleton />;
+  if (/^\/(bookings|projects|opportunities|creators)$/.test(p)) return <TitledListSkeleton cards />;
+  if (/^\/(notifications|messages|support)$/.test(p)) return <TitledListSkeleton />;
+  return <PostSkeleton count={3} />;
+}
+
+/** While the app starts: the shape of the page being opened (top bar + its content) in soft pulsing grey. */
 export function SplashScreen() {
+  const shape = startupShape(window.location.pathname);
+  if (shape === null) return <div className="fixed inset-0 z-[90] bg-white dark:bg-black" data-testid="app-skeleton" />;
   return (
     <div className="fixed inset-0 z-[90] bg-[#fafafa] dark:bg-black overflow-hidden" data-testid="app-skeleton">
       <div className="h-[64px] px-4 lg:px-8 flex items-center justify-between pt-[env(safe-area-inset-top)]">
         <Bone className="h-6 w-32" />
         <Bone className="w-9 h-9" />
       </div>
-      <div className="mx-auto w-full max-w-[600px] px-4 pt-6">
-        <PostSkeleton count={3} />
-      </div>
+      <div className="mx-auto w-full max-w-[600px] px-4 pt-6">{shape}</div>
     </div>
   );
 }

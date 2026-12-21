@@ -50,7 +50,9 @@ const notificationSchema = new mongoose.Schema({
       'project_completed',
       'project_cancelled',
       'project_delivered',
-      'project_message'
+      'project_message',
+      // Support tickets
+      'support_reply'
     ],
     required: true
   },

@@ -458,7 +458,7 @@ export function Settings() {
 
           <Section title="Security">
             <MenuRow icon={Lock1} label="Password" onClick={() => setIsPasswordOpen(true)} testId="row-password" />
-            <MenuRow icon={MessageQuestion} label="Help & support" value="support@myartelab.com" href="mailto:support@myartelab.com" />
+            <MenuRow icon={MessageQuestion} label="Help & support" value="Tickets" href="/support" testId="row-support" />
             <MenuRow icon={Logout} label="Sign out" danger onClick={() => setIsLogoutOpen(true)} testId="row-sign-out" />
           </Section>
 

@@ -18,6 +18,7 @@ import { Wallet } from '@/pages/Wallet';
 import { Messages } from '@/pages/Messages';
 import { Notifications } from '@/pages/Notifications';
 import { Settings } from '@/pages/Settings';
+import { Support } from '@/pages/Support';
 import { CreatorProfile } from '@/pages/CreatorProfile';
 import { PostDetail } from '@/pages/PostDetail';
 import { Creators } from '@/pages/Creators';
@@ -248,8 +249,8 @@ function AppContent() {
 
   // Desktop pages that draw the menu in their left column (no menu button needed there).
   const hasDesktopSidebar = (p: string) =>
-    ['/', '/home', '/creators', '/projects', '/opportunities', '/bookings', '/wallet', '/messages', '/notifications', '/settings', '/profile'].includes(p) ||
-    /^\/(creators?|posts?|bookings?)\/./.test(p);
+    ['/', '/home', '/creators', '/projects', '/opportunities', '/bookings', '/wallet', '/messages', '/notifications', '/settings', '/profile', '/support'].includes(p) ||
+    /^\/(creators?|posts?|bookings?|support)\/./.test(p);
 
   const renderPage = () => {
     if (!isOnline) {
@@ -280,6 +281,12 @@ function AppContent() {
     const bookingMatch = normalizedPath.match(/\/bookings?\/(.+)/);
     if (bookingMatch) {
       return <BookingDetail bookingId={bookingMatch[1]} />;
+    }
+
+    // Help & support: the ticket list, or one ticket by its number
+    const supportMatch = normalizedPath.match(/^\/support(?:\/([A-Za-z0-9-]+))?$/);
+    if (supportMatch) {
+      return <Support ticketId={supportMatch[1]} />;
     }
 
     // Redirect /explore to /creators
