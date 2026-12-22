@@ -97,7 +97,10 @@ export async function turnOffPush(api: AxiosInstance): Promise<PushState> {
   return 'off';
 }
 
-/** On sign-out: stop pushing the old account's notifications to this device. */
+/**
+ * On sign-out: stop pushing that account's notifications to this device. The browser keeps its push
+ * permission and subscription, so signing back in turns push back on without asking again.
+ */
 export function forgetPushOnSignOut(api: AxiosInstance, authHeader: unknown) {
   if (!browserCan() || !authHeader) return;
   navigator.serviceWorker
@@ -106,7 +109,18 @@ export function forgetPushOnSignOut(api: AxiosInstance, authHeader: unknown) {
     .then((sub) => {
       if (!sub) return;
       api.post('/push/unsubscribe', { endpoint: sub.endpoint }, { headers: { Authorization: String(authHeader) } }).catch(() => {});
-      sub.unsubscribe().catch(() => false);
+    })
+    .catch(() => {});
+}
+
+/** After sign-in: if push is already on in this browser, link it to the signed-in account (no prompt). */
+export function relinkPush(api: AxiosInstance) {
+  if (!browserCan() || Notification.permission !== 'granted') return;
+  navigator.serviceWorker
+    .getRegistration('/')
+    .then((reg) => (reg ? reg.pushManager.getSubscription() : null))
+    .then((sub) => {
+      if (sub) api.post('/push/subscribe', { subscription: sub.toJSON() }).catch(() => {});
     })
     .catch(() => {});
 }

@@ -73,10 +73,10 @@ exports.sendMessage = async (req, res) => {
     await message.save();
 
     // No bell notification for messages (they show on the Messages badge), but a push to their devices.
-    const senderName = senderWithBlocks.name || [senderWithBlocks.firstName, senderWithBlocks.lastName].filter(Boolean).join(' ') || 'New message';
+    const senderName = senderWithBlocks.name || [senderWithBlocks.firstName, senderWithBlocks.lastName].filter(Boolean).join(' ') || 'Someone';
     require('../services/pushService').notify(recipientId, {
-      title: senderName,
-      body: message.content || 'Sent a photo',
+      title: 'New message',
+      body: `${senderName}: ${message.content || 'Sent a photo'}`,
       url: `/messages?user=${senderId}`,
       tag: `dm-${senderId}`
     });

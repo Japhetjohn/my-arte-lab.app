@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from '@/components/ui/sonner';
-import { forgetPushOnSignOut } from '@/lib/push';
+import { forgetPushOnSignOut, relinkPush } from '@/lib/push';
 
 // API base URL - use relative path for production, fallback to localhost for dev
 const API_URL = '/api';
@@ -407,6 +407,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw error;
     }
   }, []);
+
+  // Signed in (or switched account): link this browser's push to the account, if push is on here.
+  const userId = (state.user as { _id?: string; id?: string } | null)?._id || (state.user as { id?: string } | null)?.id;
+  useEffect(() => {
+    if (state.isAuthenticated && state.token && userId) relinkPush(api);
+  }, [state.isAuthenticated, state.token, userId]);
 
   const logout = useCallback(() => {
     forgetPushOnSignOut(api, api.defaults.headers.common['Authorization']);

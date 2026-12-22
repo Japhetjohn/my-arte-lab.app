@@ -12,7 +12,7 @@
  * 6. Isolated cache namespace: "myartelab-static-v1" (safe from other sites and LagosLife).
  */
 
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 const STATIC_CACHE = `myartelab-static-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline.html';
 
@@ -156,7 +156,6 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
-      icon: '/icons/icon-192-v6.png',
       badge: '/icons/badge-96.png',
       tag: data.tag || undefined,
       renotify: Boolean(data.tag),

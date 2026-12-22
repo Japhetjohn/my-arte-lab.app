@@ -1837,8 +1837,8 @@ describe('Push notifications: only to devices that turned them on, never blockin
     assert.equal(res.status, 201);
     await waitFor(() => sent.length > 0);
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].data.title, a.name || `${a.firstName} ${a.lastName}`);
-    assert.equal(sent[0].data.body, 'Hey, are you free on Friday?');
+    assert.equal(sent[0].data.title, 'New message');
+    assert.equal(sent[0].data.body, `${a.name || `${a.firstName} ${a.lastName}`}: Hey, are you free on Friday?`);
     assert.equal(sent[0].data.url, `/messages?user=${a._id}`);
   });
 
