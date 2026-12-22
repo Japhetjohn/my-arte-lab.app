@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react';
-import { Calendar, Copy, Edit2, Global, Message, More, Profile, Repeat, Trash } from 'iconsax-reactjs';
+import { Calendar, Copy, Edit2, Global, Message, More, Profile, Trash } from 'iconsax-reactjs';
+import { RepostIcon } from './RepostIcon';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/components/ui/sonner';
@@ -498,9 +499,12 @@ export function SocialFeedCard({
       )}
     >
       {post.repostedBy && (
-        <div className="mb-1 flex items-center gap-3 text-[13px] font-semibold text-gray-500 dark:text-[#71767b]" data-testid="reposted-by">
-          <span className="w-11 shrink-0 flex justify-end">
-            <Repeat size={15} color="currentColor" variant="Linear" />
+        <div className="mb-1 flex items-baseline gap-3 text-[13px] font-semibold text-gray-500 dark:text-[#71767b]" data-testid="reposted-by">
+          {/* The icon sits in a cap-height box on the text baseline, centred on the letters (like the badge). */}
+          <span className="w-11 shrink-0 text-right">
+            <span className="vbadge relative inline-block align-baseline w-4">
+              <RepostIcon size={16} strokeWidth={2.5} className="absolute left-0 top-1/2 -translate-y-1/2" />
+            </span>
           </span>
           <a href={`/creators/${post.repostedBy._id}`} className="min-w-0 truncate hover:underline">
             {repostedByMe ? 'You reposted' : `${post.repostedBy.name} reposted`}
@@ -666,7 +670,7 @@ export function SocialFeedCard({
                     isReposted ? 'text-[#9747FF]' : 'text-gray-500 dark:text-[#71767b] hover:text-[#9747FF]'
                   )}
                 >
-                  <Repeat size={20} color="currentColor" variant="Linear" />
+                  <RepostIcon size={20} />
                   {repostsCount > 0 && <span className="text-[14px] tabular-nums">{formatCount(repostsCount)}</span>}
                 </button>
               </DropdownMenuTrigger>
@@ -677,7 +681,7 @@ export function SocialFeedCard({
                 className="w-48 p-1.5 rounded-[16px] border-0 bg-white dark:bg-black shadow-[0_10px_38px_rgba(17,24,39,0.16)] dark:shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]"
               >
                 <DropdownMenuItem onSelect={handleRepost} className={MENU_ITEM}>
-                  <Repeat size={20} color="currentColor" variant="Linear" />
+                  <RepostIcon size={20} />
                   {isReposted ? 'Undo repost' : 'Repost'}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={openQuote} className={MENU_ITEM}>
@@ -694,7 +698,7 @@ export function SocialFeedCard({
               data-testid="reshare"
               className="inline-flex items-center gap-1.5 min-h-[36px] px-1 text-gray-500 dark:text-[#71767b] hover:text-[#9747FF] cursor-pointer transition-colors"
             >
-              <Repeat size={20} color="currentColor" variant="Linear" />
+              <RepostIcon size={20} />
               {repostsCount > 0 && <span className="text-[14px] tabular-nums">{formatCount(repostsCount)}</span>}
             </button>
           )}
