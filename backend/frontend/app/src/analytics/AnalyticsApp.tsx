@@ -151,8 +151,9 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
 
 function Menu({ current, go, onSignOut, email, theme, onToggleTheme, badges }: { current: string; go: (h: string) => void; onSignOut: () => void; email: string; theme: DashTheme; onToggleTheme: () => void; badges: Record<string, number> }) {
   return (
-    <nav aria-label="Analytics menu" className="flex flex-col h-full">
-      <ul className="grid gap-y-2">
+    <nav aria-label="Analytics menu" className="flex flex-col h-full min-h-0">
+      {/* The sections scroll when the screen is short; theme, account and Sign out stay at the bottom. */}
+      <ul className="flex-1 min-h-0 overflow-y-auto overscroll-contain grid content-start gap-y-2 -mx-1 px-1">
         {NAV.map(({ id, label, icon: I }) => (
           <li key={id}>
             <button type="button" onClick={() => go(id)} aria-current={current === id ? 'page' : undefined} className={cn(ROW, current === id ? ACTIVE : IDLE)}>
@@ -167,7 +168,7 @@ function Menu({ current, go, onSignOut, email, theme, onToggleTheme, badges }: {
           </li>
         ))}
       </ul>
-      <div className="mt-auto pt-6">
+      <div className="shrink-0 pt-4 border-t border-black/[0.06] dark:border-[#2f3336] mt-4">
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         <p className="px-3 pt-4 pb-2 text-[13px] text-gray-500 dark:text-[#71767b] truncate">{email}</p>
         <button type="button" onClick={onSignOut} className={cn(ROW, IDLE)}>
@@ -246,7 +247,7 @@ function Dashboard({ onSignOut, theme, onToggleTheme }: { onSignOut: () => void;
           <DrawerTitle className="sr-only">Menu</DrawerTitle>
           <DrawerDescription className="sr-only">Go to another section</DrawerDescription>
           <div className="px-7 pt-6 pb-8"><BrandLockup /></div>
-          <div className="px-4 flex-1 min-h-0"><Menu current={section} go={go} onSignOut={onSignOut} email={email} theme={theme} onToggleTheme={onToggleTheme} badges={badges} /></div>
+          <div className="px-4 flex-1 min-h-0 flex flex-col"><Menu current={section} go={go} onSignOut={onSignOut} email={email} theme={theme} onToggleTheme={onToggleTheme} badges={badges} /></div>
         </DrawerContent>
       </Drawer>
 
@@ -254,7 +255,7 @@ function Dashboard({ onSignOut, theme, onToggleTheme }: { onSignOut: () => void;
         {/* Laptop: fixed side menu like the app's. */}
         <aside className="hidden lg:flex flex-col w-[264px] shrink-0 sticky top-0 h-[100dvh] px-4 py-8">
           <div className="px-3 pb-8"><BrandLockup /><p className="mt-2 text-[14px] text-gray-500 dark:text-[#71767b]">Analytics</p></div>
-          <div className="flex-1 min-h-0"><Menu current={section} go={go} onSignOut={onSignOut} email={email} theme={theme} onToggleTheme={onToggleTheme} badges={badges} /></div>
+          <div className="flex-1 min-h-0 flex flex-col"><Menu current={section} go={go} onSignOut={onSignOut} email={email} theme={theme} onToggleTheme={onToggleTheme} badges={badges} /></div>
         </aside>
         <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-10 pt-6 lg:pt-10 pb-[calc(48px+env(safe-area-inset-bottom))]">
           {page}
