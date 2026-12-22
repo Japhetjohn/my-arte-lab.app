@@ -117,7 +117,7 @@ export function statusView(b: BookingLike, role: BookingRole): StatusView {
     case 'pending':
       return role === 'creator'
         ? { label: 'New request', tone: 'action', next: 'Accept, decline or suggest a different price.', action: 'respond', actionLabel: 'Respond' }
-        : { label: 'Request sent', tone: 'waiting', next: `Waiting for ${other} to respond. Nothing is charged until you fund escrow.` };
+        : { label: 'Request sent', tone: 'waiting', next: `Waiting for ${other} to respond.` };
     case 'awaiting_payment':
       return role === 'client'
         ? { label: 'Payment needed', tone: 'action', next: 'Fund escrow so work can start. The money is held until you approve the delivery.', action: 'fund', actionLabel: 'Fund escrow' }
@@ -176,8 +176,8 @@ export function escrowView(b: BookingLike, role: BookingRole): { label: string; 
         label: 'Held in escrow',
         detail:
           role === 'creator'
-            ? `${formatMoney(p.total, cur)} is held. ${formatMoney(p.net, cur)} is released to you when the client approves your work.`
-            : `${formatMoney(p.total, cur)} is reserved from your wallet. It is released to the creator only when you approve the work.`,
+            ? `You get ${formatMoney(p.net, cur)} when the client approves your work.`
+            : `${formatMoney(p.total, cur)} is held until you approve the work.`,
       };
     case 'released':
       return {
@@ -190,15 +190,15 @@ export function escrowView(b: BookingLike, role: BookingRole): { label: string; 
     case 'refunded':
       return { label: 'Refunded', detail: `${formatMoney(p.total, cur)} was returned to the client's wallet.` };
     case 'failed':
-      return { label: 'Payment failed', detail: 'The escrow payment did not go through. Nothing was charged.' };
+      return { label: 'Payment failed', detail: 'The payment did not go through.' };
     default:
       return {
         label: 'Not funded',
         detail:
           b.status === 'cancelled'
-            ? 'Nothing was charged.'
+            ? 'This booking was cancelled.'
             : role === 'client'
-              ? 'Nothing has been charged yet. You fund escrow after the creator accepts.'
+              ? 'You pay after the creator accepts.'
               : 'The client funds escrow after you accept. Do not start work before then.',
       };
   }

@@ -233,13 +233,13 @@ export function CommentsSection({ serviceId, onCommentsCountChange, className }:
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">
-            <p className="flex items-center gap-1 min-w-0 text-[15px] leading-tight">
+            <p className="flex items-baseline gap-1 min-w-0 text-[15px] leading-tight">
               {c.userProfile ? (
                 <a href={c.userProfile} className="font-semibold text-[#111827] dark:text-[#e7e9ea] truncate hover:underline">{c.userName || 'Member'}</a>
               ) : (
                 <span className="font-semibold text-[#111827] dark:text-[#e7e9ea] truncate">{c.userName || 'Member'}</span>
               )}
-              {c.isVerified && <VerifiedBadge className="w-3.5 h-3.5 shrink-0" showTooltip={false} />}
+              {c.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
               <span className="shrink-0 text-gray-500 dark:text-[#71767b] font-normal">· {shortTime(c.createdAt)}</span>
             </p>
             <p className="mt-1 text-[15px] leading-[1.5] text-[#111827] dark:text-[#e7e9ea] whitespace-pre-line break-words">

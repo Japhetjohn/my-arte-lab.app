@@ -117,3 +117,9 @@
 @media (prefers-reduced-motion: reduce) {
   .mal-dot { animation: none; opacity: 0.7; }
 }
+
+/* Verified badge box: exactly one cap-height tall, sitting on the text baseline (see VerifiedBadge). */
+.vbadge { height: 0.72em; }
+@supports (height: 1cap) {
+  .vbadge { height: 1cap; }
+}

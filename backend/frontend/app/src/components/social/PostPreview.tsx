@@ -28,7 +28,7 @@ export function PostPreview({
         {avatar ? <img src={getAvatarUrl(avatar)} alt="" className="w-full h-full object-cover" /> : name.charAt(0).toUpperCase()}
       </span>
       <div className="flex-1 min-w-0">
-        <span className="flex items-center gap-1 min-w-0 text-[16px] leading-tight">
+        <span className="flex items-baseline gap-1 min-w-0 text-[16px] leading-tight">
           <span className="font-semibold text-[#111827] dark:text-[#e7e9ea] truncate">{name}</span>
           {isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
           <span className="shrink-0 text-gray-500 dark:text-[#71767b]">

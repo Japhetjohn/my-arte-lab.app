@@ -436,7 +436,7 @@ export function AddFundsModal({
     } catch (err: any) {
       const errorMsg =
         err.response?.data?.error || err.message || "We couldn't generate payment instructions. Please try again.";
-      setErrorMessage(`${errorMsg} Nothing has been charged. You can try again, and the same request will be reused.`);
+      setErrorMessage(errorMsg);
     } finally {
       initiatingRef.current = false;
       setIsInitiating(false);

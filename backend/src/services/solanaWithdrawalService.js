@@ -57,7 +57,7 @@ class SolanaWithdrawalService {
   async submit({ userId, amount, solanaAddress, idempotencyKey, switchWallet }) {
     if (!switchWallet?.switchWalletId) {
       // Previously the ledger was debited even when no Switch wallet existed to send from.
-      throw opError('Solana withdrawals are not available for this account yet because its Switch wallet is not set up. Nothing was deducted.', 400);
+      throw opError("Withdrawals aren't available for this account yet.", 400);
     }
 
     const key = this.resolveKey(userId, amount, solanaAddress, idempotencyKey);
@@ -128,7 +128,7 @@ class SolanaWithdrawalService {
         if (clientMessage.includes('On-chain execution error')) {
           clientMessage = 'On-chain Solana transfer failed. Ensure the recipient Solana wallet is initialized with an active USDC token account and try again.';
         }
-        throw opError(`${clientMessage} Nothing was deducted.`, 400);
+        throw opError(clientMessage, 400);
       }
 
       // Timeout / network / provider 5xx: the transfer may or may not have been sent. Keep the funds

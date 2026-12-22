@@ -148,10 +148,7 @@ class BookingService {
 
       if (!clientUpdate) {
         const available = ledgerService.getSpendableBalance(client);
-        throw new ErrorHandler(
-          `Insufficient balance. Required: ${total} ${booking.currency} (${amount} + ${networkFee} network fee), Available: ${available} ${booking.currency}`,
-          400
-        );
+        throw new ErrorHandler(require('./settlementService').notEnoughMessage(available), 400);
       }
       await require('./ledgerService').roundUserBalances(client._id, session);
 
@@ -516,7 +513,7 @@ class BookingService {
         if ((client.wallet?.pendingBalance || 0) < refundTotal - 1e-9) {
           throw new ErrorHandler('This payment is not held in escrow, so it cannot be refunded here. Please contact support.', 409);
         }
-        throw new ErrorHandler('The client account changed while processing this refund. Nothing was refunded; please try again.', 409);
+        throw new ErrorHandler('Something changed while refunding. Try again.', 409);
       }
       await require('./ledgerService').roundUserBalances(client._id, session);
 

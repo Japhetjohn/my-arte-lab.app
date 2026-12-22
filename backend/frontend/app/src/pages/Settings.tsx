@@ -378,9 +378,9 @@ export function Settings() {
                 }}
               />
             </div>
-            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-center justify-center gap-1.5 leading-tight">
+            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-baseline justify-center gap-1.5 leading-tight">
               <span>{displayName}</span>
-              {isVerifiedUser && <VerifiedBadge className="w-5 h-5 inline-block" expiresAt={verificationExpiresAt} />}
+              {isVerifiedUser && <VerifiedBadge size="lg" expiresAt={verificationExpiresAt} />}
             </h1>
             <p className="mt-1 text-[14px] text-gray-500 dark:text-[#71767b] break-all">{userEmail}</p>
             <button

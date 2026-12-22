@@ -265,7 +265,7 @@ export function Creators() {
                             >
                               {name}
                             </a>
-                            {creator.isVerified && <VerifiedBadge size="md" showTooltip={false} baseline />}
+                            {creator.isVerified && <VerifiedBadge size="md" showTooltip={false} />}
                           </h2>
                           {location && (
                             <p className="mt-1 flex items-center gap-1.5 text-[14px] text-gray-500 dark:text-[#71767b] min-w-0">

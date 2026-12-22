@@ -172,7 +172,7 @@ router.get('/', protect, catchAsync(async (req, res) => {
 /**
  * @route   GET /api/wallet/network-fee
  * @desc    The network fee the signed-in user will pay for an action, quoted live from Switch (no fixed or
- *          guessed fee). for=booking&id= | for=project&id= | for=verification | for=withdrawal&amount=
+ *          guessed fee). for=booking&id= | for=project&id= | for=withdrawal&amount= (verification is a flat 1 USDC)
  * @access  Private
  */
 router.get('/network-fee', protect, catchAsync(async (req, res) => {
@@ -198,9 +198,6 @@ router.get('/network-fee', protect, catchAsync(async (req, res) => {
     amount = Number(app.proposedBudget?.amount);
     const fee = (amount * pr.platformCommission) / 100;
     transfers = [amount - fee, fee];
-  } else if (kind === 'verification') {
-    amount = 1;
-    transfers = [1];
   } else if (kind === 'withdrawal') {
     amount = Number(req.query.amount);
     if (!(amount > 0)) return res.status(400).json({ success: false, error: 'Enter an amount' });
@@ -590,7 +587,7 @@ router.post('/withdraw/quote', protect, catchAsync(async (req, res) => {
     } catch (checkErr) {
       // A refusal (400) or an unquotable network fee (503) stops the withdrawal; nothing is guessed.
       if (checkErr.isOperational || checkErr.status || checkErr.statusCode) throw checkErr;
-      throw Object.assign(new Error('We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.'), { status: 503, statusCode: 503, isOperational: true });
+      throw Object.assign(new Error("Couldn't check your wallet right now. Try again in a minute."), { status: 503, statusCode: 503, isOperational: true });
     }
   }
 
@@ -1694,12 +1691,12 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
           });
         }
       } else {
-        return res.status(503).json({ success: false, error: 'We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.' });
+        return res.status(503).json({ success: false, error: "Couldn't check your wallet right now. Try again in a minute." });
       }
     } catch (checkErr) {
       // A refusal (400) or an unquotable network fee (503) stops the withdrawal; nothing is guessed.
       if (checkErr.isOperational || checkErr.status || checkErr.statusCode) throw checkErr;
-      throw Object.assign(new Error('We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.'), { status: 503, statusCode: 503, isOperational: true });
+      throw Object.assign(new Error("Couldn't check your wallet right now. Try again in a minute."), { status: 503, statusCode: 503, isOperational: true });
     }
   }
 
@@ -1732,7 +1729,7 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
     if (data.status === 'completed') {
       message = existing ? 'This withdrawal was already confirmed on the Solana network.' : `${numAmount} USDC withdrawal confirmed on the Solana network.`;
     } else if (data.status === 'failed') {
-      message = 'This withdrawal failed. Nothing was deducted.';
+      message = 'This withdrawal failed.';
     } else if (outcomeUnknown) {
       message = 'The transfer was sent to the payment provider but its outcome is not known yet. The amount stays reserved until it is confirmed or fails.';
     } else {

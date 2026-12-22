@@ -128,7 +128,7 @@ class SettlementService {
       live = null;
     }
     if (!live || live.isLive === false || typeof live.balance !== 'number') {
-      throw opError('We could not confirm your wallet balance right now. Nothing was charged. Please try again in a minute.', 503);
+      throw opError("Couldn't check your wallet right now. Try again in a minute.", 503);
     }
     const breakdown = Array.isArray(live.breakdown) ? live.breakdown : [];
     const usdc = breakdown.find((b) => b.id === 'solana:usdc');
@@ -136,8 +136,13 @@ class SettlementService {
     const committed = (Number(user?.wallet?.pendingBalance) || 0) + (Number(user?.wallet?.pendingWithdrawal) || 0) + (await this.owedFrom(userId));
     const available = round6Down(onChain - committed);
     if (available + 1e-6 < Number(amount)) {
-      throw opError(`Your wallet has ${Math.max(0, available).toFixed(2)} USDC available. Add funds to continue. Nothing was charged.`);
+      throw opError(this.notEnoughMessage(available));
     }
+  }
+
+  /** Short, plain message when the wallet can't cover a payment. */
+  notEnoughMessage(available) {
+    return Number(available) >= 0.01 ? 'Not enough USDC in your wallet. Add funds to continue.' : 'Your wallet is empty. Add funds to continue.';
   }
 
   async claim(key) {

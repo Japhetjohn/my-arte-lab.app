@@ -138,7 +138,7 @@ class WithdrawalService {
     // Pre-flight: the live wallet balance must cover the amount plus the network fee Switch charges the
     // sender for it. The fee is quoted live; if Switch can't be reached, nothing is started.
     if (!switchWallet?.switchWalletId) {
-      throw opError('Withdrawals are not available for this account yet because its wallet is not set up. Nothing was deducted.', 400);
+      throw opError("Withdrawals aren't available for this account yet.", 400);
     }
     let networkFee;
     {
@@ -146,7 +146,7 @@ class WithdrawalService {
       try {
         sourceAssetInfo = await switchService.resolveWalletSourceAsset(switchWallet.switchWalletId);
       } catch {
-        throw opError('We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.', 503);
+        throw opError("Couldn't check your wallet right now. Try again in a minute.", 503);
       }
       networkFee = Math.round(Number(await switchService.getNetworkTransferFee({
         walletId: switchWallet.switchWalletId,
@@ -156,7 +156,7 @@ class WithdrawalService {
       // Escrow, withdrawals in flight and unsent settlements also sit in this wallet; they are not spendable.
       const liveBal = Number(sourceAssetInfo?.balance) - (await require('./settlementService').heldOnChain(userId));
       if (isNaN(liveBal)) {
-        throw opError('We could not check your wallet balance right now. Nothing was sent. Please try again in a minute.', 503);
+        throw opError("Couldn't check your wallet right now. Try again in a minute.", 503);
       }
       const maxSpendable = Math.max(0, Math.floor((liveBal - networkFee) * 100) / 100);
       if (numAmount + networkFee > liveBal + 1e-9) {

@@ -537,7 +537,7 @@ export function Messages() {
                     <PersonAvatar person={c.otherUser} size={52} />
                     <span className="flex-1 min-w-0">
                       <span className="flex items-center justify-between gap-3">
-                        <span className="flex items-center gap-1 min-w-0">
+                        <span className="flex items-baseline gap-1 min-w-0">
                           <span className={cn('text-[17px] truncate text-[#111827] dark:text-[#e7e9ea]', unread ? 'font-semibold' : 'font-medium')}>{nameOf(c.otherUser)}</span>
                           {c.otherUser?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
                         </span>
@@ -602,7 +602,7 @@ export function Messages() {
             const inner = (
               <>
                 <PersonAvatar person={selected.otherUser} size={40} />
-                <span className="min-w-0 flex items-center gap-1">
+                <span className="min-w-0 flex items-baseline gap-1">
                   <span className="text-[17px] font-semibold text-[#111827] dark:text-[#e7e9ea] truncate">{otherName}</span>
                   {selected.otherUser?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
                 </span>
@@ -862,7 +862,7 @@ export function Messages() {
           <>
             <div className="flex flex-col items-center text-center pt-2">
               <PersonAvatar person={selected.otherUser} size={80} />
-              <p className="mt-4 text-[20px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-center gap-1.5">
+              <p className="mt-4 text-[20px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-baseline gap-1.5">
                 {otherName}
                 {selected.otherUser?.isVerified && <VerifiedBadge size="md" showTooltip={false} />}
               </p>

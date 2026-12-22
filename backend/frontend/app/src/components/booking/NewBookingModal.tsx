@@ -243,7 +243,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
         {creator.avatar ? <img src={getAvatarUrl(creator.avatar)} alt="" className="w-full h-full object-cover" /> : (creator.name || 'C')[0]?.toUpperCase()}
       </span>
       <div className="min-w-0">
-        <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">
+        <p className="flex items-baseline gap-1 text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea]">
           <span className="truncate">{creator.name}</span>
           {creator.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
         </p>
@@ -392,7 +392,7 @@ export function NewBookingModal({ isOpen, onClose, creator, onSuccess }: NewBook
   if (sent) {
     return (
       <ActionScreen open={isOpen} onClose={finish} title="" center testId="booking-sent" footer={<button type="button" onClick={finish} className={PRIMARY_BUTTON}>Done</button>}>
-        <ResultView tone="waiting" title="Request sent" line={`${firstName} will reply soon. Nothing is paid until they accept.`} />
+        <ResultView tone="waiting" title="Request sent" line={`${firstName} will reply soon.`} />
       </ActionScreen>
     );
   }

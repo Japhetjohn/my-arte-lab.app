@@ -8,7 +8,6 @@ import { api } from '@/contexts/AuthContext';
 export type NetworkFeeFor =
   | { for: 'booking'; id: string }
   | { for: 'project'; id: string }
-  | { for: 'verification' }
   | { for: 'withdrawal'; amount: number };
 
 export interface NetworkFeeQuote {

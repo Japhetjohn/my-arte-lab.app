@@ -286,7 +286,7 @@ export function Projects() {
         action: 'Open booking',
       });
     } catch (err) {
-      setActionError(serverError(err, 'The proposal was not accepted.', 'No connection. Nothing changed.'));
+      setActionError(serverError(err, 'The proposal was not accepted.', 'No connection. Try again.'));
     } finally {
       setAcceptingApplicationId(null);
     }
@@ -319,7 +319,7 @@ export function Projects() {
       setFundProject(null);
       done({ tone: 'escrow', title: 'Payment held in escrow', line: `${formatMoney(amount, 'USDC')} is released when you approve the work.` });
     } catch (err) {
-      setActionError(serverError(err, 'The payment was not made.', 'No connection. Nothing was paid.'));
+      setActionError(serverError(err, 'The payment was not made.', 'No connection. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -335,7 +335,7 @@ export function Projects() {
       setApproveProject(null);
       done({ tone: 'success', title: 'Payment released' });
     } catch (err) {
-      setActionError(serverError(err, 'The payment was not released.', 'No connection. Nothing was released.'));
+      setActionError(serverError(err, 'The payment was not released.', 'No connection. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -859,7 +859,7 @@ export function Projects() {
                       <Avatar src={app.creatorId?.avatar ? getAvatarUrl(app.creatorId.avatar) : undefined} name={name} size={44} />
                     </a>
                     <div className="flex-1 min-w-0">
-                      <p className="flex items-center gap-1 text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea] min-w-0">
+                      <p className="flex items-baseline gap-1 text-[16px] font-semibold text-[#111827] dark:text-[#e7e9ea] min-w-0">
                         <a href={creatorId ? `/creator/${creatorId}` : undefined} className="truncate hover:underline" data-testid="proposal-profile">{name}</a>
                         {app.creatorId?.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
                       </p>

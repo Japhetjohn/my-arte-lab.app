@@ -219,7 +219,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
       const msg = hasResponse(err)
         ? serverError(err) || 'The payment was not completed.'
         : 'No connection. The payment was not sent.';
-      setFundingError(`${msg.replace(/\.?$/, '.')} Nothing was charged.`);
+      setFundingError(msg);
     } finally {
       fundingInFlight.current = false;
       setIsSubmittingFunding(false);
@@ -261,7 +261,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
       setActionError('');
       await bookingWorkflowService.cancelBooking(booking._id, cancelReason.trim() || 'Cancelled by user');
       setIsCancelOpen(false);
-      done({ tone: 'success', title: 'Booking cancelled', line: 'Nothing was charged.' });
+      done({ tone: 'success', title: 'Booking cancelled' });
     } catch (err) {
       setActionError(serverError(err) || "Couldn't cancel this booking.");
     } finally {
@@ -385,7 +385,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
         done({ tone: 'success', title: 'Approved' });
       }
     } catch (err) {
-      const msg = hasResponse(err) ? serverError(err) || 'The approval was not completed.' : 'No connection. Nothing was released.';
+      const msg = hasResponse(err) ? serverError(err) || 'The approval was not completed.' : 'No connection. Try again.';
       setApprovalError(releasing ? `${msg.replace(/\.?$/, '.')} The payment is still in escrow.` : msg);
     } finally {
       approvalInFlight.current = false;
@@ -581,7 +581,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
             )}
             <div className="min-w-0">
               <h1 className="text-[22px] leading-[1.25] font-semibold text-[#111827] dark:text-[#e7e9ea] break-words">{booking.serviceTitle}</h1>
-              <p className="mt-1 flex items-center gap-1 text-[14px] text-gray-500 dark:text-[#71767b] min-w-0">
+              <p className="mt-1 flex items-baseline gap-1 text-[14px] text-gray-500 dark:text-[#71767b] min-w-0">
                 <span className="truncate">
                   {booking.category ? `${formatCategory(booking.category)} · ` : ''}
                   {other?.name || (role === 'creator' ? 'Client' : 'Creator')}
@@ -740,11 +740,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                 ['You receive', formatMoney(breakdown.net, cur)],
               ]
             : booking.networkFee
-              ? [
-                  ['Price', formatMoney(breakdown.total, cur)],
-                  ['Network fee', formatFee(booking.networkFee)],
-                  ['You paid', formatExactMoney(breakdown.total + booking.networkFee, cur)],
-                ]
+              ? [['You paid', formatExactMoney(breakdown.total + booking.networkFee, cur)]]
               : [['You pay', formatMoney(breakdown.total, cur)]]
           ).map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3 min-h-[48px]">
@@ -763,7 +759,6 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
                     <span className="block text-[15px] text-[#111827] dark:text-[#e7e9ea]">{TRANSACTION_LABEL[t.type] || formatCategory(t.type)}</span>
                     <span className="block text-[13px] text-gray-500 dark:text-[#71767b]">
                       {formatCategory(t.status)} · {shortDate(t.completedAt || t.createdAt)}
-                      {t.networkFee ? ` · incl. ${formatFee(t.networkFee)} network fee` : ''}
                     </span>
                   </span>
                   <span className="text-[15px] font-semibold tabular-nums text-[#111827] dark:text-[#e7e9ea] whitespace-nowrap">{t.networkFee ? formatFee(Math.round((t.amount + t.networkFee) * 1e6) / 1e6) : formatMoney(t.amount, t.currency)}</span>
@@ -1015,7 +1010,7 @@ export function BookingDetail({ bookingId: propBookingId }: BookingDetailProps =
           </button>
         }
       >
-        <p className="text-[15px] text-gray-500 dark:text-[#71767b]">Nothing was charged. This can't be undone.</p>
+        <p className="text-[15px] text-gray-500 dark:text-[#71767b]">This can't be undone.</p>
         <Textarea variant="line" rows={3} placeholder="Reason (optional)" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} className={cn(LINE_FIELD, 'mt-4 resize-none')} aria-label="Reason" />
         {actionError && <ErrorLine>{actionError}</ErrorLine>}
       </ActionScreen>

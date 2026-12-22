@@ -479,7 +479,7 @@ class SwitchService {
   async getNetworkTransferFee({ walletId, amount = 1, asset = 'solana:usdc' }) {
     const cleanAsset = String(asset || 'solana:usdc').trim();
     const unavailable = () => {
-      const err = new Error('We could not get the network fee from the payment provider right now. Nothing was charged. Please try again in a minute.');
+      const err = new Error("Couldn't get the network fee right now. Try again in a minute.");
       err.status = 503;
       err.statusCode = 503;
       err.isOperational = true;

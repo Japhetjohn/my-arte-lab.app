@@ -138,7 +138,7 @@ export function describeTransaction(tx: Transaction): TransactionView {
       };
     case 'fee':
       return unsettled('Pending', 'Not charged', 'Fee', 'out') || {
-        ...base, title: (tx.type || '').toLowerCase() === 'verification' ? 'Verification fee' : (tx.type || '').toLowerCase() === 'network_fee' ? 'Network fee' : (tx.type || '').toLowerCase() === 'adjustment' ? 'Balance correction' : 'Fee', icon: 'out', statusLabel: (tx.type || '').toLowerCase() === 'adjustment' ? 'Corrected' : 'Charged', tone: 'neutral', sign: '−', amountStyle: 'debit',
+        ...base, title: (tx.type || '').toLowerCase() === 'verification' ? 'Verified badge' : (tx.type || '').toLowerCase() === 'network_fee' ? 'Network fee' : (tx.type || '').toLowerCase() === 'adjustment' ? 'Balance correction' : 'Fee', icon: 'out', statusLabel: (tx.type || '').toLowerCase() === 'adjustment' ? 'Corrected' : 'Charged', tone: 'neutral', sign: '−', amountStyle: 'debit',
       };
     default:
       return unsettled('Pending', 'Failed', 'Transaction', 'out') || {

@@ -404,7 +404,7 @@ export function SocialFeedCard({
         {/* Name, badge, time, options */}
         <div className="flex items-start gap-2">
           <a href={profileHref} className="flex-1 min-w-0 group">
-            <span className="flex items-center gap-1 min-w-0 text-[16px] leading-tight">
+            <span className="flex items-baseline gap-1 min-w-0 text-[16px] leading-tight">
               <span className="font-semibold text-[#111827] dark:text-[#e7e9ea] truncate group-hover:underline">{creatorDisplayName}</span>
               {post.creator.isVerified && <VerifiedBadge size="sm" showTooltip={false} />}
               <span className="shrink-0 text-gray-500 dark:text-[#71767b] font-normal">

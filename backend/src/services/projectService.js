@@ -222,10 +222,7 @@ class ProjectService {
 
       if (!clientUpdate) {
         const available = ledgerService.getSpendableBalance(client);
-        throw new ErrorHandler(
-          `Insufficient balance. Required: ${total} USDC (${projectAmount} + ${networkFee} network fee), Available: ${available} USDC`,
-          400
-        );
+        throw new ErrorHandler(require('./settlementService').notEnoughMessage(available), 400);
       }
       await require('./ledgerService').roundUserBalances(client._id, session);
 

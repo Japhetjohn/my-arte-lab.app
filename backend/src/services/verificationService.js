@@ -28,10 +28,14 @@ class VerificationService {
    * Deducts $1 from wallet, creates completed transaction, updates subscription expiration.
    */
   async subscribe(userId) {
-    // The fee must be real USDC in the user's wallet; it is then sent to the MyArteLab wallet.
-    // The user also pays the real network fee of sending it, quoted from Switch now.
+    // The user pays exactly 1 USDC. It is sent from their wallet to the MyArteLab wallet, and the
+    // network cost of that transfer comes out of the 1 USDC (MyArteLab receives 1 USDC minus it).
     const networkFee = await settlementService.quoteNetworkFee(userId, [VERIFICATION_PRICE]);
-    const total = Math.round((VERIFICATION_PRICE + networkFee) * 1e6) / 1e6;
+    if (!(networkFee < VERIFICATION_PRICE)) {
+      throw new ErrorHandler('Verification is not available right now. Try again later.', 503);
+    }
+    const total = VERIFICATION_PRICE;
+    const toMyArteLab = Math.floor((VERIFICATION_PRICE - networkFee) * 1e6) / 1e6;
     await settlementService.assertBacked(userId, total);
 
     const session = await mongoose.startSession();
@@ -72,10 +76,7 @@ class VerificationService {
       const liveBalance = Math.max(0, ledgerService.getSpendableBalance(user));
 
       if (liveBalance < total) {
-        throw new ErrorHandler(
-          `Insufficient balance. Verification costs ${VERIFICATION_PRICE.toFixed(2)} USDC plus a ${networkFee} USDC network fee. Your available balance: ${liveBalance.toFixed(2)} USDC`,
-          400
-        );
+        throw new ErrorHandler(settlementService.notEnoughMessage(liveBalance), 400);
       }
 
       // Atomic balance update: decrement both wallet.balance and balance
@@ -102,7 +103,7 @@ class VerificationService {
       );
 
       if (!userUpdate) {
-        throw new ErrorHandler('Insufficient balance for verification subscription', 400);
+        throw new ErrorHandler(settlementService.notEnoughMessage(0), 400);
       }
       await require('./ledgerService').roundUserBalances(userId, session);
 
@@ -114,14 +115,17 @@ class VerificationService {
         type: 'verification',
         amount: VERIFICATION_PRICE,
         currency: VERIFICATION_CURRENCY,
-        networkFee,
+        // Paid out of the 1 USDC (not on top): kept for the records, never shown as an extra charge.
+        networkFee: 0,
         status: 'completed',
-        description: 'Verification badge subscription (1 month)',
+        description: 'Verified badge (1 month)',
         completedAt: now,
         metadata: {
           plan: 'monthly',
           expiresAt: newExpiresAt.toISOString(),
-          notes: 'Platform verification subscription'
+          notes: 'Platform verification subscription',
+          networkCost: networkFee,
+          toMyArteLab
         }
       }], { session });
 
@@ -133,7 +137,7 @@ class VerificationService {
         creator: userId,
         amount: VERIFICATION_PRICE,
         creatorAmount: 0,
-        platformFee: VERIFICATION_PRICE,
+        platformFee: toMyArteLab,
         networkFee
       }, session);
 

@@ -7,11 +7,14 @@ interface VerifiedBadgeProps {
   showTooltip?: boolean;
   onClick?: () => void;
   size?: 'sm' | 'md' | 'lg';
-  /** For a parent that aligns items on the text baseline: centres the badge on the capital letters, whatever the font. */
-  baseline?: boolean;
 }
 
-export function VerifiedBadge({ className, expiresAt, showTooltip = true, onClick, size = 'md', baseline = false }: VerifiedBadgeProps) {
+/**
+ * The purple verified badge, centred on the capital letters of the text beside it in any font, on any
+ * device. It sits on the text baseline in a box exactly one cap-height tall and the image is centred in
+ * that box. The parent row must align its items on the baseline (flex items-baseline), not centre them.
+ */
+export function VerifiedBadge({ className, expiresAt, showTooltip = true, onClick, size = 'md' }: VerifiedBadgeProps) {
   const formatExpiry = (dateStr?: string) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
@@ -26,38 +29,38 @@ export function VerifiedBadge({ className, expiresAt, showTooltip = true, onClic
   const hasEnd = !!expiresAt && new Date(expiresAt).getFullYear() < 9000;
   const tooltipText = hasEnd ? `Verified until ${formatExpiry(expiresAt)}` : 'Verified';
 
-  const sizePixels = size === 'sm' ? 14 : size === 'lg' ? 18 : 16;
-
-  const sizeClasses = {
-    sm: 'w-3.5 h-3.5 max-w-[14px] max-h-[14px]',
-    md: 'w-4 h-4 max-w-[16px] max-h-[16px]',
-    lg: 'w-[18px] h-[18px] max-w-[18px] max-h-[18px]',
-  };
+  const px = size === 'sm' ? 14 : size === 'lg' ? 18 : 16;
 
   const img = (
-    <img 
-      src="/images/verified-badge.png" 
-      alt="Verified" 
-      style={{ width: `${sizePixels}px`, height: `${sizePixels}px`, minWidth: `${sizePixels}px`, minHeight: `${sizePixels}px` }}
-      className={cn('inline-block cursor-pointer shrink-0 align-middle object-contain', baseline && 'relative top-[0.08em]', sizeClasses[size], className)}
+    <img
+      src="/images/verified-badge.png"
+      alt="Verified"
+      width={px}
+      height={px}
+      style={{ width: px, height: px, top: '50%', transform: 'translateY(-50%)' }}
+      className="absolute left-0 max-w-none object-contain cursor-pointer"
       onClick={onClick}
     />
   );
 
-  if (!showTooltip) {
-    return img;
-  }
-
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          {img}
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>{tooltipText}</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <span
+      data-verified-badge=""
+      className={cn('vbadge relative inline-block shrink-0 align-baseline', className)}
+      style={{ width: px }}
+    >
+      {showTooltip ? (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>{img}</TooltipTrigger>
+            <TooltipContent>
+              <p>{tooltipText}</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ) : (
+        img
+      )}
+    </span>
   );
 }
