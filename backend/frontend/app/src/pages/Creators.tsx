@@ -258,14 +258,14 @@ export function Creators() {
                           )}
                         </span>
                         <div className="flex-1 min-w-0">
-                          <h2 className="text-[18px] leading-snug font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-center gap-1.5 min-w-0">
+                          <h2 className="text-[18px] leading-snug font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-baseline gap-1.5 min-w-0">
                             <a
                               href={profileUrl}
                               className="truncate outline-none after:absolute after:inset-0 after:content-[''] after:rounded-[12px] focus-visible:after:ring-2 focus-visible:after:ring-[#9747FF]/40"
                             >
                               {name}
                             </a>
-                            {creator.isVerified && <VerifiedBadge size="md" showTooltip={false} />}
+                            {creator.isVerified && <VerifiedBadge size="md" showTooltip={false} baseline />}
                           </h2>
                           {location && (
                             <p className="mt-1 flex items-center gap-1.5 text-[14px] text-gray-500 dark:text-[#71767b] min-w-0">

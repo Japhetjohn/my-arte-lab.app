@@ -100,6 +100,21 @@ const notificationSchema = new mongoose.Schema({
 
 notificationSchema.index({ recipient: 1, read: 1, createdAt: -1 });
 
+// Every new notification also goes to the person's devices as a push (when they turned it on).
+notificationSchema.pre('save', function (next) {
+  this.$locals.wasNew = this.isNew;
+  next();
+});
+notificationSchema.post('save', function (doc) {
+  if (!doc.$locals.wasNew) return;
+  require('../services/pushService').notify(doc.recipient, {
+    title: doc.title,
+    body: doc.message,
+    url: doc.link || '/notifications',
+    tag: `n-${doc._id}`
+  });
+});
+
 notificationSchema.methods.markAsRead = async function () {
   if (!this.read) {
     this.read = true;

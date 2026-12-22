@@ -1739,3 +1739,121 @@ describe('Verified badges given from the dashboard', () => {
     await assert.rejects(badges.grant({ email: u.email, months: 13, by: 'x' }), /1 to 12/);
   });
 });
+
+describe('Push notifications: only to devices that turned them on, never blocking', () => {
+  const webpush = require('web-push');
+  const push = require(path.join(SRC, 'services/pushService'));
+  const PushSubscription = require(path.join(SRC, 'models/PushSubscription'));
+  const Notification = require(path.join(SRC, 'models/Notification'));
+  const realSend = webpush.sendNotification;
+  let sent = [];
+  let failWith = null;
+
+  const pushApp = () => {
+    const app = express();
+    app.use(express.json());
+    app.use('/api/push', require(path.join(SRC, 'routes/pushRoutes')));
+    app.use('/api/messages', require(path.join(SRC, 'routes/messagesRoutes')));
+    return app;
+  };
+  const sub = (n = 1) => ({ endpoint: `https://push.example.test/sub/${n}`, keys: { p256dh: 'BPk'.padEnd(87, 'x'), auth: 'a'.repeat(22) } });
+  const waitFor = async (fn) => { for (let i = 0; i < 50 && !fn(); i++) await new Promise((r) => setTimeout(r, 10)); };
+
+  before(() => {
+    const k = webpush.generateVAPIDKeys();
+    process.env.VAPID_PUBLIC_KEY = k.publicKey;
+    process.env.VAPID_PRIVATE_KEY = k.privateKey;
+    push._reset();
+    webpush.sendNotification = async (s, data) => {
+      if (failWith) { const e = new Error('gone'); e.statusCode = failWith; throw e; }
+      sent.push({ endpoint: s.endpoint, data: JSON.parse(data) });
+      return { statusCode: 201 };
+    };
+  });
+  after(() => {
+    webpush.sendNotification = realSend;
+    delete process.env.VAPID_PUBLIC_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+    push._reset();
+  });
+  beforeEach(async () => { sent = []; failWith = null; await PushSubscription.deleteMany({}); });
+
+  it('serves the public key and saves, replaces and removes a device', async () => {
+    const key = await request(pushApp()).get('/api/push/key');
+    assert.equal(key.body.data.publicKey, process.env.VAPID_PUBLIC_KEY);
+
+    const a = await makeUser();
+    const b = await makeUser();
+    currentUser = await User.findById(a._id);
+    assert.equal((await request(pushApp()).post('/api/push/subscribe').send({ subscription: { endpoint: 'http://insecure' } })).status, 400);
+    assert.equal((await request(pushApp()).post('/api/push/subscribe').send({ subscription: sub(1) })).status, 200);
+    assert.equal(await PushSubscription.countDocuments({ user: a._id }), 1);
+
+    // Someone else signs in on the same browser: the device moves to them.
+    currentUser = await User.findById(b._id);
+    await request(pushApp()).post('/api/push/subscribe').send({ subscription: sub(1) });
+    assert.equal(await PushSubscription.countDocuments({ user: a._id }), 0);
+    assert.equal(await PushSubscription.countDocuments({ user: b._id }), 1);
+
+    // Only the owner can remove it.
+    currentUser = await User.findById(a._id);
+    await request(pushApp()).post('/api/push/unsubscribe').send({ endpoint: sub(1).endpoint });
+    assert.equal(await PushSubscription.countDocuments(), 1);
+    currentUser = await User.findById(b._id);
+    await request(pushApp()).post('/api/push/unsubscribe').send({ endpoint: sub(1).endpoint });
+    assert.equal(await PushSubscription.countDocuments(), 0);
+  });
+
+  it('a new notification is pushed to the recipient; edits are not pushed again', async () => {
+    const u = await makeUser();
+    const other = await makeUser();
+    await push.subscribe(u._id, sub(2));
+    await push.subscribe(other._id, sub(3));
+    const n = await Notification.create({ recipient: u._id, type: 'booking_request', title: 'New booking request', message: 'Ada wants to book you', link: '/bookings?id=1' });
+    await waitFor(() => sent.length > 0);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].endpoint, sub(2).endpoint);
+    assert.deepEqual(sent[0].data, { title: 'New booking request', body: 'Ada wants to book you', url: '/bookings?id=1', tag: `n-${n._id}` });
+
+    n.read = true;
+    await n.save();
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(sent.length, 1);
+  });
+
+  it('a direct message is pushed with the sender name and opens that chat', async () => {
+    const a = await makeUser({ role: 'creator' });
+    const b = await makeUser({ role: 'client' });
+    await push.subscribe(b._id, sub(4));
+    currentUser = await User.findById(a._id);
+    const res = await request(pushApp()).post('/api/messages').send({ recipientId: String(b._id), content: 'Hey, are you free on Friday?' });
+    assert.equal(res.status, 201);
+    await waitFor(() => sent.length > 0);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].data.title, a.name || `${a.firstName} ${a.lastName}`);
+    assert.equal(sent[0].data.body, 'Hey, are you free on Friday?');
+    assert.equal(sent[0].data.url, `/messages?user=${a._id}`);
+  });
+
+  it('forgets devices the browser dropped, ignores outside links, and is silent when not set up', async () => {
+    const u = await makeUser();
+    await push.subscribe(u._id, sub(5));
+    failWith = 410;
+    await push.sendToUser(u._id, { title: 'x', body: 'y' });
+    assert.equal(await PushSubscription.countDocuments({ user: u._id }), 0);
+
+    failWith = null;
+    await push.subscribe(u._id, sub(6));
+    await push.sendToUser(u._id, { title: 'x', body: 'y', url: 'https://evil.example' });
+    assert.equal(sent[0].data.url, '/notifications');
+
+    const pub = process.env.VAPID_PUBLIC_KEY;
+    delete process.env.VAPID_PUBLIC_KEY;
+    push._reset();
+    assert.deepEqual(await push.sendToUser(u._id, { title: 'x' }), { sent: 0 });
+    currentUser = await User.findById(u._id);
+    assert.equal((await request(pushApp()).post('/api/push/subscribe').send({ subscription: sub(7) })).status, 503);
+    process.env.VAPID_PUBLIC_KEY = pub;
+    push._reset();
+  });
+});

@@ -411,9 +411,9 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               )}
             </div>
 
-            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-center justify-center gap-1.5 leading-tight">
+            <h1 className="mt-4 text-[22px] font-semibold text-[#111827] dark:text-[#e7e9ea] flex items-baseline justify-center gap-1.5 leading-tight">
               <span>{creatorDisplayName}</span>
-              {isVerifiedLive && <VerifiedBadge size="lg" expiresAt={creator.verificationSubscription?.expiresAt} showTooltip={false} />}
+              {isVerifiedLive && <VerifiedBadge size="lg" expiresAt={creator.verificationSubscription?.expiresAt} showTooltip={false} baseline />}
             </h1>
             {categoryText && <p className="mt-1 text-[15px] text-gray-500 dark:text-[#71767b]">{categoryText}</p>}
 

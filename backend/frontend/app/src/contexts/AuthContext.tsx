@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from '@/components/ui/sonner';
+import { forgetPushOnSignOut } from '@/lib/push';
 
 // API base URL - use relative path for production, fallback to localhost for dev
 const API_URL = '/api';
@@ -408,6 +409,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    forgetPushOnSignOut(api, api.defaults.headers.common['Authorization']);
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     sessionStorage.removeItem('token');

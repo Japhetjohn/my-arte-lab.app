@@ -7,6 +7,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useSEO } from '@/hooks/useSEO';
 import { cn } from '@/lib/utils';
 import { AppSidebar } from '@/components/layout/Rail';
+import { PushPromptCard } from '@/components/shared/PushNotifications';
 import { ActionScreen, ErrorLine } from '@/components/booking/BookingScreen';
 import { DANGER_BUTTON } from '@/components/booking/bookingStyles';
 import {
@@ -211,6 +212,8 @@ export function Notifications() {
               </button>
             ) : null}
           </div>
+
+          <PushPromptCard />
 
           {/* Tabs */}
           <div role="group" aria-label="Show" className="mt-4 flex items-center gap-2">

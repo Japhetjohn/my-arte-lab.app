@@ -32,6 +32,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { PwaDiagnosticsModal } from '@/components/pwa/PwaDiagnosticsModal';
 import { cn } from '@/lib/utils';
 import { AppSidebar } from '@/components/layout/Rail';
+import { PushSettingRow } from '@/components/shared/PushNotifications';
 import { ActionScreen, ErrorLine, MenuRow, ResultView } from '@/components/booking/BookingScreen';
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 
@@ -657,7 +658,7 @@ export function Settings() {
         {formError && <ErrorLine>{formError}</ErrorLine>}
       </ActionScreen>
 
-      {/* Notifications: what exists today (no per-channel switches: the backend does not store them) */}
+      {/* Notifications: in the app (always), push on this device (switch), email */}
       <ActionScreen
         open={isNotificationsOpen}
         onClose={() => setIsNotificationsOpen(false)}
@@ -670,6 +671,7 @@ export function Settings() {
       >
         <div className={LIST} data-testid="notifications-info">
           <MenuRow icon={Notification} label="In the app" value="On" chevron={false} />
+          <PushSettingRow />
           <MenuRow icon={Sms} label="Email" value={userEmail || 'On'} chevron={false} />
         </div>
         <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">To stop emails, write to support@myartelab.com.</p>

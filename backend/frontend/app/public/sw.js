@@ -12,7 +12,7 @@
  * 6. Isolated cache namespace: "myartelab-static-v1" (safe from other sites and LagosLife).
  */
 
-const CACHE_VERSION = 'v8';
+const CACHE_VERSION = 'v9';
 const STATIC_CACHE = `myartelab-static-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline.html';
 
@@ -142,4 +142,42 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Default: Let all other requests pass through to the browser and network normally
+});
+
+// Push: a new notification or message while the app is closed.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = data.title || 'MyArteLab';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      icon: '/icons/icon-192-v6.png',
+      badge: '/icons/badge-96.png',
+      tag: data.tag || undefined,
+      renotify: Boolean(data.tag),
+      data: { url: data.url || '/notifications' },
+    })
+  );
+});
+
+// Tap: open the app at the right page (reuse an open tab when there is one).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const raw = (event.notification.data && event.notification.data.url) || '/notifications';
+  const target = new URL(raw.startsWith('/') && !raw.startsWith('//') ? raw : '/notifications', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
+          return client.focus().then((c) => (c && 'navigate' in c ? c.navigate(target) : null));
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
 });
