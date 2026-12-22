@@ -48,7 +48,18 @@ const switchWalletSchema = new mongoose.Schema({
     type: String,
     enum: ['active', 'suspended', 'archived'],
     default: 'active'
-  }
+  },
+  // Set once the live Switch account confirmed it holds this wallet. Unconfirmed wallets are checked
+  // before use; one Switch doesn't know is retired and replaced (see switchService.getOrCreateUserWallet).
+  liveVerifiedAt: { type: Date },
+  // Wallets this user had before that Switch no longer knows (kept for the record, never used again).
+  retired: [{
+    _id: false,
+    switchWalletId: String,
+    solanaAddress: String,
+    reason: String,
+    retiredAt: Date
+  }]
 }, {
   timestamps: true,
   toJSON: {

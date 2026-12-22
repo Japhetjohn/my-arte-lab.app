@@ -124,7 +124,7 @@ class WithdrawalService {
     }
 
     // 2. Ensure user has an active Switch wallet
-    let switchWallet = await SwitchWallet.findOne({ user: userId });
+    let switchWallet = await switchService.liveWalletRecord(userId).catch(() => SwitchWallet.findOne({ user: userId }));
     if (!switchWallet || !switchWallet.solanaAddress) {
       const userDoc = await User.findById(userId);
       const userName = userDoc?.name || `${userDoc?.firstName || ''} ${userDoc?.lastName || ''}`.trim();

@@ -593,14 +593,82 @@ class SwitchService {
    * @param {string} [userName]
    * @returns {Promise<object>} Safe public wallet details (never returns private key)
    */
+  /**
+   * Confirms the live Switch account holds this wallet (once; remembered in liveVerifiedAt).
+   * { ok: false } only when Switch definitely doesn't know it. A network problem is not a verdict.
+   */
+  async confirmLiveWallet(record) {
+    if (record.liveVerifiedAt) return { ok: true };
+    if (this.skipWalletCheck ?? process.env.NODE_ENV === 'test') return { ok: true };
+    try {
+      const w = await this.getWallet(String(record.switchWalletId));
+      const sol = w?.address?.SOLANA;
+      if (sol && record.solanaAddress && sol !== record.solanaAddress) {
+        return { ok: false, reason: 'Switch has a different address for this wallet' };
+      }
+      await SwitchWallet.updateOne({ _id: record._id }, { $set: { liveVerifiedAt: new Date() } });
+      return { ok: true };
+    } catch (err) {
+      const status = err.status || err.statusCode;
+      if (status === 404 || /not found|does not exist|invalid switch wallet id/i.test(err.message || '')) {
+        return { ok: false, reason: `Unknown to the live Switch account: ${err.message || status}` };
+      }
+      return { ok: true }; // can't tell right now; check again next time
+    }
+  }
+
+  /** Retires a wallet Switch doesn't know and gives the user a new live one. Never moves money. */
+  async replaceWallet(record, userName = '', reason = '') {
+    const callbackUrl = process.env.API_URL
+      ? `${process.env.API_URL.replace(/\/+$/, '')}/webhooks`
+      : 'https://app.myartelab.com/webhooks';
+    const switchData = await this.createWallet({ name: `User${userName || String(record.user)}`, callbackUrl });
+    const addresses = switchData.address || {};
+    const solanaAddress = addresses.SOLANA || '';
+    if (!solanaAddress) throw new Error('Switch did not return a Solana address for this wallet');
+    let encryptedKey = null;
+    if (switchData.private_key) {
+      try { encryptedKey = walletEncryption.encryptPrivateKey(switchData.private_key); } catch { /* not stored */ }
+    }
+    const updated = await SwitchWallet.findOneAndUpdate(
+      { _id: record._id, switchWalletId: record.switchWalletId },
+      {
+        $set: {
+          switchWalletId: switchData.id,
+          name: switchData.name,
+          solanaAddress,
+          evmAddress: addresses.BASE || addresses.ETHEREUM || '',
+          addresses,
+          encryptedPrivateKey: encryptedKey,
+          status: 'active',
+          liveVerifiedAt: new Date()
+        },
+        $push: { retired: { switchWalletId: record.switchWalletId, solanaAddress: record.solanaAddress, reason, retiredAt: new Date() } }
+      },
+      { new: true }
+    );
+    console.error(`[SwitchService] Retired wallet for user ${record.user} (${reason}); new live wallet issued.`);
+    // Someone else replaced it at the same moment: use theirs.
+    return updated || SwitchWallet.findOne({ user: record.user });
+  }
+
+  /** The user's wallet record, confirmed live (created if missing). Use this before showing an address or moving money. */
+  async liveWalletRecord(userId, userName = '') {
+    await this.getOrCreateUserWallet(userId, userName);
+    return SwitchWallet.findOne({ user: userId });
+  }
+
   async getOrCreateUserWallet(userId, userName = '') {
     if (!userId) {
       throw new Error('User ID is required to get or create a Switch wallet');
     }
 
-    // 1. Check if user already has an active SwitchWallet in MyArteLab DB
+    // 1. Check if user already has an active SwitchWallet in MyArteLab DB, and that the live Switch
+    //    account really holds it (a wallet made with an old/sandbox key is unknown to it: retire it).
     let walletRecord = await SwitchWallet.findOne({ user: userId });
     if (walletRecord) {
+      const check = await this.confirmLiveWallet(walletRecord);
+      if (!check.ok) walletRecord = await this.replaceWallet(walletRecord, userName, check.reason);
       return {
         id: walletRecord.switchWalletId,
         solanaAddress: walletRecord.solanaAddress,

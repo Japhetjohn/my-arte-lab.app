@@ -74,13 +74,22 @@ class SettlementService {
     const amounts = transfers.map(Number).filter((a) => a > 0);
     if (amounts.length === 0) return 0;
     if (this.fixedNetworkFeeForTests !== undefined) return round6Up(this.fixedNetworkFeeForTests * amounts.length);
-    const wallet = await SwitchWallet.findOne({ user: userId }).select('switchWalletId').lean();
+    const wallet = await this.walletOf(userId);
     if (!wallet?.switchWalletId) throw opError('Add funds to your wallet first.');
     let total = 0;
     for (const amount of amounts) {
       total += await switchService.getNetworkTransferFee({ walletId: wallet.switchWalletId, amount, asset: ASSET });
     }
     return round6Up(total);
+  }
+
+  /** The payer's confirmed live wallet (falls back to the stored one if Switch can't be asked right now). */
+  async walletOf(userId) {
+    try {
+      return await switchService.liveWalletRecord(userId);
+    } catch {
+      return SwitchWallet.findOne({ user: userId }).lean();
+    }
   }
 
   /** Runs a settlement soon, outside the request (the release response does not wait for the chain). */
@@ -118,7 +127,7 @@ class SettlementService {
    */
   async assertBacked(userId, amount) {
     if (this.skipBackingCheck) return;
-    const wallet = await SwitchWallet.findOne({ user: userId }).lean();
+    const wallet = await this.walletOf(userId);
     if (!wallet?.switchWalletId) throw opError('Add funds to your wallet first.');
     const user = await User.findById(userId).select('wallet pendingBalance').lean();
     let live;

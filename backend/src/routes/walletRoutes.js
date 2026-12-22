@@ -54,11 +54,10 @@ router.get('/', protect, catchAsync(async (req, res) => {
 
   // Retrieve existing Switch wallet if provisioned, or initialize once if missing
   let switchWallet = await SwitchWallet.findOne({ user: req.user._id });
-  if (!switchWallet) {
+  {
     try {
       const userName = req.user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim();
-      await switchService.getOrCreateUserWallet(req.user._id, userName);
-      switchWallet = await SwitchWallet.findOne({ user: req.user._id });
+      switchWallet = await switchService.liveWalletRecord(req.user._id, userName);
     } catch (provisionErr) {
       console.warn('[Wallet] Could not auto-provision wallet on GET /:', provisionErr.message);
     }
@@ -223,7 +222,7 @@ router.get('/reconcile', protect, catchAsync(async (req, res) => {
   };
 
   let switchBalance = null;
-  let switchWallet = await SwitchWallet.findOne({ user: req.user._id });
+  let switchWallet = await switchService.liveWalletRecord(req.user._id).catch(() => SwitchWallet.findOne({ user: req.user._id }));
   if (switchWallet?.switchWalletId) {
     try {
       switchBalance = await switchService.getWalletBalance(switchWallet.switchWalletId);
@@ -558,7 +557,7 @@ router.post('/withdraw/quote', protect, catchAsync(async (req, res) => {
   const cleanCurrency = req.body.currency ? String(req.body.currency).trim().toUpperCase() : getDefaultCurrency(cleanCountry);
 
   // Find user's Switch wallet address if available
-  const switchWallet = await SwitchWallet.findOne({ user: req.user._id });
+  const switchWallet = await switchService.liveWalletRecord(req.user._id).catch(() => SwitchWallet.findOne({ user: req.user._id }));
 
   let networkTransferFee = 0;
   let targetAsset = 'solana:usdc';
@@ -796,11 +795,9 @@ router.post('/fund/initiate', protect, catchAsync(async (req, res) => {
   }
 
   // 1. Ensure user has an active Switch wallet with Solana address
-  let switchWallet = await SwitchWallet.findOne({ user: req.user._id });
-  if (!switchWallet || !switchWallet.solanaAddress) {
-    const userName = req.user.name || `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim();
-    switchWallet = await switchService.getOrCreateUserWallet(req.user._id, userName);
-  }
+  // Always the confirmed live wallet: a deposit must never go to an address Switch doesn't hold.
+  const userName = req.user.name || `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim();
+  const switchWallet = await switchService.liveWalletRecord(req.user._id, userName);
 
   if (!switchWallet || !switchWallet.solanaAddress) {
     return res.status(500).json({
@@ -1669,7 +1666,7 @@ router.post('/withdraw/solana', protect, catchAsync(async (req, res) => {
     });
   }
 
-  const switchWallet = await SwitchWallet.findOne({ user: req.user._id });
+  const switchWallet = await switchService.liveWalletRecord(req.user._id).catch(() => SwitchWallet.findOne({ user: req.user._id }));
   let networkTransferFee = 0;
 
   if (switchWallet?.switchWalletId) {

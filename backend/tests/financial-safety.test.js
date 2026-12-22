@@ -1935,3 +1935,42 @@ describe('Reshare: repost (undo) and quote, X style', () => {
     assert.equal(after.body.data.post.quoted, null);
   });
 });
+
+describe('A wallet the live Switch account does not know is retired and replaced, never used', () => {
+  after(() => { switchService.skipWalletCheck = undefined; restoreStubs(); });
+
+  it('replaces an unknown wallet once, keeps it on record, and never touches a known one', async () => {
+    switchService.skipWalletCheck = false;
+    const u = await makeUser();
+    const shared = 'S'.repeat(44);
+    await SwitchWallet.collection.insertOne({ user: u._id, switchWalletId: '1'.repeat(24), solanaAddress: shared, addresses: { SOLANA: shared }, status: 'active' });
+    let created = 0;
+    stub(switchService, 'getWallet', async (id) => {
+      if (id === '1'.repeat(24)) { const e = new Error('Wallet not found'); e.status = 404; throw e; }
+      return { id, address: { SOLANA: 'N'.repeat(44) } };
+    });
+    stub(switchService, 'createWallet', async () => { created++; return { id: '2'.repeat(24), name: 'UserX', address: { SOLANA: 'N'.repeat(44) } }; });
+
+    const w = await switchService.liveWalletRecord(u._id, 'X');
+    assert.equal(w.switchWalletId, '2'.repeat(24));
+    assert.equal(w.solanaAddress, 'N'.repeat(44));
+    assert.ok(w.liveVerifiedAt);
+    assert.equal(w.retired.length, 1);
+    assert.deepEqual([w.retired[0].switchWalletId, w.retired[0].solanaAddress], ['1'.repeat(24), shared]);
+
+    // Confirmed: later calls don't ask Switch again or create anything.
+    await switchService.liveWalletRecord(u._id, 'X');
+    assert.equal(created, 1);
+
+    // A network problem is not a verdict: the wallet is kept.
+    const v = await makeUser();
+    await SwitchWallet.collection.insertOne({ user: v._id, switchWalletId: '3'.repeat(24), solanaAddress: 'V'.repeat(44), status: 'active' });
+    restoreStubs();
+    stub(switchService, 'getWallet', async () => { throw new Error('socket hang up'); });
+    stub(switchService, 'createWallet', async () => { created++; return {}; });
+    const kept = await switchService.liveWalletRecord(v._id);
+    assert.equal(kept.switchWalletId, '3'.repeat(24));
+    assert.equal(created, 1);
+    restoreStubs();
+  });
+});

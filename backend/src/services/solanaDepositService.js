@@ -273,7 +273,7 @@ class SolanaDepositService {
       throw new Error('User not found');
     }
 
-    const switchWallet = await SwitchWallet.findOne({ user: userId });
+    const switchWallet = await require('./switchService').liveWalletRecord(userId).catch(() => SwitchWallet.findOne({ user: userId }));
     const expectedRecipient = switchWallet?.solanaAddress;
     if (!expectedRecipient) {
       throw new Error('This account has no wallet to receive deposits yet');
