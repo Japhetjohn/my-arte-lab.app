@@ -25,6 +25,7 @@ import {
   TickCircle,
   Wallet3,
   type Icon,
+  Repeat,
 } from 'iconsax-reactjs';
 
 interface NotificationItem {
@@ -43,6 +44,7 @@ type Tone = 'brand' | 'good' | 'bad';
 /** One clean icon per kind of notification. */
 function iconFor(type: string): [Icon, Tone] {
   if (type === 'post_like' || type === 'comment_like') return [Heart, 'brand'];
+  if (type === 'post_repost' || type === 'post_quote') return [Repeat, 'brand'];
   if (type.startsWith('post_') || type === 'comment_mention' || type === 'message' || type === 'project_message') return [MessageText1, 'brand'];
   if (type === 'review_received') return [Star1, 'brand'];
   if (type === 'support_reply') return [MessageQuestion, 'brand'];

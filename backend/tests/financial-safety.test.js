@@ -1864,3 +1864,74 @@ describe('Push notifications: only to devices that turned them on, never blockin
     push._reset();
   });
 });
+
+describe('Reshare: repost (undo) and quote, X style', () => {
+  const Repost = require(path.join(SRC, 'models/Repost'));
+  const Notification = require(path.join(SRC, 'models/Notification'));
+  const app = () => {
+    const a = express();
+    a.use(express.json());
+    a.use('/api/services', require(path.join(SRC, 'routes/servicesRoutes')));
+    return a;
+  };
+  const postAs = async (user, body) => {
+    currentUser = await User.findById(user._id);
+    const res = await request(app()).post('/api/services').send(body);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    return String(res.body.data.service._id);
+  };
+  beforeEach(async () => { await Repost.deleteMany({}); });
+
+  it('reposts once, undoes, counts, shows in the feed and on the reposter\'s profile', async () => {
+    const author = await makeUser({ role: 'creator' });
+    const fan = await makeUser({ role: 'creator' });
+    const postId = await postAs(author, { description: 'Original work', images: [] });
+    await postAs(fan, { description: 'Fan own post', images: [] });
+
+    currentUser = await User.findById(fan._id);
+    let r = await request(app()).post(`/api/services/${postId}/repost`);
+    assert.equal(r.status, 200);
+    assert.deepEqual([r.body.data.isReposted, r.body.data.repostsCount], [true, 1]);
+    assert.equal(await Notification.countDocuments({ recipient: author._id, type: 'post_repost' }), 1);
+
+    const feed = await request(app()).get('/api/services/feed?tab=latest&limit=50');
+    const items = feed.body.data.posts.filter((p) => String(p.serviceId) === postId);
+    assert.equal(items.length, 1); // shown once: the newer repost
+    const repost = items.find((p) => p.repostedBy);
+    assert.equal(String(repost.repostedBy._id), String(fan._id));
+    assert.ok(items.every((p) => p.repostsCount === 1 && p.isReposted === true));
+
+    const profile = await request(app()).get(`/api/services/feed?creatorId=${fan._id}`);
+    assert.equal(profile.body.data.posts.length, 2);
+    assert.ok(profile.body.data.posts.some((p) => p.repostedBy && String(p.serviceId) === postId));
+
+    r = await request(app()).post(`/api/services/${postId}/repost`);
+    assert.deepEqual([r.body.data.isReposted, r.body.data.repostsCount], [false, 0]);
+    assert.equal(await Repost.countDocuments(), 0);
+    assert.equal((await request(app()).post('/api/services/aaaaaaaaaaaaaaaaaaaaaaaa/repost')).status, 404);
+  });
+
+  it('a quote is a post that embeds the original and counts as a reshare; deleted originals show as unavailable', async () => {
+    const author = await makeUser({ role: 'creator' });
+    const fan = await makeUser({ role: 'client' });
+    const postId = await postAs(author, { description: 'Original work', images: [] });
+    const quoteId = await postAs(fan, { description: 'This is great', quoteOf: postId });
+    assert.equal(await Notification.countDocuments({ recipient: author._id, type: 'post_quote' }), 1);
+
+    currentUser = await User.findById(fan._id);
+    const one = await request(app()).get(`/api/services/${quoteId}`);
+    assert.equal(one.body.data.post.description, 'This is great');
+    assert.equal(String(one.body.data.post.quoted.serviceId), postId);
+    assert.equal(one.body.data.post.quoted.description, 'Original work');
+    const orig = await request(app()).get(`/api/services/${postId}`);
+    assert.equal(orig.body.data.post.repostsCount, 1);
+
+    assert.equal((await request(app()).post('/api/services').send({ description: 'x', quoteOf: 'aaaaaaaaaaaaaaaaaaaaaaaa' })).status, 404);
+
+    currentUser = await User.findById(author._id);
+    await request(app()).delete(`/api/services/${postId}`);
+    currentUser = await User.findById(fan._id);
+    const after = await request(app()).get(`/api/services/${quoteId}`);
+    assert.equal(after.body.data.post.quoted, null);
+  });
+});

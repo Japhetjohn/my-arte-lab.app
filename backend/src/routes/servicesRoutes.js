@@ -10,6 +10,7 @@ const {
   uploadServiceImage,
   deleteServiceImage,
   toggleLike,
+  toggleRepost,
   getComments,
   addComment,
   toggleCommentLike,
@@ -35,6 +36,7 @@ router.post('/:serviceId/impression', optionalAuth, recordImpression);
 
 // Authenticated social engagement endpoints
 router.post('/:serviceId/like', protect, toggleLike);
+router.post('/:serviceId/repost', protect, toggleRepost);
 router.post('/:serviceId/comments', protect, addComment);
 router.post('/:serviceId/comments/:commentId/like', protect, toggleCommentLike);
 

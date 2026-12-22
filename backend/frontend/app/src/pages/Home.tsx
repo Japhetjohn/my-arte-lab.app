@@ -239,6 +239,16 @@ export function Home() {
     return () => window.removeEventListener('postDeleted', handleGlobalPostDeleted);
   }, []);
 
+  // A quote made from any card shows at the top of the feed right away.
+  useEffect(() => {
+    const onCreated = (e: Event) => {
+      const p = (e as CustomEvent<FeedPost>).detail;
+      if (p?._id) setPosts((prev) => [p, ...prev.filter((x) => x._id !== p._id)]);
+    };
+    window.addEventListener('feed:post-created', onCreated);
+    return () => window.removeEventListener('feed:post-created', onCreated);
+  }, []);
+
   const handleRefresh = useCallback(() => {
     if (isRefreshing) return;
     setIsRefreshing(true);

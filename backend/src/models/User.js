@@ -190,6 +190,11 @@ const userSchema = new mongoose.Schema({
       trim: true,
       match: [/^https?:\/\/.+/, 'Please provide a valid URL']
     },
+    // A quote: the post this one quotes (shown embedded under the text).
+    quoteOf: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: undefined
+    },
     packages: [{
       name: {
         type: String,

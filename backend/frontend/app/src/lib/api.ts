@@ -168,6 +168,9 @@ export const socialService = {
   toggleLike: (serviceId: string) =>
     api.post(`/services/${serviceId}/like`),
 
+  toggleRepost: (serviceId: string) =>
+    api.post(`/services/${serviceId}/repost`),
+
   getComments: (serviceId: string, sort?: 'latest' | 'popular') =>
     api.get(`/services/${serviceId}/comments`, { params: { sort } }),
 
@@ -180,7 +183,7 @@ export const socialService = {
   getPost: (serviceId: string) =>
     api.get(`/services/${serviceId}`),
 
-  createPost: (data: { title?: string; description: string; images?: string[]; directLink?: string }) =>
+  createPost: (data: { title?: string; description: string; images?: string[]; directLink?: string; quoteOf?: string }) =>
     api.post('/services', data),
 
   deletePost: (serviceId: string) =>

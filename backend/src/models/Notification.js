@@ -37,6 +37,8 @@ const notificationSchema = new mongoose.Schema({
       'post_like',
       'post_comment',
       'post_reply',
+      'post_repost',
+      'post_quote',
       'post_mention',
       'comment_mention',
       'comment_like',

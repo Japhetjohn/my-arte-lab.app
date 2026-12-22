@@ -15,6 +15,7 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const PostView = require('../models/PostView');
 const Notification = require('../models/Notification');
+const Repost = require('../models/Repost');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 const { ErrorHandler, catchAsync } = require('../utils/errorHandler');
 const { uploadServiceImage } = require('../services/uploadService');
@@ -26,7 +27,8 @@ const { isUserVerified, isFounder } = require('../utils/verificationHelper');
  */
 function calculatePostScore({ post, tab, userBlockedIds, targetCategory }) {
   const now = Date.now();
-  const createdAtMs = new Date(post.createdAt).getTime();
+  // A repost ranks from when it was reposted.
+  const createdAtMs = new Date(post.rankAt || post.createdAt).getTime();
   const ageHours = Math.max(0, (now - createdAtMs) / (1000 * 60 * 60));
 
   // Pure chronological ordering for 'latest'
@@ -134,7 +136,7 @@ function loadFeedCreators(query) {
       startingPrice: 1, location: 1,
       services: { $map: { input: arr('$services'), as: 's', in: {
         _id: '$$s._id', title: '$$s.title', description: '$$s.description', images: '$$s.images',
-        directLink: '$$s.directLink', packages: '$$s.packages', createdAt: '$$s.createdAt',
+        directLink: '$$s.directLink', packages: '$$s.packages', createdAt: '$$s.createdAt', quoteOf: '$$s.quoteOf',
         likes: arr('$$s.likes'),
         commentsCount: { $size: arr('$$s.comments') },
         recentComments: { $slice: [arr('$$s.comments'), -3] },
@@ -164,6 +166,142 @@ async function cachedFeedCreators(query) {
 /** Called after a post, like or comment changes so this server shows it at once. */
 const clearFeedCache = () => feedCache.clear();
 exports.clearFeedCache = clearFeedCache;
+
+/** One creator's posts, shaped as feed posts. */
+function flattenCreatorPosts(creator, viewer) {
+  if (!Array.isArray(creator.services)) return [];
+  const creatorName =
+    `${creator.firstName || ''} ${creator.lastName || ''}`.trim() ||
+    creator.name ||
+    creator.username ||
+    'Creator';
+  const creatorUsername = creator.username || creator.seoSlug || '';
+  const isVerified = isUserVerified(creator);
+  const isFounderUser = isFounder(creator);
+  return creator.services.map(service => {
+    const likes = Array.isArray(service.likes) ? service.likes : [];
+    const isLiked = viewer ? likes.some(id => id.toString() === viewer._id.toString()) : false;
+    return {
+      _id: service._id,
+      serviceId: service._id,
+      title: service.title,
+      description: service.description,
+      images: Array.isArray(service.images) ? service.images : [],
+      directLink: service.directLink,
+      packages: service.packages || [],
+      createdAt: service.createdAt || new Date(),
+      quoteOf: service.quoteOf || undefined,
+      likesCount: likes.length,
+      isLiked,
+      commentsCount: service.commentsCount || 0,
+      impressionsCount: service.impressionsCount || 0,
+      recentComments: service.recentComments || [],
+      creator: {
+        _id: creator._id,
+        name: creatorName,
+        firstName: creator.firstName,
+        lastName: creator.lastName,
+        username: creatorUsername,
+        avatar: creator.avatar || '',
+        bio: creator.bio || '',
+        categories: creator.categories || [],
+        isVerified,
+        isFounder: isFounderUser,
+        rating: creator.rating || { average: 5.0, count: 0 },
+        priceRange: creator.priceRange,
+        startingPrice: creator.startingPrice,
+        location: creator.location
+      }
+    };
+  });
+}
+
+/** Feed posts by id (any creator). */
+async function loadPostsByIds(ids, viewer) {
+  const want = [...new Set(ids.map(String))].filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
+  if (!want.length) return new Map();
+  const creators = await loadFeedCreators({ 'services._id': { $in: want.map((id) => new mongoose.Types.ObjectId(id)) } });
+  const set = new Set(want);
+  const map = new Map();
+  for (const c of creators) {
+    for (const p of flattenCreatorPosts(c, viewer)) {
+      if (set.has(String(p.serviceId))) map.set(String(p.serviceId), p);
+    }
+  }
+  return map;
+}
+
+/** Keeps the first item for each post (lists are already in display order). */
+function onePerPost(list) {
+  const seen = new Set();
+  return list.filter((p) => {
+    const id = String(p.serviceId || p._id);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+const REPOST_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Feed items for reposts: the original post, marked with who reposted it. */
+async function repostItems({ req, userBlockedIds, byUser, known }) {
+  const filter = byUser ? { user: byUser } : { createdAt: { $gte: new Date(Date.now() - REPOST_WINDOW_MS) } };
+  const reposts = await Repost.find(filter).sort({ createdAt: -1 }).limit(byUser ? 100 : 300).lean();
+  if (!reposts.length) return [];
+  const knownMap = new Map(known.map((p) => [String(p.serviceId), p]));
+  const missing = reposts.map((r) => String(r.post)).filter((id) => !knownMap.has(id));
+  if (missing.length && byUser) {
+    for (const [id, p] of await loadPostsByIds(missing, req.user)) knownMap.set(id, p);
+  }
+  const people = await User.find({ _id: { $in: [...new Set(reposts.map((r) => String(r.user)))] } })
+    .select('firstName lastName name username').lean();
+  const nameOf = new Map(people.map((u) => [String(u._id), u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.username || 'Someone']));
+  const items = [];
+  for (const r of reposts) {
+    const original = knownMap.get(String(r.post));
+    if (!original || !nameOf.has(String(r.user))) continue;
+    if (userBlockedIds.has(String(r.user)) || userBlockedIds.has(String(original.creator._id))) continue;
+    items.push({
+      ...original,
+      _id: `repost-${r._id}`,
+      rankAt: r.createdAt,
+      repostedBy: { _id: r.user, name: nameOf.get(String(r.user)) }
+    });
+  }
+  return items;
+}
+
+/** Adds repost counts, the viewer's repost state and the quoted post to a page of feed posts. */
+async function enrichPosts(posts, req) {
+  if (!posts.length) return posts;
+  const ids = [...new Set(posts.map((p) => String(p.serviceId || p._id)))].map((id) => new mongoose.Types.ObjectId(id));
+  const quoteIds = posts.map((p) => p.quoteOf).filter(Boolean).map(String);
+  const [reposts, quotes, mine, quoted] = await Promise.all([
+    Repost.aggregate([{ $match: { post: { $in: ids } } }, { $group: { _id: '$post', n: { $sum: 1 } } }]),
+    User.aggregate([
+      { $match: { 'services.quoteOf': { $in: ids } } },
+      { $unwind: '$services' },
+      { $match: { 'services.quoteOf': { $in: ids } } },
+      { $group: { _id: '$services.quoteOf', n: { $sum: 1 } } }
+    ]),
+    req.user ? Repost.find({ user: req.user._id, post: { $in: ids } }).distinct('post') : [],
+    loadPostsByIds(quoteIds, req.user)
+  ]);
+  const count = new Map();
+  for (const r of [...reposts, ...quotes]) count.set(String(r._id), (count.get(String(r._id)) || 0) + r.n);
+  const mineSet = new Set(mine.map(String));
+  return posts.map((p) => {
+    const id = String(p.serviceId || p._id);
+    const out = { ...p, repostsCount: count.get(id) || 0, isReposted: mineSet.has(id) };
+    if (p.quoteOf) {
+      const q = quoted.get(String(p.quoteOf));
+      // A quoted post that was deleted shows as unavailable.
+      out.quoted = q ? { _id: q._id, serviceId: q.serviceId, description: q.description, title: q.title, images: q.images, createdAt: q.createdAt, creator: q.creator } : null;
+    }
+    return out;
+  });
+}
 
 exports.getFeed = catchAsync(async (req, res, next) => {
   const { tab = 'for-you', category, page = 1, limit = 15, since, creatorId, serviceId } = req.query;
@@ -206,66 +344,41 @@ exports.getFeed = catchAsync(async (req, res, next) => {
   creators.forEach(creator => {
     // Exclude if creator is blocked by the viewer
     if (userBlockedIds.has(creator._id.toString())) return;
-
-    if (Array.isArray(creator.services)) {
-      const creatorName =
-        `${creator.firstName || ''} ${creator.lastName || ''}`.trim() ||
-        creator.name ||
-        creator.username ||
-        'Creator';
-
-      const creatorUsername =
-        creator.username ||
-        creator.seoSlug ||
-        '';
-
-      const isVerified = isUserVerified(creator);
-      const isFounderUser = isFounder(creator);
-
-      creator.services.forEach(service => {
-        const likes = Array.isArray(service.likes) ? service.likes : [];
-        const isLiked = req.user ? likes.some(id => id.toString() === req.user._id.toString()) : false;
-
-        allCandidatePosts.push({
-          _id: service._id,
-          serviceId: service._id,
-          title: service.title,
-          description: service.description,
-          images: Array.isArray(service.images) ? service.images : [],
-          directLink: service.directLink,
-          packages: service.packages || [],
-          createdAt: service.createdAt || new Date(),
-          likesCount: likes.length,
-          isLiked,
-          commentsCount: service.commentsCount || 0,
-          impressionsCount: service.impressionsCount || 0,
-          recentComments: service.recentComments || [],
-          creator: {
-            _id: creator._id,
-            name: creatorName,
-            firstName: creator.firstName,
-            lastName: creator.lastName,
-            username: creatorUsername,
-            avatar: creator.avatar || '',
-            bio: creator.bio || '',
-            categories: creator.categories || [],
-            isVerified,
-            isFounder: isFounderUser,
-            rating: creator.rating || { average: 5.0, count: 0 },
-            priceRange: creator.priceRange,
-            startingPrice: creator.startingPrice,
-            location: creator.location
-          }
-        });
-      });
-    }
+    allCandidatePosts.push(...flattenCreatorPosts(creator, req.user));
   });
 
-  // If creatorId was requested, return only that creator's posts sorted newest first
+  // Ask for new posts since a timestamp (Refresh / New Post detection): originals only.
+  if (since && !creatorId) {
+    const sinceDate = new Date(since);
+    const newItems = allCandidatePosts
+      .filter(p => new Date(p.createdAt) > sinceDate)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const newPosts = await enrichPosts(newItems.slice(0, 10), req);
+    return successResponse(res, 200, 'New posts count retrieved', {
+      newPostsCount: newItems.length,
+      newPosts
+    });
+  }
+
+  // Reposts show in the feed (and on the reposter's profile) as the original post, marked "reposted".
+  if (!serviceId) {
+    const profileUserId = creatorId ? (creators[0]?._id || null) : null;
+    if (!creatorId || profileUserId) {
+      allCandidatePosts.push(...await repostItems({
+        req,
+        userBlockedIds,
+        byUser: profileUserId,
+        known: allCandidatePosts
+      }));
+    }
+  }
+
+  // If creatorId was requested, return only that creator's posts (and reposts) newest first
   if (creatorId) {
-    allCandidatePosts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    allCandidatePosts.sort((a, b) => new Date(b.rankAt || b.createdAt).getTime() - new Date(a.rankAt || a.createdAt).getTime());
+    allCandidatePosts = onePerPost(allCandidatePosts);
     const total = allCandidatePosts.length;
-    const paginated = allCandidatePosts.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+    const paginated = await enrichPosts(allCandidatePosts.slice((pageNum - 1) * limitNum, pageNum * limitNum), req);
     return successResponse(res, 200, 'Creator posts retrieved', {
       posts: paginated,
       pagination: {
@@ -274,18 +387,6 @@ exports.getFeed = catchAsync(async (req, res, next) => {
         total,
         totalPages: Math.ceil(total / limitNum) || 1
       }
-    });
-  }
-
-  // If client asked for new posts since a given timestamp (Refresh / New Post detection)
-  if (since) {
-    const sinceDate = new Date(since);
-    const newItems = allCandidatePosts
-      .filter(p => new Date(p.createdAt) > sinceDate)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    return successResponse(res, 200, 'New posts count retrieved', {
-      newPostsCount: newItems.length,
-      newPosts: newItems.slice(0, 10)
     });
   }
 
@@ -302,12 +403,15 @@ exports.getFeed = catchAsync(async (req, res, next) => {
   // Sort by score descending
   allCandidatePosts.sort((a, b) => b._fairScore - a._fairScore);
 
+  // Each post shows once: the best-ranked of the original and its reposts.
+  allCandidatePosts = onePerPost(allCandidatePosts);
+
   // Apply creator-exposure balancing (diversity, anti-clustering, and exploration guarantee)
   const startIndex = (pageNum - 1) * limitNum;
   const balancedPosts = balanceCreatorExposure(allCandidatePosts, limitNum, startIndex + limitNum);
 
   const total = allCandidatePosts.length;
-  const paginatedPosts = balancedPosts.slice(startIndex, startIndex + limitNum);
+  const paginatedPosts = await enrichPosts(balancedPosts.slice(startIndex, startIndex + limitNum), req);
 
   // Clean internal score from response
   paginatedPosts.forEach(p => delete p._fairScore);
@@ -459,6 +563,52 @@ exports.toggleLike = catchAsync(async (req, res, next) => {
     serviceId,
     isLiked,
     likesCount: service.likes.length
+  });
+});
+
+/**
+ * Repost a post, or undo the repost (X style). One repost per person per post.
+ */
+exports.toggleRepost = catchAsync(async (req, res, next) => {
+  const { serviceId } = req.params;
+  if (!/^[0-9a-fA-F]{24}$/.test(serviceId)) return next(new ErrorHandler('Post not found', 404));
+  const owner = await User.findOne({ 'services._id': serviceId }).select('_id').lean();
+  if (!owner) return next(new ErrorHandler('Post not found', 404));
+  const userId = req.user._id;
+
+  let isReposted;
+  const removed = await Repost.findOneAndDelete({ user: userId, post: serviceId });
+  if (removed) {
+    isReposted = false;
+  } else {
+    try {
+      await Repost.create({ user: userId, post: serviceId, owner: owner._id });
+    } catch (err) {
+      if (err.code !== 11000) throw err; // two taps at once: already reposted
+    }
+    isReposted = true;
+    if (String(owner._id) !== String(userId)) {
+      const already = await Notification.exists({ recipient: owner._id, sender: userId, type: 'post_repost', 'metadata.serviceId': serviceId });
+      if (!already) {
+        const senderName = req.user.name || `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || 'Someone';
+        Notification.createNotification({
+          recipient: owner._id,
+          sender: userId,
+          type: 'post_repost',
+          title: 'New repost',
+          message: `${senderName} reposted your post`,
+          link: `/post/${serviceId}`,
+          metadata: { serviceId }
+        }).catch(() => {});
+      }
+    }
+  }
+
+  const [post] = await enrichPosts([{ _id: serviceId, serviceId }], req);
+  successResponse(res, 200, isReposted ? 'Reposted' : 'Repost removed', {
+    serviceId,
+    isReposted,
+    repostsCount: post.repostsCount
   });
 });
 
@@ -777,6 +927,7 @@ exports.getServiceById = catchAsync(async (req, res, next) => {
     impressionsCount: service.impressionsCount || 0,
     isLiked,
     createdAt: service.createdAt,
+    quoteOf: service.quoteOf || undefined,
     creator: {
       _id: creator._id,
       name: creator.name || `${creator.firstName || ''} ${creator.lastName || ''}`.trim() || 'Creator',
@@ -791,7 +942,8 @@ exports.getServiceById = catchAsync(async (req, res, next) => {
     }
   };
 
-  successResponse(res, 200, 'Post retrieved successfully', { post: formattedPost });
+  const [post] = await enrichPosts([formattedPost], req);
+  successResponse(res, 200, 'Post retrieved successfully', { post });
 });
 
 /**
@@ -812,7 +964,15 @@ exports.getMyServices = catchAsync(async (req, res, next) => {
  * Add a new service / social post
  */
 exports.addService = catchAsync(async (req, res, next) => {
-  const { title, description, directLink, images } = req.body;
+  const { title, description, directLink, images, quoteOf } = req.body;
+
+  // A quote: the post being quoted must exist.
+  let quoted = null;
+  if (quoteOf !== undefined && quoteOf !== null && quoteOf !== '') {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(quoteOf))) return next(new ErrorHandler('Post not found', 404));
+    quoted = await User.findOne({ 'services._id': quoteOf }).select('_id services._id services.title').lean();
+    if (!quoted) return next(new ErrorHandler('Post not found', 404));
+  }
 
   const user = await User.findById(req.user._id);
   if (!user) {
@@ -870,13 +1030,27 @@ exports.addService = catchAsync(async (req, res, next) => {
     comments: [],
     impressions: [],
     impressionsCount: 0,
-    createdAt: new Date()
+    createdAt: new Date(),
+    ...(quoted ? { quoteOf: new mongoose.Types.ObjectId(String(quoteOf)) } : {})
   };
 
   user.services.push(newService);
   await user.save({ validateBeforeSave: false });
 
   const created = user.services[user.services.length - 1];
+
+  if (quoted && String(quoted._id) !== String(user._id)) {
+    const senderName = user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Someone';
+    Notification.createNotification({
+      recipient: quoted._id,
+      sender: user._id,
+      type: 'post_quote',
+      title: 'New quote',
+      message: `${senderName} quoted your post`,
+      link: `/post/${created._id}`,
+      metadata: { serviceId: String(quoteOf), quoteId: String(created._id) }
+    }).catch(() => {});
+  }
 
   successResponse(res, 201, 'Service published successfully', {
     service: created,
@@ -938,6 +1112,7 @@ exports.deleteService = catchAsync(async (req, res, next) => {
 
   user.services.pull(serviceId);
   await user.save({ validateBeforeSave: false });
+  await Repost.deleteMany({ post: serviceId });
 
   successResponse(res, 200, 'Post deleted successfully', {
     serviceId,

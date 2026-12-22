@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react';
-import { Calendar, Copy, Global, Message, More, Profile, Share, Trash } from 'iconsax-reactjs';
+import { Calendar, Copy, Edit2, Global, Message, More, Profile, Repeat, Trash } from 'iconsax-reactjs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/components/ui/sonner';
@@ -7,7 +7,9 @@ import { socialService } from '@/lib/api';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { VerifiedBadge } from '@/components/shared/VerifiedBadge';
 import { ActionScreen, ErrorLine } from '@/components/booking/BookingScreen';
-import { DANGER_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
+import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
+import { LINE_TEXTAREA } from '@/components/ui/fieldStyles';
+import { QuotedPost, type QuotedSummary } from './QuotedPost';
 import { isPostAuthor } from '@/lib/ownership';
 import { CommentsSection, LikeButton } from './CommentsSection';
 import { cn } from '@/lib/utils';
@@ -39,6 +41,14 @@ export interface FeedPost {
   isLiked: boolean;
   commentsCount: number;
   impressionsCount?: number;
+  /** Reposts + quotes of this post. */
+  repostsCount?: number;
+  isReposted?: boolean;
+  /** Set on a feed item that is someone's repost of this post. */
+  repostedBy?: { _id: string; name: string };
+  /** A quote's embedded post (null: the quoted post was deleted). */
+  quoteOf?: string;
+  quoted?: QuotedSummary | null;
   creator: {
     _id: string;
     name: string;
@@ -146,6 +156,15 @@ export function SocialFeedCard({
   const [showComments, setShowComments] = useState(defaultExpandedComments || false);
   const [commentsCount, setCommentsCount] = useState(post.commentsCount || 0);
   const [viewsCount, setViewsCount] = useState(post.impressionsCount || 0);
+
+  // Reshare: repost (or undo) and quote
+  const [isReposted, setIsReposted] = useState(!!post.isReposted);
+  const [repostsCount, setRepostsCount] = useState(post.repostsCount || 0);
+  const [isReposting, setIsReposting] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteText, setQuoteText] = useState('');
+  const [quoteBusy, setQuoteBusy] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
 
   // Post deletion states
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -287,6 +306,85 @@ export function SocialFeedCard({
     }
   };
 
+  const goToLogin = () => {
+    window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+  };
+
+  const handleRepost = async () => {
+    if (!user) return goToLogin();
+    if (isReposting) return;
+    const was = isReposted;
+    setIsReposted(!was);
+    setRepostsCount((n) => Math.max(0, n + (was ? -1 : 1)));
+    setIsReposting(true);
+    try {
+      const res = await socialService.toggleRepost(serviceId);
+      const data = res.data?.data;
+      if (data) {
+        setIsReposted(data.isReposted);
+        setRepostsCount(data.repostsCount);
+      }
+      if (!was) toast.success('Reposted');
+    } catch {
+      setIsReposted(was);
+      setRepostsCount(post.repostsCount || 0);
+      toast.error("Couldn't repost. Try again.");
+    } finally {
+      setIsReposting(false);
+    }
+  };
+
+  const openQuote = () => {
+    if (!user) return goToLogin();
+    setQuoteError('');
+    setQuoteOpen(true);
+  };
+
+  const handleQuote = async () => {
+    const text = quoteText.trim();
+    if (!text || quoteBusy || !user) return;
+    setQuoteBusy(true);
+    setQuoteError('');
+    try {
+      const res = await socialService.createPost({ description: text, title: text.slice(0, 60), images: [], quoteOf: serviceId });
+      const created = res.data?.data?.service;
+      setQuoteOpen(false);
+      setQuoteText('');
+      setRepostsCount((n) => n + 1);
+      toast.success('Posted');
+      if (created) {
+        const u = user as typeof user & { _id?: string; id?: string; isVerified?: boolean };
+        const quote: FeedPost = {
+          _id: created._id,
+          serviceId: created._id,
+          title: created.title,
+          description: created.description,
+          images: [],
+          createdAt: created.createdAt || new Date().toISOString(),
+          likesCount: 0,
+          isLiked: false,
+          commentsCount: 0,
+          repostsCount: 0,
+          isReposted: false,
+          quoteOf: serviceId,
+          quoted: quotedSummary,
+          creator: {
+            _id: String(u._id || u.id || ''),
+            name: user.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'You',
+            avatar: user.avatar,
+            isVerified: !!u.isVerified,
+          },
+        };
+        window.dispatchEvent(new CustomEvent('feed:post-created', { detail: quote }));
+      }
+    } catch (err) {
+      const data = (err as { response?: { data?: { message?: string; error?: string } } }).response?.data;
+      setQuoteError(data?.error || data?.message || "Couldn't post. Try again.");
+    } finally {
+      setQuoteBusy(false);
+    }
+  };
+
   const handleShare = async () => {
     const postUrl = `${window.location.origin}/post/${serviceId}`;
 
@@ -336,6 +434,16 @@ export function SocialFeedCard({
         post.creator?.name ||
         'Creator';
   const creatorInitial = (creatorDisplayName || 'C')[0].toUpperCase();
+  const quotedSummary: QuotedSummary = {
+    _id: serviceId,
+    serviceId,
+    description: post.description,
+    title: post.title,
+    images: post.images,
+    createdAt: post.createdAt,
+    creator: { _id: post.creator._id, name: creatorDisplayName, avatar: post.creator.avatar, isVerified: post.creator.isVerified },
+  };
+  const repostedByMe = !!post.repostedBy && !!user && String(post.repostedBy._id) === String((user as { _id?: string; id?: string })._id || (user as { id?: string }).id);
 
   const creatorUsername =
     post.creator?.username || post.creator?.seoSlug || '';
@@ -383,12 +491,23 @@ export function SocialFeedCard({
       data-testid="feed-post"
       onClick={handleCardClick}
       className={cn(
-        'w-full flex items-start gap-3 rounded-[20px] transition-shadow',
+        'w-full rounded-[20px] transition-shadow',
         isListItem && 'cursor-pointer',
         isHighlighted && 'ring-2 ring-[#9747FF]/60 ring-offset-8 ring-offset-transparent',
         className
       )}
     >
+      {post.repostedBy && (
+        <div className="mb-1 flex items-center gap-3 text-[13px] font-semibold text-gray-500 dark:text-[#71767b]" data-testid="reposted-by">
+          <span className="w-11 shrink-0 flex justify-end">
+            <Repeat size={15} color="currentColor" variant="Linear" />
+          </span>
+          <a href={`/creators/${post.repostedBy._id}`} className="min-w-0 truncate hover:underline">
+            {repostedByMe ? 'You reposted' : `${post.repostedBy.name} reposted`}
+          </a>
+        </div>
+      )}
+      <div className="flex items-start gap-3">
       {/* Avatar column */}
       <a href={profileHref} className="shrink-0" aria-label={creatorDisplayName}>
         <span className="w-11 h-11 rounded-full overflow-hidden bg-purple-50 dark:bg-purple-950/40 text-[#9747FF] flex items-center justify-center font-semibold text-[16px]">
@@ -509,6 +628,8 @@ export function SocialFeedCard({
 
         {hasImages && <PostGallery images={images} alt={post.title || 'Artwork'} />}
 
+        {post.quoted !== undefined && <QuotedPost post={post.quoted} />}
+
         {/* Like, comment, share */}
         <div className="mt-2 -ml-1 flex items-center gap-6 sm:gap-8">
           <LikeButton
@@ -533,14 +654,50 @@ export function SocialFeedCard({
             <Message size={20} color="currentColor" variant="Linear" />
             {commentsCount > 0 && <span className="text-[14px] tabular-nums">{formatCount(commentsCount)}</span>}
           </button>
-          <button
-            type="button"
-            onClick={handleShare}
-            aria-label="Share post"
-            className="inline-flex items-center min-h-[36px] px-1 text-gray-500 dark:text-[#71767b] hover:text-[#9747FF] cursor-pointer transition-colors"
-          >
-            <Share size={20} color="currentColor" variant="Linear" />
-          </button>
+          {user ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={isReposted ? 'Reshare (reposted)' : 'Reshare'}
+                  data-testid="reshare"
+                  className={cn(
+                    'inline-flex items-center gap-1.5 min-h-[36px] px-1 cursor-pointer transition-colors outline-none',
+                    isReposted ? 'text-[#9747FF]' : 'text-gray-500 dark:text-[#71767b] hover:text-[#9747FF]'
+                  )}
+                >
+                  <Repeat size={20} color="currentColor" variant="Linear" />
+                  {repostsCount > 0 && <span className="text-[14px] tabular-nums">{formatCount(repostsCount)}</span>}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                sideOffset={6}
+                data-testid="reshare-menu"
+                className="w-48 p-1.5 rounded-[16px] border-0 bg-white dark:bg-black shadow-[0_10px_38px_rgba(17,24,39,0.16)] dark:shadow-[0_0_15px_rgba(255,255,255,0.2),0_0_3px_1px_rgba(255,255,255,0.15)]"
+              >
+                <DropdownMenuItem onSelect={handleRepost} className={MENU_ITEM}>
+                  <Repeat size={20} color="currentColor" variant="Linear" />
+                  {isReposted ? 'Undo repost' : 'Repost'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={openQuote} className={MENU_ITEM}>
+                  <Edit2 size={20} color="currentColor" variant="Linear" />
+                  Quote
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <button
+              type="button"
+              onClick={goToLogin}
+              aria-label="Reshare"
+              data-testid="reshare"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-1 text-gray-500 dark:text-[#71767b] hover:text-[#9747FF] cursor-pointer transition-colors"
+            >
+              <Repeat size={20} color="currentColor" variant="Linear" />
+              {repostsCount > 0 && <span className="text-[14px] tabular-nums">{formatCount(repostsCount)}</span>}
+            </button>
+          )}
           {viewsCount > 0 && (
             <span
               className="ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-1 text-gray-500 dark:text-[#71767b]"
@@ -560,6 +717,33 @@ export function SocialFeedCard({
           </div>
         )}
       </div>
+
+      </div>
+
+      <ActionScreen
+        open={quoteOpen}
+        onClose={() => setQuoteOpen(false)}
+        title="Quote"
+        busy={quoteBusy}
+        testId="quote-screen"
+        footer={
+          <button type="button" onClick={handleQuote} disabled={quoteBusy || !quoteText.trim()} className={PRIMARY_BUTTON} data-testid="quote-post">
+            {quoteBusy ? 'Posting…' : 'Post'}
+          </button>
+        }
+      >
+        <textarea
+          value={quoteText}
+          onChange={(e) => setQuoteText(e.target.value.slice(0, 1000))}
+          placeholder="Add a comment"
+          rows={3}
+          autoFocus
+          aria-label="Your comment"
+          className={cn(LINE_TEXTAREA, 'resize-none')}
+        />
+        <QuotedPost post={quotedSummary} interactive={false} />
+        {quoteError && <ErrorLine>{quoteError}</ErrorLine>}
+      </ActionScreen>
 
       <ActionScreen
         open={showDeleteDialog}
