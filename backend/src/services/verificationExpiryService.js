@@ -35,6 +35,8 @@ class VerificationExpiryService {
 
     async runChecks() {
         try {
+            // Badges given for a month that has now started.
+            await require('./badgeGrantService').applyDue();
             await verificationService.processAutoRenewals();
             await verificationService.syncExpiredSubscriptions();
         } catch (error) {

@@ -1655,3 +1655,87 @@ describe('Support tickets: users open and follow tickets, the dashboard answers 
     assert.equal((await request(app).post('/api/analystics/support/MAL-AAAAAA/reply').send({ body: 'x' })).status, 401);
   });
 });
+
+describe('Verified badges given from the dashboard', () => {
+  const badges = require(path.join(SRC, 'services/badgeGrantService'));
+  const BadgeGrant = require(path.join(SRC, 'models/BadgeGrant'));
+  const { isUserVerified, isPermanentExpiry } = require(path.join(SRC, 'utils/verificationHelper'));
+  const emailService = require(path.join(SRC, 'services/emailService'));
+  let sent;
+  beforeEach(() => {
+    sent = [];
+    stub(emailService, 'sendCustomEmail', async (m) => { sent.push(m); return { ok: true }; });
+  });
+  after(() => restoreStubs());
+  const fresh = (id) => User.findById(id);
+
+  it('a one-month giveaway starting today turns the badge on for exactly one calendar month and emails the user', async () => {
+    const u = await makeUser({ role: 'creator' });
+    const g = await badges.grant({ email: u.email, start: 'now', months: 1, by: 'admin@test' });
+    const after1 = await fresh(u._id);
+    assert.equal(isUserVerified(after1), true);
+    assert.equal(after1.verificationSubscription.autoRenew, false);
+    assert.equal(after1.verificationSubscription.source, 'grant');
+    assert.equal(new Date(g.endsAt).getTime(), badges.addMonths(g.startsAt, 1).getTime());
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].subject, /verified/i);
+    // One running grant at a time.
+    await assert.rejects(badges.grant({ email: u.email, months: 1, by: 'admin@test' }), /already has a badge grant/);
+  });
+
+  it('a grant for a later month waits, then starts on the 1st', async () => {
+    const u = await makeUser({ role: 'creator' });
+    const now = new Date();
+    const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const ym = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`;
+    const g = await badges.grant({ email: u.email, start: ym, months: 1, by: 'admin@test' });
+    assert.equal(g.statusAt(now), 'scheduled');
+    assert.equal(isUserVerified(await fresh(u._id)), false);
+    // Told straight away when it starts, then again when it is on.
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].html, /switches on by itself/);
+    const started = await badges.applyDue(new Date(next.getTime() + 1000));
+    assert.equal(started, 1);
+    assert.equal(sent.length, 2);
+    assert.match(sent[1].html, /gifted you the verified badge for 1 month/);
+    const later = await fresh(u._id);
+    assert.equal(isUserVerified(later, new Date(next.getTime() + 2000)), true);
+    assert.equal(new Date(later.verificationSubscription.expiresAt).getTime(), badges.addMonths(next, 1).getTime());
+    await assert.rejects(badges.grant({ email: u.email, start: '2020-01', months: 1, by: 'x' }), /already passed|already has/);
+  });
+
+  it('a permanent team badge never ends; cancelling it takes the badge away', async () => {
+    const u = await makeUser({ role: 'client' });
+    const g = await badges.grant({ email: u.email, permanent: true, by: 'admin@test' });
+    const v = await fresh(u._id);
+    assert.equal(isUserVerified(v), true);
+    assert.equal(isPermanentExpiry(v.verificationSubscription.expiresAt), true);
+    assert.equal(v.getPublicProfile().verificationSubscription.lifetime, true);
+    await badges.cancel(g._id, 'admin@test');
+    assert.equal(isUserVerified(await fresh(u._id)), false);
+    assert.equal((await BadgeGrant.findById(g._id)).statusAt(), 'cancelled');
+  });
+
+  it('a giveaway for someone who already paid adds its month after the paid period; cancelling restores the paid badge', async () => {
+    const u = await makeUser({ role: 'creator' });
+    const paidUntil = new Date(Date.now() + 10 * 864e5);
+    await User.updateOne({ _id: u._id }, { $set: { isVerified: true, verificationSubscription: { active: true, source: 'paid', subscribedAt: new Date(), expiresAt: paidUntil, autoRenew: true } } });
+    const g = await badges.grant({ email: u.email, months: 1, by: 'admin@test' });
+    assert.equal(new Date((await fresh(u._id)).verificationSubscription.expiresAt).getTime(), badges.addMonths(paidUntil, 1).getTime());
+    await badges.cancel(g._id, 'admin@test');
+    const back = await fresh(u._id);
+    assert.equal(back.verificationSubscription.source, 'paid');
+    assert.equal(new Date(back.verificationSubscription.expiresAt).getTime(), paidUntil.getTime());
+    assert.equal(back.verificationSubscription.autoRenew, true);
+    assert.equal(isUserVerified(back), true);
+  });
+
+  it('refuses unknown emails, founders and bad lengths', async () => {
+    await assert.rejects(badges.grant({ email: 'nobody@example.test', months: 1, by: 'x' }), /No MyArteLab account/);
+    const founderEmail = [...require(path.join(SRC, 'utils/verificationHelper')).FOUNDER_EMAILS][0];
+    await User.collection.insertOne({ email: founderEmail, firstName: 'F', role: 'creator', __v: 0 });
+    await assert.rejects(badges.grant({ email: founderEmail, months: 1, by: 'x' }), /permanent badge/);
+    const u = await makeUser();
+    await assert.rejects(badges.grant({ email: u.email, months: 13, by: 'x' }), /1 to 12/);
+  });
+});

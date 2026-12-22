@@ -20,9 +20,9 @@ export function VerifiedBadge({ className, expiresAt, showTooltip = true, onClic
     });
   };
 
-  const tooltipText = expiresAt
-    ? `Verified until ${formatExpiry(expiresAt)}`
-    : 'Verified Creator';
+  // A permanent (team) badge is stored with a far-future end date: no date to show.
+  const hasEnd = !!expiresAt && new Date(expiresAt).getFullYear() < 9000;
+  const tooltipText = hasEnd ? `Verified until ${formatExpiry(expiresAt)}` : 'Verified';
 
   const sizePixels = size === 'sm' ? 14 : size === 'lg' ? 18 : 16;
 

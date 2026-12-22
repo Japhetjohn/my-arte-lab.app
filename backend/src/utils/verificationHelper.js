@@ -34,6 +34,10 @@ function isFounder(user) {
   return false;
 }
 
+// A permanent badge (team members) is stored as a subscription that ends on this date.
+const PERMANENT_UNTIL = new Date('9999-12-31T00:00:00.000Z');
+const isPermanentExpiry = (d) => !!d && new Date(d).getUTCFullYear() >= 9000;
+
 /**
  * Advance a date by exactly 1 calendar month with day-of-month clamping.
  * e.g., Jan 15 -> Feb 15
@@ -144,12 +148,14 @@ function getVerificationDetails(user, now = new Date()) {
   const hasValidExpiry = expiresAt && !isNaN(expiresAt.getTime());
   const isExpired = hasValidExpiry ? expiresAt.getTime() <= now.getTime() : true;
   const isVerified = !isExpired && sub?.active !== false && hasValidExpiry;
+  const permanent = isVerified && isPermanentExpiry(expiresAt);
 
   return {
     isVerified,
     isFounder: false,
-    expiresAt: hasValidExpiry ? expiresAt.toISOString() : null,
+    expiresAt: hasValidExpiry && !permanent ? expiresAt.toISOString() : null,
     active: isVerified,
+    lifetime: permanent,
     status: isVerified ? 'active' : (isExpired && sub ? 'expired' : 'none'),
     autoRenew: sub?.autoRenew || false
   };
@@ -161,5 +167,7 @@ module.exports = {
   isFounder,
   isUserVerified,
   getVerificationDetails,
-  addOneCalendarMonth
+  addOneCalendarMonth,
+  PERMANENT_UNTIL,
+  isPermanentExpiry
 };

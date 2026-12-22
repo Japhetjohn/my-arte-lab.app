@@ -1,6 +1,6 @@
 /**
- * Analytics dashboard API. Mounted at /api/analystics. Read-only except for support tickets
- * (replies, internal notes, status and priority), which are the owner's support desk.
+ * Analytics dashboard API. Mounted at /api/analystics. Read-only except for the support desk
+ * (replies, notes, status, priority) and verified badges given from the dashboard.
  *
  * Sign-in uses MyArteLab accounts (same email and password as the app), and only the accounts listed in
  * DASHBOARD_ADMIN_EMAILS (comma-separated, server environment) can open it. Nothing here changes money or ledger data.
@@ -28,6 +28,9 @@ const PostView = require('../models/PostView');
 const ErrorLog = require('../models/ErrorLog');
 const SupportTicket = require('../models/SupportTicket');
 const support = require('../services/supportService');
+const BadgeGrant = require('../models/BadgeGrant');
+const badges = require('../services/badgeGrantService');
+const { isFounder: isFounderUser, getVerificationDetails } = require('../utils/verificationHelper');
 const { catchAsync } = require('../utils/errorHandler');
 
 const router = express.Router();
@@ -840,6 +843,75 @@ router.patch('/support/:ticketId', catchAsync(async (req, res) => {
     ]);
   }
   res.json({ success: true, data: { ticket: await ticketDetail(ticket) } });
+}));
+
+// ---------- Verified badges (giveaways and team) ----------
+
+const grantRow = (g, now = new Date()) => ({
+  id: g._id, kind: g.kind, months: g.months || null, permanent: !!g.permanent, note: g.note || '',
+  startsAt: g.startsAt, endsAt: g.permanent ? null : g.endsAt, status: g.statusAt ? g.statusAt(now) : null,
+  grantedBy: g.grantedBy, createdAt: g.createdAt, cancelledAt: g.cancelledAt, cancelledBy: g.cancelledBy,
+  user: g.user && g.user._id ? { id: g.user._id, name: fullName(g.user), email: g.user.email, role: g.user.role } : { id: g.user, name: 'Deleted user' }
+});
+
+router.get('/badges', catchAsync(async (req, res) => {
+  const now = new Date();
+  const view = String(req.query.view || 'live');
+  const match = {};
+  if (view === 'live') Object.assign(match, { cancelledAt: null, endsAt: { $gt: now } });
+  else if (view === 'ended') Object.assign(match, { $or: [{ cancelledAt: { $ne: null } }, { endsAt: { $lte: now } }] });
+  const [rows, active, scheduled, team, paid] = await Promise.all([
+    BadgeGrant.find(match).sort({ createdAt: -1 }).limit(200).populate('user', 'firstName lastName email role'),
+    BadgeGrant.countDocuments({ cancelledAt: null, permanent: false, startsAt: { $lte: now }, endsAt: { $gt: now } }),
+    BadgeGrant.countDocuments({ cancelledAt: null, startsAt: { $gt: now } }),
+    BadgeGrant.countDocuments({ cancelledAt: null, permanent: true }),
+    User.countDocuments({ 'verificationSubscription.source': { $ne: 'grant' }, 'verificationSubscription.active': true, 'verificationSubscription.expiresAt': { $gt: now } })
+  ]);
+  res.json({ success: true, data: { grants: rows.map((g) => grantRow(g, now)), counts: { active, scheduled, team, paid } } });
+}));
+
+// Who an email belongs to, and their badge right now (before granting).
+router.get('/badges/lookup', catchAsync(async (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  if (!email) return res.json({ success: true, data: { user: null } });
+  const u = await User.findOne({ email }).select('firstName lastName email role avatar isVerified verificationSubscription').lean();
+  if (!u) return res.json({ success: true, data: { user: null } });
+  const d = getVerificationDetails(u);
+  res.json({
+    success: true,
+    data: {
+      user: {
+        id: u._id, name: fullName(u), email: u.email, role: u.role,
+        badge: isFounderUser(u) ? 'founder' : d.lifetime ? 'permanent' : d.isVerified ? 'active' : 'none',
+        badgeUntil: d.isVerified && !d.lifetime ? d.expiresAt : null,
+        badgeSource: u.verificationSubscription?.source || (d.isVerified ? 'paid' : null)
+      }
+    }
+  });
+}));
+
+router.post('/badges', catchAsync(async (req, res) => {
+  const { email, start, months, permanent, note } = req.body || {};
+  try {
+    const g = await badges.grant({ email, start, months, permanent, note, by: req.dashboardAdmin.email });
+    await g.populate('user', 'firstName lastName email role');
+    res.status(201).json({ success: true, data: { grant: grantRow(g) } });
+  } catch (err) {
+    if (err.statusCode && err.statusCode < 500) return res.status(err.statusCode).json({ success: false, error: err.message });
+    throw err;
+  }
+}));
+
+router.post('/badges/:id/cancel', catchAsync(async (req, res) => {
+  if (!oid(req.params.id)) return res.status(404).json({ success: false, error: 'Grant not found.' });
+  try {
+    const g = await badges.cancel(req.params.id, req.dashboardAdmin.email);
+    await g.populate('user', 'firstName lastName email role');
+    res.json({ success: true, data: { grant: grantRow(g) } });
+  } catch (err) {
+    if (err.statusCode && err.statusCode < 500) return res.status(err.statusCode).json({ success: false, error: err.message });
+    throw err;
+  }
 }));
 
 module.exports = router;

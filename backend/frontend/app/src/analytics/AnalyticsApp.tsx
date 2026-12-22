@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Activity, Briefcase, Calendar, Chart, EmptyWallet, Gallery, Logout, MessageQuestion, Moon, Profile2User, ShieldTick, Sun1, type Icon } from 'iconsax-reactjs';
+import { Activity, Briefcase, Calendar, Chart, EmptyWallet, Gallery, Logout, MessageQuestion, Moon, Verify, Profile2User, ShieldTick, Sun1, type Icon } from 'iconsax-reactjs';
 import { PanelLeft } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import {
 import { cn } from '@/lib/utils';
 import { clearSession, dash, errorText, readSession, saveSession } from './api';
 import { SupportPage, SupportTicketPage } from './support';
+import { BadgesPage } from './badges';
 import { ActivityPage, BookingsPage, ContentPage, HealthPage, MoneyPage, OverviewPage, ProjectsPage, UserDetailPage, UsersPage } from './pages';
 
 /*
@@ -30,6 +31,7 @@ const NAV: Array<{ id: string; label: string; icon: Icon }> = [
   { id: 'money', label: 'Money', icon: EmptyWallet },
   { id: 'content', label: 'Content', icon: Gallery },
   { id: 'support', label: 'Support', icon: MessageQuestion },
+  { id: 'badges', label: 'Badges', icon: Verify },
   { id: 'health', label: 'Health', icon: ShieldTick }
 ];
 
@@ -220,6 +222,7 @@ function Dashboard({ onSignOut, theme, onToggleTheme }: { onSignOut: () => void;
       case 'projects': return <ProjectsPage key={raw} go={go} initial={params} />;
       case 'content': return <ContentPage go={go} />;
       case 'health': return <HealthPage go={go} />;
+      case 'badges': return <BadgesPage go={go} />;
       case 'support': return id ? <SupportTicketPage key={id} id={id} go={go} /> : <SupportPage key={raw} go={go} initial={params} />;
       default: return <OverviewPage go={go} />;
     }

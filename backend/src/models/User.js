@@ -404,6 +404,8 @@ const userSchema = new mongoose.Schema({
 
   verificationSubscription: {
     active: { type: Boolean, default: false },
+    // 'paid' (bought in the app) or 'grant' (given from the dashboard: giveaway or team).
+    source: { type: String, enum: ['paid', 'grant'] },
     subscribedAt: { type: Date },
     expiresAt: { type: Date },
     lastRenewalAt: { type: Date },
@@ -728,9 +730,13 @@ userSchema.methods.getPublicProfile = function () {
   obj.name = this.name;
 
   // Compute isVerified on-the-fly using the authoritative verification rule
-  const { isUserVerified, isFounder } = require('../utils/verificationHelper');
+  const { isUserVerified, isFounder, isPermanentExpiry } = require('../utils/verificationHelper');
   obj.isVerified = isUserVerified(this);
   obj.isFounder = isFounder(this);
+  if (obj.isVerified && isPermanentExpiry(obj.verificationSubscription?.expiresAt)) {
+    // Team badge: no end date to show.
+    obj.verificationSubscription = { ...obj.verificationSubscription, expiresAt: undefined, lifetime: true };
+  }
   if (obj.isFounder) {
     obj.verificationSubscription = {
       ...(obj.verificationSubscription || {}),

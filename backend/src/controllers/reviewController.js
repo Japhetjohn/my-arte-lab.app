@@ -5,6 +5,7 @@ const Notification = require('../models/Notification');
 const { successResponse } = require('../utils/apiResponse');
 const { ErrorHandler, catchAsync } = require('../utils/errorHandler');
 const emailConfig = require('../config/email');
+const emailTemplates = require('../utils/emailTemplates');
 
 exports.createReview = catchAsync(async (req, res, next) => {
   const { bookingId, rating, comment, ratings } = req.body;
@@ -46,14 +47,8 @@ exports.createReview = catchAsync(async (req, res, next) => {
 
   emailConfig.sendEmail({
     to: booking.creator.email,
-    subject: 'New Review Received! ',
-    html: `
-      <h1>New Review!</h1>
-      <p>Hi ${booking.creator.name},</p>
-      <p>You received a ${rating}-star review from ${req.user.name}.</p>
-      ${comment ? `<p><em>"${comment}"</em></p>` : ''}
-      <p>Login to your account to view details.</p>
-    `
+    subject: 'New review',
+    html: emailTemplates.reviewReceived({ creatorName: booking.creator.firstName || booking.creator.name, clientName: req.user.name, rating, comment, bookingId })
   }).catch(err => console.error('Email failed:', err));
 
   Notification.createNotification({

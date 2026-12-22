@@ -331,7 +331,7 @@ export function Settings() {
     iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
   const verificationValue = isVerifiedUser
-    ? !isFounderUser && verificationExpiresAt
+    ? !isFounderUser && verificationExpiresAt && new Date(verificationExpiresAt).getFullYear() < 9000
       ? `Until ${shortDate(verificationExpiresAt)}`
       : 'Verified'
     : 'Not verified';

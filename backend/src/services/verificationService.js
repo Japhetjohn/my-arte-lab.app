@@ -94,7 +94,8 @@ class VerificationService {
             'verificationSubscription.subscribedAt': user.verificationSubscription?.subscribedAt || now,
             'verificationSubscription.expiresAt': newExpiresAt,
             'verificationSubscription.lastRenewalAt': now,
-            'verificationSubscription.autoRenew': true
+            'verificationSubscription.autoRenew': true,
+            'verificationSubscription.source': 'paid'
           }
         },
         { session, new: true }
@@ -199,7 +200,7 @@ class VerificationService {
         active: details.active,
         subscribedAt: user.verificationSubscription?.subscribedAt,
         expiresAt: details.expiresAt,
-        lifetime: details.isFounder,
+        lifetime: details.isFounder || !!details.lifetime,
         autoRenew: details.autoRenew || false
       },
       price: VERIFICATION_PRICE,

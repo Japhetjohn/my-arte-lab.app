@@ -5,8 +5,8 @@ const Notification = require('../models/Notification');
 const { successResponse } = require('../utils/apiResponse');
 const { ErrorHandler, catchAsync } = require('../utils/errorHandler');
 const emailConfig = require('../config/email');
+const emailTemplates = require('../utils/emailTemplates');
 const adminNotificationService = require('../services/adminNotificationService');
-const { escapeHtml } = require('../utils/sanitize');
 const { v4: uuidv4 } = require('uuid');
 const bookingService = require('../services/bookingService');
 const metricsService = require('../services/metricsService');
@@ -80,16 +80,8 @@ exports.createBooking = catchAsync(async (req, res, next) => {
     console.log('[BookingController] Step 5: Sending email...');
     emailConfig.sendEmail({
       to: booking.creator.email,
-      subject: 'New Booking Request!',
-      html: `
-        <h1>New Booking!</h1>
-        <p>Hi ${escapeHtml(booking.creator.name)},</p>
-        <p>You have received a new booking request from ${escapeHtml(req.user.name)}.</p>
-        <p><strong>Service:</strong> ${escapeHtml(serviceTitle)}</p>
-        <p><strong>Amount:</strong> ${escapeHtml(String(amount))} ${escapeHtml(currency || 'USDC')}</p>
-        <p><strong>Your Earnings:</strong> ${escapeHtml(String(booking.creatorAmount))} ${escapeHtml(booking.currency)} (after ${escapeHtml(String(booking.platformCommission))}% platform fee)</p>
-        <p>Login to your account to view details.</p>
-      `
+      subject: 'New booking request',
+      html: emailTemplates.bookingRequest({ creatorName: booking.creator.firstName || booking.creator.name, clientName: req.user.name, title: serviceTitle, amount, currency, earnings: booking.creatorAmount, bookingId: booking._id })
     }).catch(err => console.error('Email failed:', err));
 
     adminNotificationService.notifyNewBooking(booking, req.user, booking.creator)
@@ -335,14 +327,8 @@ exports.completeBooking = catchAsync(async (req, res, next) => {
 
   emailConfig.sendEmail({
     to: client.email,
-    subject: 'Work Submitted for Review',
-    html: `
-      <h1>Work Submitted!</h1>
-      <p>Hi ${escapeHtml(client.name)},</p>
-      <p>${escapeHtml(req.user.name)} has submitted work for your booking.</p>
-      <p><strong>Service:</strong> ${escapeHtml(booking.serviceTitle)}</p>
-      <p>Please review the deliverables and release payment if satisfied.</p>
-    `
+    subject: 'Your work is ready to review',
+      html: emailTemplates.workSubmitted({ clientName: client.firstName || client.name, creatorName: req.user.name, title: booking.serviceTitle, bookingId: booking._id })
   }).catch(err => console.error('Email failed:', err));
 
   successResponse(res, 200, 'Work submitted successfully', { booking: updatedBooking });
@@ -367,15 +353,8 @@ exports.releaseFunds = catchAsync(async (req, res, next) => {
 
     emailConfig.sendEmail({
       to: creator.email,
-      subject: 'Payment Received! ',
-      html: `
-        <h1>Payment Received!</h1>
-        <p>Hi ${escapeHtml(creator.name)},</p>
-        <p>Payment for "${escapeHtml(booking.serviceTitle)}" has been released!</p>
-        <p><strong>Amount Received:</strong> ${escapeHtml(String(booking.creatorAmount))} ${escapeHtml(booking.currency)}</p>
-        <p><strong>Platform Fee:</strong> ${escapeHtml(String(booking.platformFee))} ${escapeHtml(booking.currency)}</p>
-        <p>The funds are now available in your wallet.</p>
-      `
+      subject: 'You got paid',
+      html: emailTemplates.paymentReleased({ creatorName: creator.firstName || creator.name, title: booking.serviceTitle, received: booking.creatorAmount, fee: booking.platformFee, currency: booking.currency })
     }).catch(err => console.error('Email failed:', err));
 
     adminNotificationService.notifyPaymentReceived(booking, { amount: booking.creatorAmount })
@@ -544,15 +523,8 @@ exports.acceptBooking = catchAsync(async (req, res, next) => {
 
     emailConfig.sendEmail({
       to: booking.client.email,
-      subject: 'Booking Accepted - Payment Required',
-      html: `
-        <h1>Booking Accepted!</h1>
-        <p>Hi ${booking.client.name},</p>
-        <p>${booking.creator.name} has accepted your booking request for "${booking.serviceTitle}".</p>
-        <p><strong>Amount:</strong> ${booking.amount} ${booking.currency}</p>
-        <p>Please log in to your account and proceed to payment to start the job.</p>
-        <p>Best regards,<br/>MyArteLab Team</p>
-      `
+      subject: 'Booking accepted: pay to start',
+      html: emailTemplates.bookingAccepted({ clientName: booking.client.firstName || booking.client.name, creatorName: booking.creator.name, title: booking.serviceTitle, amount: booking.amount, currency: booking.currency, bookingId: booking._id })
     }).catch(err => console.error('Email failed:', err));
 
     successResponse(res, 200, 'Booking accepted successfully. Waiting for client payment.', {
@@ -631,15 +603,8 @@ exports.rejectBooking = catchAsync(async (req, res, next) => {
 
   emailConfig.sendEmail({
     to: booking.client.email,
-    subject: 'Booking Request Declined',
-    html: `
-      <h1>Booking Request Declined</h1>
-      <p>Hi ${booking.client.name},</p>
-      <p>Unfortunately, ${booking.creator.name} is unable to accept your booking request for "${booking.serviceTitle}".</p>
-      ${reason ? `<p><strong>Reason:</strong> ${reason}</p>` : ''}
-      <p>You can browse other creators or modify your request and try again.</p>
-      <p>Best regards,<br/>MyArteLab Team</p>
-    `
+    subject: 'Booking declined',
+      html: emailTemplates.bookingDeclined({ clientName: booking.client.firstName || booking.client.name, creatorName: booking.creator.name, title: booking.serviceTitle, reason })
   }).catch(err => console.error('Email failed:', err));
 
   successResponse(res, 200, 'Booking rejected successfully', { booking });
@@ -698,16 +663,8 @@ exports.counterProposal = catchAsync(async (req, res, next) => {
 
   emailConfig.sendEmail({
     to: booking.client.email,
-    subject: 'Counter Proposal Received',
-    html: `
-      <h1>Counter Proposal</h1>
-      <p>Hi ${booking.client.name},</p>
-      <p>${booking.creator.name} has made a counter proposal for "${booking.serviceTitle}".</p>
-      <p><strong>Your Proposed Amount:</strong> ${booking.currency} ${booking.amount.toFixed(2)}</p>
-      <p><strong>Counter Proposal:</strong> ${booking.currency} ${amount.toFixed(2)}</p>
-      <p>Login to your account to review and respond to this proposal.</p>
-      <p>Best regards,<br/>MyArteLab Team</p>
-    `
+    subject: 'New price suggested',
+      html: emailTemplates.counterOffer({ clientName: booking.client.firstName || booking.client.name, creatorName: booking.creator.name, title: booking.serviceTitle, yourAmount: booking.amount, newAmount: amount, currency: booking.currency, bookingId: booking._id })
   }).catch(err => console.error('Email failed:', err));
 
   successResponse(res, 200, 'Counter proposal sent successfully', { booking });
@@ -944,15 +901,8 @@ exports.refundBooking = catchAsync(async (req, res, next) => {
   // Send confirmation email to client
   emailConfig.sendEmail({
     to: client.email,
-    subject: 'Booking Refunded',
-    html: `
-      <h1>Refund Processed</h1>
-      <p>Hi ${escapeHtml(client.name)},</p>
-      <p>You have been refunded for "${escapeHtml(updatedBooking.serviceTitle)}".</p>
-      <p><strong>Refund Amount:</strong> ${escapeHtml(String(updatedBooking.amount))} ${escapeHtml(updatedBooking.currency)}</p>
-      <p><strong>Reason:</strong> ${escapeHtml(reason || 'Admin initiated refund')}</p>
-      <p>The funds have been returned to your wallet.</p>
-    `
+    subject: 'Refund sent',
+      html: emailTemplates.bookingRefunded({ clientName: client.firstName || client.name, title: updatedBooking.serviceTitle, amount: updatedBooking.amount, currency: updatedBooking.currency, reason })
   }).catch(err => console.error('Email failed:', err));
   
   successResponse(res, 200, 'Booking refunded successfully', {
