@@ -617,6 +617,12 @@ class SwitchService {
     }
   }
 
+  /** One address, one account: money sent to a shared address can't be told apart. */
+  async assertAddressUnused(solanaAddress, userId) {
+    const taken = await SwitchWallet.exists({ solanaAddress, user: { $ne: userId } });
+    if (taken) throw new Error('Switch returned an address that already belongs to another account');
+  }
+
   /** Retires a wallet Switch doesn't know and gives the user a new live one. Never moves money. */
   async replaceWallet(record, userName = '', reason = '') {
     const callbackUrl = process.env.API_URL
@@ -626,6 +632,7 @@ class SwitchService {
     const addresses = switchData.address || {};
     const solanaAddress = addresses.SOLANA || '';
     if (!solanaAddress) throw new Error('Switch did not return a Solana address for this wallet');
+    await this.assertAddressUnused(solanaAddress, record.user);
     let encryptedKey = null;
     if (switchData.private_key) {
       try { encryptedKey = walletEncryption.encryptPrivateKey(switchData.private_key); } catch { /* not stored */ }
@@ -694,6 +701,7 @@ class SwitchService {
     if (!solanaAddress) {
       throw new Error('Switch did not return a Solana address for this wallet');
     }
+    await this.assertAddressUnused(solanaAddress, userId);
     const evmAddress = addresses.BASE || addresses.ETHEREUM || '';
 
     // Encrypt private key for secure storage (never expose or return it)

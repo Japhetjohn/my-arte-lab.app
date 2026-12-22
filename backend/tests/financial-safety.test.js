@@ -1974,3 +1974,15 @@ describe('A wallet the live Switch account does not know is retired and replaced
     restoreStubs();
   });
 });
+
+describe('One address, one account', () => {
+  it('refuses to save a new wallet whose address belongs to someone else', async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    await SwitchWallet.collection.insertOne({ user: a._id, switchWalletId: '4'.repeat(24), solanaAddress: 'D'.repeat(44), status: 'active' });
+    stub(switchService, 'createWallet', async () => ({ id: '5'.repeat(24), name: 'UserB', address: { SOLANA: 'D'.repeat(44) } }));
+    await assert.rejects(switchService.getOrCreateUserWallet(b._id, 'B'), /already belongs to another account/);
+    assert.equal(await SwitchWallet.countDocuments({ user: b._id }), 0);
+    restoreStubs();
+  });
+});
