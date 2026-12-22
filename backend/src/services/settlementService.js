@@ -202,7 +202,7 @@ class SettlementService {
     // Mark the claim as processing so a crash mid-transfer is visible (and never blindly resent).
     await Settlement.updateOne({ _id: s._id }, { $set: { status: 'processing' } });
 
-    const clientWallet = await SwitchWallet.findOne({ user: s.client }).lean();
+    const clientWallet = await this.walletOf(s.client);
     if (!clientWallet?.switchWalletId) return this.flag(s, 'Client has no Switch wallet to pay from');
 
     // 1. Creator's share (fee-only charges such as verification have none)

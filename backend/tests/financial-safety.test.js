@@ -1986,3 +1986,28 @@ describe('One address, one account', () => {
     restoreStubs();
   });
 });
+
+describe('Hourly wallet health check', () => {
+  after(() => { switchService.skipWalletCheck = undefined; restoreStubs(); });
+  it('confirms known wallets and replaces unknown ones before anyone uses them', async () => {
+    switchService.skipWalletCheck = false;
+    await SwitchWallet.deleteMany({});
+    const good = await makeUser();
+    const bad = await makeUser();
+    await SwitchWallet.collection.insertOne({ user: good._id, switchWalletId: '6'.repeat(24), solanaAddress: 'G'.repeat(44), status: 'active', createdAt: new Date() });
+    await SwitchWallet.collection.insertOne({ user: bad._id, switchWalletId: '7'.repeat(24), solanaAddress: 'B'.repeat(44), status: 'active', createdAt: new Date() });
+    stub(switchService, 'getWallet', async (id) => {
+      if (id === '7'.repeat(24)) { const e = new Error('Wallet not found'); e.status = 404; throw e; }
+      return { id, address: { SOLANA: 'G'.repeat(44) } };
+    });
+    stub(switchService, 'createWallet', async () => ({ id: '8'.repeat(24), name: 'UserB', address: { SOLANA: 'H'.repeat(44) } }));
+    const r = await switchService.sweepUnverifiedWallets();
+    assert.deepEqual([r.checked, r.confirmed, r.replaced, r.failed], [2, 1, 1, 0]);
+    assert.ok((await SwitchWallet.findOne({ user: good._id })).liveVerifiedAt);
+    const fixed = await SwitchWallet.findOne({ user: bad._id });
+    assert.equal(fixed.solanaAddress, 'H'.repeat(44));
+    assert.equal(fixed.retired[0].solanaAddress, 'B'.repeat(44));
+    assert.equal((await switchService.sweepUnverifiedWallets()).checked, 0);
+    restoreStubs();
+  });
+});

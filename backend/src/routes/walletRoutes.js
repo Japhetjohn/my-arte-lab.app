@@ -1101,7 +1101,7 @@ router.post('/rescue', protect, catchAsync(async (req, res) => {
   const { blockchain, tokenAddress, recipient } = req.body;
 
   // 1. Resolve user's Switch wallet
-  const switchWallet = await SwitchWallet.findOne({ user: req.user._id });
+  const switchWallet = await switchService.liveWalletRecord(req.user._id).catch(() => SwitchWallet.findOne({ user: req.user._id }));
   if (!switchWallet || !switchWallet.switchWalletId) {
     return res.status(400).json({
       success: false,

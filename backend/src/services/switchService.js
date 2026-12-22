@@ -659,6 +659,28 @@ class SwitchService {
     return updated || SwitchWallet.findOne({ user: record.user });
   }
 
+  /**
+   * Hourly health check: confirms wallets not yet checked against the live Switch account, and replaces
+   * any it doesn't know, before their owner ever tries to use them. Never moves money.
+   */
+  async sweepUnverifiedWallets(limit = 40) {
+    const pending = await SwitchWallet.find({ liveVerifiedAt: { $exists: false } }).sort({ createdAt: 1 }).limit(limit);
+    let confirmed = 0, replaced = 0, failed = 0;
+    for (const record of pending) {
+      try {
+        const check = await this.confirmLiveWallet(record);
+        if (check.ok) { confirmed++; continue; }
+        await this.replaceWallet(record, '', check.reason);
+        replaced++;
+      } catch (err) {
+        failed++;
+        console.error(`[SwitchService] Wallet check failed for user ${record.user}: ${err.message}`);
+      }
+    }
+    if (pending.length) console.log(`[SwitchService] Wallet health: ${confirmed} confirmed, ${replaced} replaced, ${failed} failed`);
+    return { checked: pending.length, confirmed, replaced, failed };
+  }
+
   /** The user's wallet record, confirmed live (created if missing). Use this before showing an address or moving money. */
   async liveWalletRecord(userId, userName = '') {
     await this.getOrCreateUserWallet(userId, userName);

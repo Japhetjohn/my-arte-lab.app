@@ -42,6 +42,14 @@ class VerificationExpiryService {
         } catch (error) {
             console.error('[Verification Maintenance] Error during check:', error.message);
         }
+        // Wallet health (one server instance only, so two never replace the same wallet at once).
+        if ((process.env.NODE_APP_INSTANCE || '0') === '0') {
+            try {
+                await require('./switchService').sweepUnverifiedWallets();
+            } catch (error) {
+                console.error('[Wallet Health] Error during check:', error.message);
+            }
+        }
     }
 }
 
