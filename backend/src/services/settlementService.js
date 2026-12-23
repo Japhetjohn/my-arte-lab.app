@@ -20,6 +20,18 @@ function isDefiniteRejection(err) {
   return status >= 400 && status < 500;
 }
 
+/** Exactly what Switch answered, to report a failure to them (no keys or secrets in here). */
+function errorDetail(err, { walletId, recipient, amount }) {
+  return {
+    at: new Date(),
+    endpoint: err.endpoint || '/wallet/transfer',
+    request: { wallet_id: walletId, asset: ASSET, recipient, amount },
+    httpStatus: Number(err.status || err.statusCode) || null,
+    response: err.data ?? null,
+    requestId: err.requestId || null
+  };
+}
+
 function extractHash(result) {
   const r = result || {};
   return r.transaction_hash || r.data?.transaction_hash || r.hash || r.signature || r.txHash || null;
@@ -177,7 +189,11 @@ class SettlementService {
     await Settlement.updateOne({ _id: s._id }, { $set: { status: 'needs_review', lastError: message, lockedUntil: null } });
   }
 
-  async retryLater(s, status, message) {
+  async retryLater(s, status, message, detail) {
+    if (detail) {
+      console.error(`[Settlement] ${s.key} refused by Switch:`, JSON.stringify(detail));
+      await Settlement.updateOne({ _id: s._id }, { $set: { lastErrorDetail: detail } });
+    }
     if (s.attempts >= MAX_ATTEMPTS) return this.flag(s, `Gave up after ${s.attempts} attempts: ${message}`);
     await Settlement.updateOne(
       { _id: s._id },
@@ -194,7 +210,7 @@ class SettlementService {
       const result = await switchService.transferFunds({ walletId, asset: ASSET, recipient, amount });
       return { ok: true, result, hash: extractHash(result) };
     } catch (err) {
-      if (isDefiniteRejection(err)) return { retry: true, message: err.message };
+      if (isDefiniteRejection(err)) return { retry: true, message: err.message, detail: errorDetail(err, { walletId, recipient, amount }) };
       return { unknown: true, message: err.message || 'No answer from Switch' };
     }
   }
@@ -229,7 +245,7 @@ class SettlementService {
       if (creatorAddress === clientWallet.solanaAddress) return this.flag(s, 'Client and creator share a wallet');
 
       const sent = await this.send({ walletId: clientWallet.switchWalletId, recipient: creatorAddress, amount: s.creatorAmount });
-      if (sent.retry) return this.retryLater(s, 'failed', `Creator transfer refused: ${sent.message}`);
+      if (sent.retry) return this.retryLater(s, 'failed', `Creator transfer refused: ${sent.message}`, sent.detail);
       if (sent.unknown) {
         await Settlement.updateOne({ _id: s._id }, { $set: { 'creatorTransfer.recipient': creatorAddress, 'creatorTransfer.amount': s.creatorAmount } });
         return this.flag(s, `Creator transfer outcome unknown, check Switch before doing anything: ${sent.message}`);
@@ -254,7 +270,7 @@ class SettlementService {
       }
 
       const sent = await this.send({ walletId: clientWallet.switchWalletId, recipient, amount: feeAmount });
-      if (sent.retry) return this.retryLater(s, 'creator_sent', `Fee transfer refused: ${sent.message}`);
+      if (sent.retry) return this.retryLater(s, 'creator_sent', `Fee transfer refused: ${sent.message}`, sent.detail);
       if (sent.unknown) {
         await Settlement.updateOne({ _id: s._id }, { $set: { 'feeTransfer.recipient': recipient, 'feeTransfer.amount': feeAmount } });
         return this.flag(s, `Fee transfer outcome unknown, check Switch before doing anything: ${sent.message}`);

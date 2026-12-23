@@ -135,6 +135,9 @@ class SwitchService {
         error.statusCode = response.status;
         error.isOperational = response.status < 500;
         error.data = data;
+        // Kept so a failure can be reported to Switch exactly (their request id, if they send one).
+        error.requestId = response.headers.get('x-request-id') || response.headers.get('request-id') || response.headers.get('cf-ray') || null;
+        error.endpoint = endpoint;
         throw error;
       }
 

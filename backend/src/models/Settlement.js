@@ -46,6 +46,8 @@ const settlementSchema = new mongoose.Schema({
   lockedUntil: Date,
   nextAttemptAt: { type: Date, default: Date.now },
   lastError: String,
+  // Switch's full answer to the last refused transfer (status, body, request id), for support.
+  lastErrorDetail: mongoose.Schema.Types.Mixed,
   // The creator's balance is credited only when Switch accepts their transfer, exactly once.
   // false = not credited yet; missing = an older settlement credited at release.
   creatorCredited: Boolean,
