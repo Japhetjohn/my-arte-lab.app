@@ -3,8 +3,8 @@ const mongoose = require('mongoose');
 /**
  * On-chain settlement of a released escrow.
  *
- * Releasing escrow moves the ledger (client escrow -> creator balance). The USDC itself still sits in the
- * client's Switch wallet, so after the release we send it on-chain:
+ * Releasing escrow takes it off the client's ledger. The USDC itself still sits in the client's Switch
+ * wallet, so after the release we send it on-chain, and only then credit the creator's balance:
  *   1. creatorAmount  -> the creator's Switch wallet (so the creator can withdraw it)
  *   2. platformFee    -> FEE_COLLECTION_WALLET, in full
  * The network fees of these transfers were paid by the client when paying (`networkFee`), so the creator
@@ -46,6 +46,10 @@ const settlementSchema = new mongoose.Schema({
   lockedUntil: Date,
   nextAttemptAt: { type: Date, default: Date.now },
   lastError: String,
+  // The creator's balance is credited only when Switch accepts their transfer, exactly once.
+  // false = not credited yet; missing = an older settlement credited at release.
+  creatorCredited: Boolean,
+  earningTx: { type: mongoose.Schema.Types.ObjectId, ref: 'Transaction' },
   // Hash of the on-chain arrival in the creator's wallet, once seen, so it is not counted as a deposit.
   arrivalHash: String
 }, { timestamps: true });

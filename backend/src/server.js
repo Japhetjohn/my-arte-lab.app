@@ -187,7 +187,8 @@ app.use(cors({
 
     callback(null, false);
   },
-  credentials: true
+  credentials: true,
+  exposedHeaders: ['X-Auth-Token']
 }));
 
 // Apply global API rate limit

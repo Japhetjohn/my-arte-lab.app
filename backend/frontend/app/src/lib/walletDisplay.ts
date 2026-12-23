@@ -48,8 +48,9 @@ export interface TransactionView {
 const PENDING = ['pending', 'processing', 'reserved'];
 const FAILED = ['failed', 'cancelled', 'reversed', 'expired'];
 
-function kindOf(tx: Transaction): 'deposit' | 'withdrawal' | 'escrow' | 'earning' | 'refund' | 'transfer_in' | 'transfer_out' | 'fee' | 'other' {
+function kindOf(tx: Transaction): 'deposit' | 'withdrawal' | 'escrow' | 'escrow_incoming' | 'earning' | 'refund' | 'transfer_in' | 'transfer_out' | 'fee' | 'other' {
   const type = (tx.type || '').toLowerCase();
+  if (type === 'escrow_incoming') return 'escrow_incoming';
   if (type === 'deposit' || type === 'onramp') return 'deposit';
   if (type === 'withdrawal' || type === 'offramp') return 'withdrawal';
   if (type === 'payment' || type === 'escrow' || type === 'booking') return 'escrow';
@@ -116,7 +117,16 @@ export function describeTransaction(tx: Transaction): TransactionView {
           ...base, title: 'Held in escrow', icon: 'escrow', statusLabel: 'Paid into escrow', tone: 'escrow', sign: '−', amountStyle: 'debit',
         }
       );
+    case 'escrow_incoming':
+      // A client paid into escrow for this creator: theirs once the client approves.
+      return {
+        ...base, title: 'In escrow', icon: 'escrow', tone: status === 'disputed' ? 'failed' : 'escrow', sign: '', amountStyle: 'muted',
+        statusLabel: status === 'disputed' ? 'On hold for a dispute' : 'Yours when the client approves',
+      };
     case 'earning':
+      if ((tx as { settling?: boolean }).settling || isPending) {
+        return { ...base, title: 'Payment received', icon: 'in', statusLabel: 'On its way to your wallet', tone: 'pending', sign: '', amountStyle: 'muted' };
+      }
       return (
         unsettled('Pending', 'Not received', 'Payment received', 'in') || {
           ...base, title: 'Payment received', icon: 'in', statusLabel: 'Released from escrow', tone: 'success', sign: '+', amountStyle: 'credit',

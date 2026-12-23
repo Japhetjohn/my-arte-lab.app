@@ -376,34 +376,7 @@ class ProjectService {
 
       const creator = await User.findById(project.selectedCreatorId._id).session(session);
 
-      // Add funds to creator's wallet
-      const creatorUpdate = await User.findOneAndUpdate(
-        {
-          _id: creator._id,
-          __v: creator.__v
-        },
-        {
-          $inc: {
-            'wallet.balance': creatorAmount,
-            'balance': creatorAmount,
-            'wallet.totalEarnings': creatorAmount,
-            'totalEarnings': creatorAmount,
-            __v: 1
-          },
-          $set: {
-            'wallet.lastUpdated': new Date(),
-            'lastUpdated': new Date()
-          }
-        },
-        {
-          session,
-          new: true
-        }
-      );
-
-      if (!creatorUpdate) {
-        throw new ErrorHandler('Concurrent modification detected', 409);
-      }
+      // The creator's balance is credited only once the USDC is sent on-chain (settlementService).
 
       // Remove from client's pending balance
       const escrowTaken = await User.findOneAndUpdate(
@@ -427,7 +400,7 @@ class ProjectService {
       const random = Math.random().toString(36).substring(2, 10).toUpperCase();
 
       // Create earning transaction for creator
-      await Transaction.create(
+      const [earningTx] = await Transaction.create(
         [
           {
             transactionId: `TXN-${timestamp}-${random}-EARN`,
@@ -435,11 +408,9 @@ class ProjectService {
             type: 'earning',
             amount: creatorAmount,
             currency: application.proposedBudget.currency || 'USDC',
-            status: 'completed',
-            project: project._id,
+            status: 'processing',
             toAddress: creator.wallet.address,
-            description: `Payment received for project "${project.title}"`,
-            completedAt: new Date()
+            description: `Payment received for project "${project.title}"`
           }
         ],
         { session }
@@ -473,7 +444,8 @@ class ProjectService {
         amount: projectAmount,
         creatorAmount,
         platformFee,
-        networkFee: project.networkFee || 0
+        networkFee: project.networkFee || 0,
+        earningTx: earningTx._id
       }, session);
 
       await session.commitTransaction();
@@ -481,7 +453,7 @@ class ProjectService {
 
       return {
         project,
-        creator: creatorUpdate,
+        creator,
         amount: creatorAmount,
         platformFee
       };

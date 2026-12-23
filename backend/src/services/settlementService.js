@@ -1,3 +1,5 @@
+const mongoose = require('mongoose');
+const Transaction = require('../models/Transaction');
 const Settlement = require('../models/Settlement');
 const SwitchWallet = require('../models/SwitchWallet');
 const User = require('../models/User');
@@ -49,8 +51,10 @@ class SettlementService {
    * Records the on-chain settlement owed for a release. Call inside the release transaction so the
    * ledger move and the settlement record commit (or abort) together.
    */
-  async record({ kind, ref, client, creator, amount, creatorAmount, platformFee, networkFee = 0 }, session) {
+  async record({ kind, ref, client, creator, amount, creatorAmount, platformFee, networkFee = 0, earningTx }, session) {
     const doc = {
+      creatorCredited: false,
+      ...(earningTx ? { earningTx } : {}),
       key: `${kind}:${ref}`,
       kind,
       ref,
@@ -234,6 +238,8 @@ class SettlementService {
       await Settlement.updateOne({ _id: s._id }, { $set: { creatorTransfer: s.creatorTransfer, status: 'creator_sent', lastError: null } });
       console.log(`[Settlement] ${s.key}: ${s.creatorAmount} USDC sent to creator (${sent.hash || 'no hash yet'})`);
     }
+    // The money has left the client's wallet for the creator: now (and only now) it is theirs to spend.
+    if (s.creatorTransfer?.sentAt) await this.creditCreator(s);
 
     // 2. Platform's share
     if (!s.feeTransfer?.sentAt && !s.feeTransfer?.skippedReason) {
@@ -261,6 +267,50 @@ class SettlementService {
 
     await Settlement.updateOne({ _id: s._id }, { $set: { status: 'completed', lockedUntil: null, lastError: null } });
     return Settlement.findById(s._id);
+  }
+
+  /**
+   * Credits the creator's balance for a settlement whose transfer Switch accepted. Runs once: the flag flips
+   * in the same database transaction as the credit, so a retry or a second process can't credit twice.
+   * Older settlements (no flag) were credited at release and are left alone.
+   */
+  async creditCreator(s) {
+    if (!(s.creatorAmount > 0)) return false;
+    const session = await mongoose.startSession();
+    let credited = false;
+    try {
+      await session.withTransaction(async () => {
+        credited = false;
+        const claimed = await Settlement.findOneAndUpdate(
+          { _id: s._id, creatorCredited: false, 'creatorTransfer.sentAt': { $exists: true } },
+          { $set: { creatorCredited: true } },
+          { session, new: true }
+        );
+        if (!claimed) return;
+        const now = new Date();
+        await User.updateOne(
+          { _id: claimed.creator },
+          {
+            $inc: { 'wallet.balance': claimed.creatorAmount, balance: claimed.creatorAmount, 'wallet.totalEarnings': claimed.creatorAmount, totalEarnings: claimed.creatorAmount },
+            $set: { 'wallet.lastUpdated': now, lastUpdated: now }
+          },
+          { session }
+        );
+        const hash = claimed.creatorTransfer?.hash;
+        if (claimed.earningTx) {
+          await Transaction.updateOne(
+            { _id: claimed.earningTx },
+            { $set: { status: 'completed', completedAt: now, ...(hash ? { transactionHash: hash } : {}) } },
+            { session }
+          );
+        }
+        credited = true;
+      });
+    } finally {
+      await session.endSession();
+    }
+    if (credited) console.log(`[Settlement] ${s.key}: creator credited ${s.creatorAmount} USDC`);
+    return credited;
   }
 
   /** USDC released to this creator that has not reached their wallet yet. */

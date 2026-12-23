@@ -215,17 +215,10 @@ export function formatDate(s?: string): string {
   return Number.isNaN(d.getTime()) ? '' : dateFmt(d);
 }
 
-/** Bookings needing this person's action first, then active, then finished; newest first within a group. */
-export function sortBookings<T extends BookingLike>(list: T[], role: (b: T) => BookingRole): T[] {
-  const rank = (b: T) => {
-    const v = statusView(b, role(b));
-    if (v.tone === 'action' && v.action !== 'leave-review') return 0;
-    if (v.tone === 'waiting' || v.tone === 'alert') return 1;
-    if (v.action === 'leave-review') return 2;
-    return 3;
-  };
+/** Newest booking first, always. */
+export function sortBookings<T extends BookingLike>(list: T[]): T[] {
   const t = (b: T) => new Date(b.createdAt || b.startDate || 0).getTime() || 0;
-  return [...list].sort((a, b) => rank(a) - rank(b) || t(b) - t(a));
+  return [...list].sort((a, b) => t(b) - t(a));
 }
 
 /** Link target for a card's primary action. Opening the booking is always safe; modals re-check role/status. */

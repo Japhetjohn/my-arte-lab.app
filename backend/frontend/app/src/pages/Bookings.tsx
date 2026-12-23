@@ -109,7 +109,7 @@ export function Bookings() {
   }, [fetchBookings]);
 
   const roleOf = useCallback((b: BookingWorkflowItem) => bookingRole(b, userId), [userId]);
-  const sorted = useMemo(() => sortBookings(bookings, roleOf), [bookings, roleOf]);
+  const sorted = useMemo(() => sortBookings(bookings), [bookings]);
 
   // Display-only filter opened from the wallet ("View bookings"): bookings whose payment is still held in escrow.
   const [fundedOnly, setFundedOnly] = useState(

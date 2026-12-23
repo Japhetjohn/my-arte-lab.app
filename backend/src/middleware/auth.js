@@ -1,4 +1,7 @@
-const { verifyToken } = require('../utils/jwtUtils');
+const { verifyToken, generateToken } = require('../utils/jwtUtils');
+
+// Sliding session: a sign-in older than a day is renewed on use, so people who open the app stay signed in.
+const RENEW_AFTER_SEC = 24 * 60 * 60;
 const { ErrorHandler, catchAsync } = require('../utils/errorHandler');
 const User = require('../models/User');
 
@@ -27,6 +30,9 @@ exports.protect = catchAsync(async (req, res, next) => {
     }
 
     req.user = user;
+    if (decoded.type !== 'refresh' && decoded.iat && Date.now() / 1000 - decoded.iat > RENEW_AFTER_SEC) {
+      res.setHeader('X-Auth-Token', generateToken(user._id));
+    }
     next();
 
   } catch (error) {

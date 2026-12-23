@@ -333,8 +333,9 @@ describe('Escrow release, refund and disputes', () => {
     const b = await makeBooking({ client, creator, amount: 100, status: 'delivered', paymentStatus: 'paid' });
     await bookingService.releaseFundsWithTransaction(b._id, client._id);
     await assert.rejects(bookingService.releaseFundsWithTransaction(b._id, client._id));
-    assert.equal((await wallet(creator._id)).balance, 90);
-    assert.equal(await Transaction.countDocuments({ user: creator._id, type: 'earning' }), 1);
+    // Nothing is credited until the USDC is sent on-chain: the earning is on its way.
+    assert.equal((await wallet(creator._id)).balance, 0);
+    assert.equal(await Transaction.countDocuments({ user: creator._id, type: 'earning', status: 'processing' }), 1);
   });
 
   it('accepting a proposal moves the work to one booking awaiting payment, without moving money', async () => {
@@ -388,9 +389,10 @@ describe('Escrow release, refund and disputes', () => {
     assert.equal(after.status, 'completed');
     assert.equal(after.paymentStatus, 'released');
     await assert.rejects(projectService.releaseFundsWithTransaction(project._id, client._id), /already released/);
-    assert.equal((await wallet(creator._id)).balance, 135);
+    assert.equal((await wallet(creator._id)).balance, 0);
     assert.equal((await wallet(client._id)).escrow, 0);
-    assert.equal(await Transaction.countDocuments({ user: creator._id, type: 'earning' }), 1);
+    assert.equal(await Transaction.countDocuments({ user: creator._id, type: 'earning', status: 'processing' }), 1);
+    assert.equal((await Settlement.findOne({ key: `project:${project._id}` })).creatorCredited, false);
   });
 
   it('refund is exactly-once', async () => {
@@ -488,7 +490,7 @@ describe('The person making the transaction pays the network fee, quoted by the 
     await Booking.updateOne({ _id: b._id }, { $set: { status: 'delivered' } });
     await bookingService.releaseFundsWithTransaction(b._id, client._id);
     assert.equal((await wallet(client._id)).escrow, 0);
-    assert.equal((await wallet(creator._id)).balance, 45);
+    assert.equal((await wallet(creator._id)).balance, 0); // credited when the transfer is sent
     const st = await Settlement.findOne({ key: `booking:${b._id}` });
     assert.deepEqual([st.creatorAmount, st.platformFee, st.networkFee], [45, 5, 0.2]);
     assert.equal(Number((await settlementService.heldOnChain(client._id)).toFixed(6)), 50.2);
@@ -1245,7 +1247,7 @@ describe('Released escrow is paid out on-chain: creator share, then platform fee
   const fee = () => stub(switchService, 'getNetworkTransferFee', async () => 0.1);
 
   it('sends exactly 90% to the creator and the full 10% to the profit wallet, once', async () => {
-    const { key } = await released(100);
+    const { key, creator } = await released(100);
     fee();
     const sent = [];
     stub(switchService, 'transferFunds', async (args) => { sent.push(args); return { transaction_hash: `h${sent.length}` }; });
@@ -1256,6 +1258,27 @@ describe('Released escrow is paid out on-chain: creator share, then platform fee
     const s = await Settlement.findOne({ key });
     assert.equal(s.status, 'completed');
     assert.equal(s.creatorTransfer.hash, 'h1');
+    // Credited once, only after the transfer was sent; the earning is now complete.
+    assert.equal((await wallet(creator._id)).balance, 90);
+    const earn = await Transaction.findOne({ user: creator._id, type: 'earning' });
+    assert.equal(earn.status, 'completed');
+    assert.equal(earn.transactionHash, 'h1');
+    assert.equal((await ledgerService.calculateAuthoritativeBalance(creator._id)).totalCredits, 90);
+  });
+
+  it('a creator is never credited while the on-chain transfer has not gone out', async () => {
+    const { key, creator } = await released(100);
+    fee();
+    stub(switchService, 'transferFunds', async () => { const e = new Error('On-chain execution error'); e.status = 400; throw e; });
+    await settlementService.process(key);
+    assert.equal((await Settlement.findOne({ key })).status, 'failed');
+    assert.equal((await wallet(creator._id)).balance, 0);
+    assert.equal((await Transaction.findOne({ user: creator._id, type: 'earning' })).status, 'processing');
+    // Older settlements (credited at release, no flag) are never credited a second time.
+    await Settlement.updateOne({ key }, { $unset: { creatorCredited: 1 }, $set: { nextAttemptAt: new Date(0) } });
+    stub(switchService, 'transferFunds', async () => ({ transaction_hash: 'ok' }));
+    await settlementService.process(key);
+    assert.equal((await wallet(creator._id)).balance, 0);
   });
 
   it('the release and its settlement record commit together, and a second release records nothing', async () => {

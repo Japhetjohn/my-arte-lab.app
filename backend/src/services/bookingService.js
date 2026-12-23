@@ -293,17 +293,10 @@ class BookingService {
           __v: creator.__v
         },
         {
+          // The creator's balance is credited only once the USDC is sent on-chain (settlementService).
           $inc: {
-            'wallet.balance': booking.creatorAmount,
-            'balance': booking.creatorAmount,
-            'wallet.totalEarnings': booking.creatorAmount,
-            'totalEarnings': booking.creatorAmount,
             completedBookings: 1,
             __v: 1
-          },
-          $set: {
-            'wallet.lastUpdated': new Date(),
-            'lastUpdated': new Date()
           }
         },
         {
@@ -340,7 +333,8 @@ class BookingService {
       const timestamp = Date.now().toString(36).toUpperCase();
       const random1 = Math.random().toString(36).substring(2, 10).toUpperCase();
       
-      await Transaction.create(
+      // On its way until the on-chain transfer is sent; the settlement completes it and credits the creator.
+      const [earningTx] = await Transaction.create(
         [
           {
             transactionId: `TXN-EARN-${timestamp}-${random1}`,
@@ -348,11 +342,10 @@ class BookingService {
             type: 'earning',
             amount: booking.creatorAmount,
             currency: booking.currency,
-            status: 'completed',
+            status: 'processing',
             booking: booking._id,
             toAddress: creator.wallet.address,
-            description: `Payment received for ${booking.serviceTitle}`,
-            completedAt: new Date()
+            description: `Payment received for ${booking.serviceTitle}`
           }
         ],
         { session }
@@ -405,7 +398,8 @@ class BookingService {
         amount: booking.amount,
         creatorAmount: booking.creatorAmount,
         platformFee: booking.platformFee,
-        networkFee: booking.networkFee || 0
+        networkFee: booking.networkFee || 0,
+        earningTx: earningTx._id
       }, session);
 
       await session.commitTransaction();

@@ -174,6 +174,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const initAuth = async () => {
       const token = localStorage.getItem('token') || sessionStorage.getItem('token');
       const storedUser = localStorage.getItem('user') || sessionStorage.getItem('user');
+      // Stay signed in after the app is closed: move any tab-only session into localStorage.
+      if (token && storedUser && !localStorage.getItem('token')) {
+        localStorage.setItem('token', token);
+        localStorage.setItem('user', storedUser);
+        sessionStorage.removeItem('token');
+        sessionStorage.removeItem('user');
+      }
 
       if (token && storedUser) {
         try {
@@ -218,7 +225,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Axios interceptor for token refresh and error handling
   useEffect(() => {
     const interceptor = api.interceptors.response.use(
-      (response) => response,
+      (response) => {
+        // The server renews the sign-in while it's used, so people stay signed in.
+        const renewed = response.headers?.['x-auth-token'];
+        if (typeof renewed === 'string' && renewed && localStorage.getItem('token')) {
+          localStorage.setItem('token', renewed);
+          api.defaults.headers.common['Authorization'] = `Bearer ${renewed}`;
+        }
+        return response;
+      },
       async (error) => {
         const originalRequest = error.config;
 
@@ -290,7 +305,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [state.isAuthenticated, state.token]);
 
-  const login = useCallback(async (email: string, password: string, rememberMe = false) => {
+  const login = useCallback(async (email: string, password: string, rememberMe = true) => {
     try {
       const response = await api.post('/auth/login', { email, password });
       const rawUser = response.data.data?.user || response.data?.user || response.data?.data;
