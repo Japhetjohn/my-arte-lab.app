@@ -9,6 +9,7 @@ export function DesktopWallet({
   firstName,
   escrowBalance = 0,
   disputedEscrowBalance = 0,
+  incomingEarnings = 0,
   transactions = [],
   isWalletLoading = false,
   isTransactionsLoading = false,
@@ -51,6 +52,7 @@ export function DesktopWallet({
             firstName={firstName}
             escrowBalance={escrowBalance}
             disputedEscrowBalance={disputedEscrowBalance}
+            incomingEarnings={incomingEarnings}
             isWalletLoading={isWalletLoading}
             isRefreshing={isRefreshing}
             walletError={walletError}

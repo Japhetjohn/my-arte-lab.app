@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type React from 'react';
 import { CirclePlus, History, Wallet, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import { formatUsdcNumber } from '@/lib/walletDisplay';
 
 interface WalletBalanceSummaryProps {
@@ -11,6 +12,8 @@ interface WalletBalanceSummaryProps {
   escrowBalance: number;
   /** Part of escrowBalance held for disputed bookings. */
   disputedEscrowBalance?: number;
+  /** Creator side: what clients have paid into escrow for this creator's bookings (paid out on approval). */
+  incomingEarnings?: number;
   firstName?: string;
   isWalletLoading?: boolean;
   isRefreshing?: boolean;
@@ -60,6 +63,7 @@ export function WalletBalanceSummary({
   availableBalance,
   escrowBalance,
   disputedEscrowBalance = 0,
+  incomingEarnings = 0,
   firstName,
   isWalletLoading,
   isRefreshing,
@@ -156,13 +160,29 @@ export function WalletBalanceSummary({
           </span>
         </div>
 
-        <div data-testid="protected-funds" className="pt-6 lg:pt-8">
-          <p className="text-[14px] text-white/80 lg:text-[16px] lg:mb-2.5">In escrow</p>
-          <p className="mt-1 text-[20px] leading-7 font-bold tabular-nums lg:text-[24px]">
-            {hidden ? '••••' : money(escrowBalance)} <span className="text-[14px] font-semibold text-white/80">USDC</span>
-          </p>
-          {disputedEscrowBalance > 0 && !hidden && (
-            <p className="mt-1 text-[13px] text-white/80">{money(disputedEscrowBalance)} on hold for a dispute</p>
+        {/* Escrow, both sides: what is waiting for you as a creator, and what you paid that is held until you approve. */}
+        <div data-testid="protected-funds" className={cn('pt-6 lg:pt-8 grid gap-4', incomingEarnings > 0 && escrowBalance > 0 && 'grid-cols-2')}>
+          {(incomingEarnings > 0 || escrowBalance <= 0) && (
+            <div data-testid="escrow-incoming">
+              <p className="text-[14px] text-white/80 lg:text-[16px] lg:mb-2.5">In escrow</p>
+              <p className="mt-1 text-[20px] leading-7 font-bold tabular-nums lg:text-[24px]">
+                {hidden ? '••••' : money(incomingEarnings)} <span className="text-[14px] font-semibold text-white/80">USDC</span>
+              </p>
+              {incomingEarnings > 0 && !hidden && <p className="mt-1 text-[13px] text-white/80">Yours when the client approves</p>}
+            </div>
+          )}
+          {escrowBalance > 0 && (
+            <div data-testid="escrow-paid">
+              <p className="text-[14px] text-white/80 lg:text-[16px] lg:mb-2.5">Paid into escrow</p>
+              <p className="mt-1 text-[20px] leading-7 font-bold tabular-nums lg:text-[24px]">
+                {hidden ? '••••' : money(escrowBalance)} <span className="text-[14px] font-semibold text-white/80">USDC</span>
+              </p>
+              {!hidden && (
+                <p className="mt-1 text-[13px] text-white/80">
+                  {disputedEscrowBalance > 0 ? `${money(disputedEscrowBalance)} on hold for a dispute` : 'Released when you approve'}
+                </p>
+              )}
+            </div>
           )}
         </div>
       </section>
