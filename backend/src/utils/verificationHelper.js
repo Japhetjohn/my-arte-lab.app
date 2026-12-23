@@ -109,9 +109,50 @@ function isUserVerified(user, now = new Date()) {
     return false;
   }
 
-  // Must not be expired (strictly active before expiration time)
-  return expiresAt.getTime() > now.getTime();
+  // On until its end date, plus the 2-day grace while an auto-renewal payment is still due.
+  return badgeEndsAt(sub).getTime() > now.getTime();
 }
+
+// When auto-renew is on and the payment doesn't go through on the due date, the badge stays for 2 more days.
+const GRACE_DAYS = 2;
+const GRACE_MS = GRACE_DAYS * 24 * 60 * 60 * 1000;
+
+/** The moment the badge actually goes off: the end date, or end date + grace if auto-renew is on. */
+function badgeEndsAt(sub) {
+  const expiresAt = new Date(sub?.expiresAt);
+  if (isNaN(expiresAt.getTime())) return new Date(0);
+  if (sub?.autoRenew === true && !isPermanentExpiry(expiresAt)) return new Date(expiresAt.getTime() + GRACE_MS);
+  return expiresAt;
+}
+
+/** Due date passed, auto-renew on, payment not in yet. */
+function isInGrace(sub, now = new Date()) {
+  if (!sub?.expiresAt || sub.active === false || sub.autoRenew !== true) return false;
+  const t = new Date(sub.expiresAt).getTime();
+  return t <= now.getTime() && now.getTime() < t + GRACE_MS;
+}
+
+/** n calendar months later, on the given day of the month (clamped: the 31st becomes the 30th or 28th/29th). */
+function addMonthsOnDay(from, n, day) {
+  const d = new Date(from);
+  const target = Number.isInteger(day) && day >= 1 && day <= 31 ? day : d.getUTCDate();
+  const out = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()));
+  const last = new Date(Date.UTC(out.getUTCFullYear(), out.getUTCMonth() + 1, 0)).getUTCDate();
+  out.setUTCDate(Math.min(target, last));
+  return out;
+}
+
+// Badge plans. Monthly is the base price; the longer plans are cheaper per month.
+const MONTHLY_PRICE = 1;
+const PLANS = {
+  monthly: { id: 'monthly', months: 1, price: 1, label: '1 month' },
+  half_year: { id: 'half_year', months: 6, price: 5, label: '6 months' },
+  yearly: { id: 'yearly', months: 12, price: 10, label: '1 year' }
+};
+for (const p of Object.values(PLANS)) {
+  p.savePercent = Math.round((1 - p.price / (p.months * MONTHLY_PRICE)) * 100);
+}
+const planOf = (id) => PLANS[id] || PLANS.monthly;
 
 /**
  * Get comprehensive verification details for API responses
@@ -146,7 +187,7 @@ function getVerificationDetails(user, now = new Date()) {
   const sub = user.verificationSubscription;
   const expiresAt = sub?.expiresAt ? new Date(sub.expiresAt) : null;
   const hasValidExpiry = expiresAt && !isNaN(expiresAt.getTime());
-  const isExpired = hasValidExpiry ? expiresAt.getTime() <= now.getTime() : true;
+  const isExpired = hasValidExpiry ? badgeEndsAt(sub).getTime() <= now.getTime() : true;
   const isVerified = !isExpired && sub?.active !== false && hasValidExpiry;
   const permanent = isVerified && isPermanentExpiry(expiresAt);
 
@@ -157,7 +198,10 @@ function getVerificationDetails(user, now = new Date()) {
     active: isVerified,
     lifetime: permanent,
     status: isVerified ? 'active' : (isExpired && sub ? 'expired' : 'none'),
-    autoRenew: sub?.autoRenew || false
+    autoRenew: sub?.autoRenew || false,
+    plan: planOf(sub?.plan).id,
+    inGrace: isVerified && !permanent && isInGrace(sub, now),
+    graceEndsAt: isVerified && !permanent && isInGrace(sub, now) ? badgeEndsAt(sub).toISOString() : null
   };
 }
 
@@ -169,5 +213,12 @@ module.exports = {
   getVerificationDetails,
   addOneCalendarMonth,
   PERMANENT_UNTIL,
-  isPermanentExpiry
+  isPermanentExpiry,
+  GRACE_DAYS,
+  GRACE_MS,
+  badgeEndsAt,
+  isInGrace,
+  addMonthsOnDay,
+  PLANS,
+  planOf
 };

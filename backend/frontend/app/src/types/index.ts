@@ -17,6 +17,7 @@ export interface User {
     expiresAt?: string;
     lastRenewalAt?: string;
     autoRenew?: boolean;
+    plan?: string;
   };
   location?: {
     localArea?: string;

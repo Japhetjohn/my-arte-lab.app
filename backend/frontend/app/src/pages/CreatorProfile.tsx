@@ -15,6 +15,8 @@ import { Input } from '@/components/ui/input';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn, getCreatorProfileUrl } from '@/lib/utils';
 import { verificationService } from '@/lib/verificationApi';
+import { BadgePlanPicker } from '@/components/shared/BadgePlans';
+import { badgePlan, type BadgePlanId } from '@/lib/badgePlans';
 import { useSEO } from '@/hooks/useSEO';
 import { AppSidebar } from '@/components/layout/Rail';
 import { ActionScreen, ErrorLine, ResultView } from '@/components/booking/BookingScreen';
@@ -84,6 +86,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [showVerify, setShowVerify] = useState(false);
+  const [verifyPlan, setVerifyPlan] = useState<BadgePlanId>('monthly');
   const [isBusy, setIsBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [result, setResult] = useState<{ title: string; line?: string } | null>(null);
@@ -299,7 +302,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
     setIsBusy(true);
     setFormError('');
     try {
-      const res = await verificationService.subscribe();
+      const res = await verificationService.subscribe(verifyPlan);
       setCreator((prev) =>
         prev
           ? {
@@ -311,12 +314,13 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
                 expiresAt: res.expiresAt,
                 lastRenewalAt: new Date().toISOString(),
                 autoRenew: true,
+                plan: res.plan,
               },
             }
           : prev
       );
       setShowVerify(false);
-      setResult({ title: "You're verified", line: 'Renews monthly. Turn off auto-renew any time in Settings.' });
+      setResult({ title: "You're verified", line: `Renews every ${badgePlan(res.plan).label}. Turn off auto-renew any time in Settings.` });
     } catch (error: any) {
       setFormError(errorText(error, "We couldn't verify you right now."));
     } finally {
@@ -599,7 +603,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
         testId="verify-screen"
         footer={
           <button type="button" onClick={handleVerify} disabled={isBusy} className={PRIMARY_BUTTON} data-testid="confirm-verify">
-            {isBusy ? <Spinner size="sm" variant="white" /> : 'Pay 1 USDC'}
+            {isBusy ? <Spinner size="sm" variant="white" /> : `Pay ${badgePlan(verifyPlan).price} USDC`}
           </button>
         }
       >
@@ -609,8 +613,11 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           </span>
           <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-[#e7e9ea]">Get verified</p>
           <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b]">
-            A purple badge on your profile and more visibility. 1 USDC a month from your wallet.
+            A purple badge on your profile and more visibility. Paid from your wallet, renews automatically.
           </p>
+        </div>
+        <div className="mt-6">
+          <BadgePlanPicker value={verifyPlan} onChange={setVerifyPlan} disabled={isBusy} />
         </div>
         {formError && <ErrorLine>{formError}</ErrorLine>}
       </ActionScreen>

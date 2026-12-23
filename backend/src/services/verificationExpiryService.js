@@ -49,6 +49,7 @@ class VerificationExpiryService {
         if ((process.env.NODE_APP_INSTANCE || '0') === '0') {
             try {
                 await require('./switchService').sweepUnverifiedWallets();
+                await require('./withdrawalService').sweepStuckWithdrawals();
             } catch (error) {
                 console.error('[Wallet Health] Error during check:', error.message);
             }

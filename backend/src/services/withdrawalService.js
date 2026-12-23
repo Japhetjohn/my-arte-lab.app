@@ -512,13 +512,37 @@ class WithdrawalService {
           }
         }
       } catch (pollErr) {
-        console.warn(`[WithdrawalService] Could not sync Switch payment status for ${reference}:`, pollErr.message);
+        // Switch never created it (the start request timed out) and no USDC was sent for it: after a day,
+        // close it as failed and release what was held. Nothing left the wallet, so nothing is refunded.
+        const ageMs = Date.now() - new Date(withdrawalTx.createdAt).getTime();
+        const transferAttempted = Boolean(withdrawalTx.metadata?.fundedAt || withdrawalTx.metadata?.switchDepositAddress || withdrawalTx.metadata?.transferResult);
+        if (/not found/i.test(pollErr.message || '') && ageMs > 24 * 60 * 60 * 1000 && !transferAttempted) {
+          await ledgerService.handleFailedOrReversedWithdrawal(withdrawalTx, 'EXPIRED', 'Never created at Switch; no USDC was sent');
+        } else {
+          console.warn(`[WithdrawalService] Could not sync Switch payment status for ${reference}:`, pollErr.message);
+        }
       }
     }
 
     // Refresh after potential settlement
     const freshTx = await WithdrawalTransaction.findById(withdrawalTx._id);
     return this._formatWithdrawalResponse(freshTx);
+  }
+
+  /** Hourly: re-check withdrawals still in flight after an hour, so none stays stuck unseen. */
+  async sweepStuckWithdrawals(limit = 20) {
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const stuck = await WithdrawalTransaction.find({ status: { $in: ['reserved', 'processing'] }, createdAt: { $lt: hourAgo } })
+      .sort({ createdAt: 1 }).limit(limit).select('reference user').lean();
+    for (const w of stuck) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await this.getWithdrawalStatus(w.reference, w.user);
+      } catch (err) {
+        console.warn(`[WithdrawalService] sweep ${w.reference}:`, err.message);
+      }
+    }
+    return stuck.length;
   }
 
   /**

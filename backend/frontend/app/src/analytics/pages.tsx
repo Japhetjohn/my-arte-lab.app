@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft } from 'iconsax-reactjs';
 import { cn } from '@/lib/utils';
-import { useDash } from './api';
+import { dash, useDash } from './api';
 import { StatusPill } from '@/components/booking/BookingScreen';
 import { ago, change, compact, date, dateTime, label, num, toneOf, usdc, usdcExact } from './format';
 import {
@@ -687,6 +687,7 @@ function Count({ n }: { n: number }) {
 export function HealthPage({ go }: { go: Go }) {
   const state = useDash<Health>('/health');
   const [openErr, setOpenErr] = useState<string | null>(null);
+  const [resolving, setResolving] = useState<string | null>(null);
   return (
     <>
       <PageTitle title="Health" line="Checks that the money adds up, plus anything stuck or failing." right={
@@ -790,7 +791,7 @@ export function HealthPage({ go }: { go: Go }) {
               </div>
             </Section>
 
-            <Section title="Server errors" line="Grouped by route and message, kept for 30 days. These used to be emailed." right={<Count n={d.errors.length} />}>
+            <Section title="Server errors" line="Grouped by route and message, kept for 30 days. Open one and mark it fixed once it's solved." right={<Count n={d.errors.length} />}>
               <div className="mt-3">
                 {d.errors.length === 0 ? <Empty text="No server errors." /> : (
                   <ul className="space-y-2">
@@ -808,8 +809,21 @@ export function HealthPage({ go }: { go: Go }) {
                             </span>
                           </span>
                         </button>
-                        {openErr === e.id && e.stack && (
-                          <pre className={cn('mx-4 mb-4 p-3 rounded-[10px] bg-black/[0.03] dark:bg-white/[0.04] text-[12px] overflow-x-auto whitespace-pre-wrap', MUTED)}>{e.stack}</pre>
+                        {openErr === e.id && (
+                          <div className="mx-4 mb-4 space-y-3">
+                            {e.stack && <pre className={cn('p-3 rounded-[10px] bg-black/[0.03] dark:bg-white/[0.04] text-[12px] overflow-x-auto whitespace-pre-wrap', MUTED)}>{e.stack}</pre>}
+                            <button
+                              type="button"
+                              disabled={resolving === e.id}
+                              onClick={async () => {
+                                setResolving(e.id);
+                                try { await dash.post(`/errors/${e.id}/resolve`); state.reload(); } finally { setResolving(null); }
+                              }}
+                              className="h-9 px-4 rounded-[10px] text-[14px] font-medium bg-[#9747FF] text-white hover:bg-[#8a3df0] disabled:opacity-60 cursor-pointer"
+                            >
+                              {resolving === e.id ? 'Saving…' : 'Mark fixed'}
+                            </button>
+                          </div>
                         )}
                       </li>
                     ))}

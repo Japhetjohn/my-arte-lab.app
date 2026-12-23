@@ -22,13 +22,13 @@ import {
   Lock1,
   Logout,
   Moon,
+  Calendar,
+  Crown1,
   Notification,
-  RepeatCircle,
   ShieldTick,
   Sms,
   UserEdit,
   Verify,
-  Wallet,
 } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
 import { PwaDiagnosticsModal } from '@/components/pwa/PwaDiagnosticsModal';
@@ -36,6 +36,9 @@ import { cn } from '@/lib/utils';
 import { AppSidebar } from '@/components/layout/Rail';
 import { PushSettingRow } from '@/components/shared/PushNotifications';
 import { verificationService } from '@/lib/verificationApi';
+import { BadgePlanPicker } from '@/components/shared/BadgePlans';
+import { badgePlan, type BadgePlanId } from '@/lib/badgePlans';
+import { CalendarSync } from 'lucide-react';
 import { ActionScreen, ErrorLine, MenuRow, ResultView } from '@/components/booking/BookingScreen';
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 
@@ -100,6 +103,8 @@ export function Settings() {
   const [isBecomeCreatorOpen, setIsBecomeCreatorOpen] = useState(false);
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
   const [isBadgeOpen, setIsBadgeOpen] = useState(false);
+  const [isPlanOpen, setIsPlanOpen] = useState(false);
+  const [planChoice, setPlanChoice] = useState<BadgePlanId>('monthly');
   const [isRenewSaving, setIsRenewSaving] = useState(false);
   const [badgeError, setBadgeError] = useState('');
   const [result, setResult] = useState<{ title: string; line?: string } | null>(null);
@@ -340,13 +345,40 @@ export function Settings() {
   // A monthly badge (paid or gifted) has an end date; founders and team badges don't.
   const hasMonthlyBadge = isVerifiedUser && !isFounderUser && !!verificationExpiresAt && new Date(verificationExpiresAt).getFullYear() < 9000;
   const autoRenewOn = hasMonthlyBadge && currentUser?.verificationSubscription?.autoRenew === true;
+  const currentPlan = badgePlan(currentUser?.verificationSubscription?.plan);
+  // Due date passed, auto-renew on, payment not in yet: the badge stays 2 more days.
+  const graceEndsAt =
+    autoRenewOn && verificationExpiresAt && new Date(verificationExpiresAt).getTime() <= Date.now()
+      ? new Date(new Date(verificationExpiresAt).getTime() + 2 * 864e5).toISOString()
+      : null;
   const verificationValue = hasMonthlyBadge
-    ? autoRenewOn
-      ? `Renews ${shortDate(verificationExpiresAt)}`
-      : `Ends ${shortDate(verificationExpiresAt)}`
+    ? graceEndsAt
+      ? <span className="text-red-600">Payment due</span>
+      : autoRenewOn
+        ? `Renews ${shortDate(verificationExpiresAt)}`
+        : `Ends ${shortDate(verificationExpiresAt)}`
     : isVerifiedUser
       ? 'Verified'
       : 'Not verified';
+
+  const handlePlan = async () => {
+    if (!currentUser || isRenewSaving) return;
+    setIsRenewSaving(true);
+    setBadgeError('');
+    try {
+      const res = await verificationService.setPlan(planChoice);
+      updateUser?.({
+        ...currentUser,
+        verificationSubscription: { ...(currentUser.verificationSubscription || { active: true }), plan: res.plan },
+      });
+      setIsPlanOpen(false);
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string; error?: string } } })?.response?.data;
+      setBadgeError(message?.message || message?.error || "Couldn't change your plan. Try again.");
+    } finally {
+      setIsRenewSaving(false);
+    }
+  };
 
   const handleAutoRenew = async (on: boolean) => {
     if (!currentUser || isRenewSaving) return;
@@ -710,23 +742,57 @@ export function Settings() {
         <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">To stop emails, write to support@myartelab.com.</p>
       </ActionScreen>
 
-      {/* Verified badge: auto-renew (1 USDC a month) and its date */}
+      {/* Verified badge: auto-renew, its date and the plan it renews on */}
       <ActionScreen open={isBadgeOpen} onClose={() => setIsBadgeOpen(false)} title="Verified badge" testId="badge-screen">
+        {graceEndsAt && (
+          <div className="mb-3 rounded-[16px] bg-red-50 dark:bg-red-500/10 p-4" data-testid="badge-payment-due">
+            <p className="text-[15px] font-semibold text-red-600">Your payment didn't go through</p>
+            <p className="mt-1 text-[14px] text-red-600/90">
+              Add {currentPlan.price} USDC by {shortDate(graceEndsAt)} to keep your badge.
+            </p>
+            <a href="/wallet" className="mt-3 inline-flex h-9 px-4 rounded-full bg-[#9747FF] text-white text-[14px] font-semibold items-center">Add funds</a>
+          </div>
+        )}
         <div className={LIST}>
           <label className="min-h-[60px] flex items-center gap-4 cursor-pointer">
-            <RepeatCircle size={22} color="currentColor" variant="Linear" className="shrink-0 text-[#111827] dark:text-[#e7e9ea]" />
+            <CalendarSync size={22} strokeWidth={1.5} className="shrink-0 text-[#111827] dark:text-[#e7e9ea]" aria-hidden="true" />
             <span className="flex-1 text-[16px] text-[#111827] dark:text-[#e7e9ea]">Auto-renew</span>
             <span className="flex items-center gap-3">
               {isRenewSaving && <Spinner size="sm" />}
-              <Switch checked={autoRenewOn} disabled={isRenewSaving} onCheckedChange={handleAutoRenew} data-testid="auto-renew" />
+              <Switch checked={autoRenewOn} disabled={isRenewSaving} onCheckedChange={handleAutoRenew} data-testid="auto-renew" aria-label="Auto-renew" />
             </span>
           </label>
-          <MenuRow icon={Verify} label={autoRenewOn ? 'Renews on' : 'Ends on'} value={shortDate(verificationExpiresAt)} chevron={false} testId="badge-date" />
-          <MenuRow icon={Wallet} label="Price" value="1 USDC / month" chevron={false} />
+          <MenuRow icon={Calendar} label={graceEndsAt ? 'Due on' : autoRenewOn ? 'Renews on' : 'Ends on'} value={shortDate(verificationExpiresAt)} chevron={false} testId="badge-date" />
+          <MenuRow
+            icon={Crown1}
+            label="Plan"
+            value={`${currentPlan.label} · ${currentPlan.price} USDC`}
+            onClick={() => { setBadgeError(''); setPlanChoice(currentPlan.id); setIsPlanOpen(true); }}
+            testId="badge-plan"
+          />
         </div>
-        {badgeError && <ErrorLine>{badgeError}</ErrorLine>}
+        {badgeError && !isPlanOpen && <ErrorLine>{badgeError}</ErrorLine>}
         <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">
           {autoRenewOn ? 'Paid from your wallet on the renewal date.' : 'Your badge stays on until the end date.'}
+        </p>
+      </ActionScreen>
+
+      {/* Plan for the next renewal (nothing is charged now) */}
+      <ActionScreen
+        open={isPlanOpen}
+        onClose={() => setIsPlanOpen(false)}
+        title="Plan"
+        testId="plan-screen"
+        footer={
+          <button type="button" onClick={handlePlan} disabled={isRenewSaving || planChoice === currentPlan.id} className={PRIMARY_BUTTON} data-testid="save-plan">
+            {isRenewSaving ? <Spinner size="sm" variant="white" /> : 'Use this plan'}
+          </button>
+        }
+      >
+        <BadgePlanPicker value={planChoice} onChange={setPlanChoice} disabled={isRenewSaving} />
+        {badgeError && <ErrorLine>{badgeError}</ErrorLine>}
+        <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">
+          Starts at your next renewal on {shortDate(verificationExpiresAt)}.
         </p>
       </ActionScreen>
 

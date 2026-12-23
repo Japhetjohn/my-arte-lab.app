@@ -414,6 +414,9 @@ class SolanaDepositService {
   async matchArrival(userId, amountUsdc, fromAddress, hash) {
     const amount = Number(amountUsdc);
     if (fromAddress) {
+      // Sent from this person's own wallet (e.g. Switch moving their USDC for a withdrawal): not new money.
+      const own = await SwitchWallet.findOne({ user: userId, $or: [{ solanaAddress: fromAddress }, { 'retired.solanaAddress': fromAddress }] }).select('_id').lean();
+      if (own) return { kind: 'internal', ref: `self:${own._id}` };
       const sender = await SwitchWallet.findOne({ solanaAddress: fromAddress, user: { $ne: userId } }).select('_id').lean();
       if (sender) return { kind: 'internal', ref: `wallet:${sender._id}` };
     }

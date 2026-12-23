@@ -700,6 +700,14 @@ router.get('/health', catchAsync(async (req, res) => {
   });
 }));
 
+// A server error that has been fixed: remove it from the list (it comes back if it happens again).
+router.post('/errors/:id/resolve', catchAsync(async (req, res) => {
+  const id = oid(req.params.id);
+  if (!id) return res.status(404).json({ success: false, error: 'Not found' });
+  await ErrorLog.deleteOne({ _id: id });
+  res.json({ success: true });
+}));
+
 // ---------- Support desk ----------
 
 const ACTIVE_TICKET = ['open', 'in_progress', 'awaiting_user'];

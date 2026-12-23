@@ -415,8 +415,13 @@ const userSchema = new mongoose.Schema({
     expiresAt: { type: Date },
     lastRenewalAt: { type: Date },
     autoRenew: { type: Boolean, default: true },
-    // The end date we already emailed "couldn't renew, add funds" for (one email per period).
-    renewalNoticeFor: { type: Date }
+    // Which plan renews: 1 month (1 USDC), 6 months (5 USDC) or 1 year (10 USDC).
+    plan: { type: String, enum: ['monthly', 'half_year', 'yearly'], default: 'monthly' },
+    // Day of the month the badge renews on (the day they subscribed), so it never drifts.
+    renewDay: { type: Number, min: 1, max: 31 },
+    // Payment-failed emails already sent for this due date: the first on the due date, a reminder the last day.
+    renewalNoticeFor: { type: Date },
+    renewalReminderFor: { type: Date }
   },
 
   // Creator availability status
@@ -740,7 +745,10 @@ userSchema.methods.getPublicProfile = function () {
   const { isUserVerified, isFounder, isPermanentExpiry } = require('../utils/verificationHelper');
   obj.isVerified = isUserVerified(this);
   obj.isFounder = isFounder(this);
-  if (obj.verificationSubscription) delete obj.verificationSubscription.renewalNoticeFor;
+  if (obj.verificationSubscription) {
+    delete obj.verificationSubscription.renewalNoticeFor;
+    delete obj.verificationSubscription.renewalReminderFor;
+  }
   if (obj.isVerified && isPermanentExpiry(obj.verificationSubscription?.expiresAt)) {
     // Team badge: no end date to show.
     obj.verificationSubscription = { ...obj.verificationSubscription, expiresAt: undefined, lifetime: true };
