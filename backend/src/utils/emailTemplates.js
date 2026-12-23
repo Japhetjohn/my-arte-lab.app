@@ -237,20 +237,11 @@ const emailTemplates = {
     note: 'You can turn off auto-renew any time in Settings.'
   }),
 
-  /** Due date passed and the wallet couldn't cover it: the badge stays for 2 more days. */
-  badgeRenewalFailed: ({ firstName, amount, plan, keepUntil }) => layout({
-    preheader: `Add ${money(amount)} by ${keepUntil} to keep your verified badge.`,
+  /** Due date passed and the wallet couldn't cover it. (The grace days are never mentioned.) */
+  badgeRenewalFailed: ({ firstName, amount, plan }) => layout({
+    preheader: `Add ${money(amount)} to keep your verified badge.`,
     heading: "Your badge payment didn't go through",
-    lines: [hi(firstName), `We couldn't take ${escapeHtml(money(amount))} for your verified badge because your wallet doesn't have enough. Your badge stays on until ${escapeHtml(keepUntil)}. Add funds before then and we'll renew it automatically.`],
-    rows: [['Plan', plan || '1 month'], ['Amount', money(amount)], ['Keep it by', keepUntil]],
-    button: { text: 'Add funds', href: '/wallet' }
-  }),
-
-  /** Last day of the grace period. */
-  badgeRenewalReminder: ({ firstName, amount, plan, keepUntil }) => layout({
-    preheader: `Your verified badge comes off on ${keepUntil}.`,
-    heading: 'Last day to keep your verified badge',
-    lines: [hi(firstName), `Your badge payment still hasn't gone through. Add ${escapeHtml(money(amount))} to your wallet before ${escapeHtml(keepUntil)} or the badge comes off.`],
+    lines: [hi(firstName), `We couldn't take ${escapeHtml(money(amount))} for your verified badge because your wallet doesn't have enough. Add funds and it renews automatically.`],
     rows: [['Plan', plan || '1 month'], ['Amount', money(amount)]],
     button: { text: 'Add funds', href: '/wallet' }
   }),

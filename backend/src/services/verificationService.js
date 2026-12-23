@@ -10,7 +10,6 @@ const {
   getVerificationDetails,
   isPermanentExpiry,
   isInGrace,
-  badgeEndsAt,
   addMonthsOnDay,
   GRACE_MS,
   PLANS,
@@ -282,8 +281,7 @@ class VerificationService {
         lifetime: details.isFounder || !!details.lifetime,
         autoRenew: details.autoRenew || false,
         plan: details.plan,
-        inGrace: !!details.inGrace,
-        graceEndsAt: details.graceEndsAt
+        paymentDue: !!details.inGrace
       },
       plans: planList(),
       price: PLANS.monthly.price,
@@ -336,8 +334,8 @@ class VerificationService {
 
   /**
    * Auto-renew: from 24 hours before the end date until the 2 grace days are over, try to take the plan
-   * price from the wallet every hour. Once the due date passes without payment the user gets an email
-   * ("your payment didn't go through"), and a last-day reminder before the badge comes off.
+   * price from the wallet every hour. Once the due date passes without payment the user gets one email
+   * ("your payment didn't go through"). The 2 grace days are internal only and never mentioned.
    * Run this on one server only.
    */
   async processAutoRenewals() {
@@ -374,26 +372,19 @@ class VerificationService {
       }
       if (paid || !due) continue;
 
-      // Due and not paid: badge stays for the grace days. Tell them on the due date, then on the last day.
-      const graceEnds = badgeEndsAt(sub);
-      const lastDay = now.getTime() >= graceEnds.getTime() - DAY;
-      const field = lastDay ? 'renewalReminderFor' : 'renewalNoticeFor';
+      // Due and not paid. The badge quietly stays a little longer (grace is never shown to the user) while
+      // we keep retrying every hour. They get one email that the payment didn't go through.
       // eslint-disable-next-line no-await-in-loop
       const marked = await User.updateOne(
-        { _id: user._id, 'verificationSubscription.expiresAt': expiresAt, [`verificationSubscription.${field}`]: { $ne: expiresAt } },
-        { $set: { [`verificationSubscription.${field}`]: expiresAt, ...(lastDay ? { 'verificationSubscription.renewalNoticeFor': expiresAt } : {}) } }
+        { _id: user._id, 'verificationSubscription.expiresAt': expiresAt, 'verificationSubscription.renewalNoticeFor': { $ne: expiresAt } },
+        { $set: { 'verificationSubscription.renewalNoticeFor': expiresAt } }
       );
       if (!marked.modifiedCount) continue;
-      const args = { firstName: user.firstName, amount: plan.price, plan: plan.label, keepUntil: fmtDate(graceEnds) };
       // eslint-disable-next-line no-await-in-loop
-      await tell(
-        user,
-        lastDay ? 'Last day to keep your verified badge' : "Your badge payment didn't go through",
-        `Add ${usdc(plan.price)} to your wallet by ${args.keepUntil} to keep your badge.`,
-        lastDay
-          ? { subject: 'Last day to keep your verified badge', html: emailTemplates.badgeRenewalReminder(args) }
-          : { subject: "Your badge payment didn't go through", html: emailTemplates.badgeRenewalFailed(args) }
-      );
+      await tell(user, "Your badge payment didn't go through", `Add ${usdc(plan.price)} to your wallet to keep your verified badge.`, {
+        subject: "Your badge payment didn't go through",
+        html: emailTemplates.badgeRenewalFailed({ firstName: user.firstName, amount: plan.price, plan: plan.label })
+      });
     }
 
     if (renewedCount > 0) {

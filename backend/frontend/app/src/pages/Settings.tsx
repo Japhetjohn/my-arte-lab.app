@@ -346,13 +346,10 @@ export function Settings() {
   const hasMonthlyBadge = isVerifiedUser && !isFounderUser && !!verificationExpiresAt && new Date(verificationExpiresAt).getFullYear() < 9000;
   const autoRenewOn = hasMonthlyBadge && currentUser?.verificationSubscription?.autoRenew === true;
   const currentPlan = badgePlan(currentUser?.verificationSubscription?.plan);
-  // Due date passed, auto-renew on, payment not in yet: the badge stays 2 more days.
-  const graceEndsAt =
-    autoRenewOn && verificationExpiresAt && new Date(verificationExpiresAt).getTime() <= Date.now()
-      ? new Date(new Date(verificationExpiresAt).getTime() + 2 * 864e5).toISOString()
-      : null;
+  // Due date passed, auto-renew on, payment not in yet. (The badge quietly stays a little longer; never shown.)
+  const paymentDue = !!(autoRenewOn && verificationExpiresAt && new Date(verificationExpiresAt).getTime() <= Date.now());
   const verificationValue = hasMonthlyBadge
-    ? graceEndsAt
+    ? paymentDue
       ? <span className="text-red-600">Payment due</span>
       : autoRenewOn
         ? `Renews ${shortDate(verificationExpiresAt)}`
@@ -744,12 +741,10 @@ export function Settings() {
 
       {/* Verified badge: auto-renew, its date and the plan it renews on */}
       <ActionScreen open={isBadgeOpen} onClose={() => setIsBadgeOpen(false)} title="Verified badge" testId="badge-screen">
-        {graceEndsAt && (
+        {paymentDue && (
           <div className="mb-3 rounded-[16px] bg-red-50 dark:bg-red-500/10 p-4" data-testid="badge-payment-due">
             <p className="text-[15px] font-semibold text-red-600">Your payment didn't go through</p>
-            <p className="mt-1 text-[14px] text-red-600/90">
-              Add {currentPlan.price} USDC by {shortDate(graceEndsAt)} to keep your badge.
-            </p>
+            <p className="mt-1 text-[14px] text-red-600/90">Add {currentPlan.price} USDC to your wallet to keep your badge.</p>
             <a href="/wallet" className="mt-3 inline-flex h-9 px-4 rounded-full bg-[#9747FF] text-white text-[14px] font-semibold items-center">Add funds</a>
           </div>
         )}
@@ -762,7 +757,7 @@ export function Settings() {
               <Switch checked={autoRenewOn} disabled={isRenewSaving} onCheckedChange={handleAutoRenew} data-testid="auto-renew" aria-label="Auto-renew" />
             </span>
           </label>
-          <MenuRow icon={Calendar} label={graceEndsAt ? 'Due on' : autoRenewOn ? 'Renews on' : 'Ends on'} value={shortDate(verificationExpiresAt)} chevron={false} testId="badge-date" />
+          <MenuRow icon={Calendar} label={paymentDue ? 'Due on' : autoRenewOn ? 'Renews on' : 'Ends on'} value={shortDate(verificationExpiresAt)} chevron={false} testId="badge-date" />
           <MenuRow
             icon={Crown1}
             label="Plan"

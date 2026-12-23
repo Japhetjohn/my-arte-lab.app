@@ -2085,7 +2085,7 @@ describe('Verified badge plans, auto-renew and grace', () => {
     assert.equal(addMonthsOnDay(feb, 1, 31).toISOString(), '2027-03-31T10:00:00.000Z');
   });
 
-  it('due with too little money: payment-failed email, 2 grace days with the badge on, last-day reminder, then off', async () => {
+  it('due with too little money: one payment-failed email, badge quietly kept 2 days, then off', async () => {
     const u = await makeUser({ role: 'creator', balance: 0.5 });
     const ends = new Date(Date.now() + 3 * 3600 * 1000);
     await setBadge(u._id, { expiresAt: ends, autoRenew: true });
@@ -2101,11 +2101,11 @@ describe('Verified badge plans, auto-renew and grace', () => {
     assert.equal(isUserVerified(await User.findById(u._id)), true); // grace: still on
     assert.equal((await User.findById(u._id)).isVerified, true);
 
-    // Last day of grace.
+    // Later in the grace days: no more emails (grace is silent).
     await User.updateOne({ _id: u._id }, { $set: { 'verificationSubscription.expiresAt': new Date(Date.now() - 30 * 3600e3) } });
     await verificationService.processAutoRenewals();
-    await verificationService.processAutoRenewals();
-    assert.equal(subjects(/Last day/), 1);
+    assert.equal(sent.length, 1);
+    assert.doesNotMatch(sent[0].html, /grace|until|by \d/i);
 
     // Grace over.
     await User.updateOne({ _id: u._id }, { $set: { 'verificationSubscription.expiresAt': new Date(Date.now() - 49 * 3600e3) } });
