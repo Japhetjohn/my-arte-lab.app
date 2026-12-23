@@ -23,16 +23,19 @@ import {
   Logout,
   Moon,
   Notification,
+  RepeatCircle,
   ShieldTick,
   Sms,
   UserEdit,
   Verify,
+  Wallet,
 } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
 import { PwaDiagnosticsModal } from '@/components/pwa/PwaDiagnosticsModal';
 import { cn } from '@/lib/utils';
 import { AppSidebar } from '@/components/layout/Rail';
 import { PushSettingRow } from '@/components/shared/PushNotifications';
+import { verificationService } from '@/lib/verificationApi';
 import { ActionScreen, ErrorLine, MenuRow, ResultView } from '@/components/booking/BookingScreen';
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
 
@@ -96,6 +99,9 @@ export function Settings() {
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isBecomeCreatorOpen, setIsBecomeCreatorOpen] = useState(false);
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
+  const [isBadgeOpen, setIsBadgeOpen] = useState(false);
+  const [isRenewSaving, setIsRenewSaving] = useState(false);
+  const [badgeError, setBadgeError] = useState('');
   const [result, setResult] = useState<{ title: string; line?: string } | null>(null);
 
   const { openInstallFlow, isStandalone } = usePwaInstall();
@@ -331,11 +337,34 @@ export function Settings() {
   const shortDate = (iso?: string) =>
     iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
-  const verificationValue = isVerifiedUser
-    ? !isFounderUser && verificationExpiresAt && new Date(verificationExpiresAt).getFullYear() < 9000
-      ? `Until ${shortDate(verificationExpiresAt)}`
-      : 'Verified'
-    : 'Not verified';
+  // A monthly badge (paid or gifted) has an end date; founders and team badges don't.
+  const hasMonthlyBadge = isVerifiedUser && !isFounderUser && !!verificationExpiresAt && new Date(verificationExpiresAt).getFullYear() < 9000;
+  const autoRenewOn = hasMonthlyBadge && currentUser?.verificationSubscription?.autoRenew === true;
+  const verificationValue = hasMonthlyBadge
+    ? autoRenewOn
+      ? `Renews ${shortDate(verificationExpiresAt)}`
+      : `Ends ${shortDate(verificationExpiresAt)}`
+    : isVerifiedUser
+      ? 'Verified'
+      : 'Not verified';
+
+  const handleAutoRenew = async (on: boolean) => {
+    if (!currentUser || isRenewSaving) return;
+    setIsRenewSaving(true);
+    setBadgeError('');
+    try {
+      const res = await verificationService.setAutoRenew(on);
+      updateUser?.({
+        ...currentUser,
+        verificationSubscription: { ...(currentUser.verificationSubscription || { active: true }), autoRenew: res.autoRenew, expiresAt: res.expiresAt },
+      });
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string; error?: string } } })?.response?.data;
+      setBadgeError(message?.message || message?.error || "Couldn't update auto-renew. Try again.");
+    } finally {
+      setIsRenewSaving(false);
+    }
+  };
 
   const setField = (key: keyof typeof profileForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setProfileForm((prev) => ({ ...prev, [key]: e.target.value }));
@@ -408,7 +437,11 @@ export function Settings() {
                 icon={Verify}
                 label="Verification"
                 value={isVerifiedUser ? verificationValue : <span className="text-[#9747FF]">Get verified</span>}
-                {...(!isVerifiedUser && currentUser?.id ? { href: `/creator/${currentUser.id}?verify=1` } : { chevron: false })}
+                {...(!isVerifiedUser && currentUser?.id
+                  ? { href: `/creator/${currentUser.id}?verify=1` }
+                  : hasMonthlyBadge
+                    ? { onClick: () => { setBadgeError(''); setIsBadgeOpen(true); } }
+                    : { chevron: false })}
                 testId="verification-status"
               />
             )}
@@ -675,6 +708,26 @@ export function Settings() {
           <MenuRow icon={Sms} label="Email" value={userEmail || 'On'} chevron={false} />
         </div>
         <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">To stop emails, write to support@myartelab.com.</p>
+      </ActionScreen>
+
+      {/* Verified badge: auto-renew (1 USDC a month) and its date */}
+      <ActionScreen open={isBadgeOpen} onClose={() => setIsBadgeOpen(false)} title="Verified badge" testId="badge-screen">
+        <div className={LIST}>
+          <label className="min-h-[60px] flex items-center gap-4 cursor-pointer">
+            <RepeatCircle size={22} color="currentColor" variant="Linear" className="shrink-0 text-[#111827] dark:text-[#e7e9ea]" />
+            <span className="flex-1 text-[16px] text-[#111827] dark:text-[#e7e9ea]">Auto-renew</span>
+            <span className="flex items-center gap-3">
+              {isRenewSaving && <Spinner size="sm" />}
+              <Switch checked={autoRenewOn} disabled={isRenewSaving} onCheckedChange={handleAutoRenew} data-testid="auto-renew" />
+            </span>
+          </label>
+          <MenuRow icon={Verify} label={autoRenewOn ? 'Renews on' : 'Ends on'} value={shortDate(verificationExpiresAt)} chevron={false} testId="badge-date" />
+          <MenuRow icon={Wallet} label="Price" value="1 USDC / month" chevron={false} />
+        </div>
+        {badgeError && <ErrorLine>{badgeError}</ErrorLine>}
+        <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">
+          {autoRenewOn ? 'Paid from your wallet on the renewal date.' : 'Your badge stays on until the end date.'}
+        </p>
       </ActionScreen>
 
       {/* Become a creator */}

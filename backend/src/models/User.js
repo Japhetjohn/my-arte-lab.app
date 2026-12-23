@@ -414,7 +414,9 @@ const userSchema = new mongoose.Schema({
     subscribedAt: { type: Date },
     expiresAt: { type: Date },
     lastRenewalAt: { type: Date },
-    autoRenew: { type: Boolean, default: true }
+    autoRenew: { type: Boolean, default: true },
+    // The end date we already emailed "couldn't renew, add funds" for (one email per period).
+    renewalNoticeFor: { type: Date }
   },
 
   // Creator availability status
@@ -738,6 +740,7 @@ userSchema.methods.getPublicProfile = function () {
   const { isUserVerified, isFounder, isPermanentExpiry } = require('../utils/verificationHelper');
   obj.isVerified = isUserVerified(this);
   obj.isFounder = isFounder(this);
+  if (obj.verificationSubscription) delete obj.verificationSubscription.renewalNoticeFor;
   if (obj.isVerified && isPermanentExpiry(obj.verificationSubscription?.expiresAt)) {
     // Team badge: no end date to show.
     obj.verificationSubscription = { ...obj.verificationSubscription, expiresAt: undefined, lifetime: true };

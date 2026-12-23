@@ -227,6 +227,33 @@ const emailTemplates = {
     button: { text: 'Open Support', href: '/support' }
   }),
 
+  /** Auto-renew charged the monthly price. */
+  badgeRenewed: ({ firstName, amount, nextRenewal }) => layout({
+    preheader: `Your verified badge renewed. Next renewal ${nextRenewal}.`,
+    heading: 'Your verified badge renewed',
+    lines: [hi(firstName), 'Your verified badge renewed for another month.'],
+    rows: [['Paid', money(amount)], ['Next renewal', nextRenewal]],
+    button: { text: 'Manage badge', href: '/settings' },
+    note: 'You can turn off auto-renew any time in Settings.'
+  }),
+
+  /** Auto-renew is on but the wallet can't cover it yet. */
+  badgeRenewalFailed: ({ firstName, amount, endsOn }) => layout({
+    preheader: `Add ${money(amount)} before ${endsOn} to keep your verified badge.`,
+    heading: "We couldn't renew your verified badge",
+    lines: [hi(firstName), `Your wallet doesn't have enough to renew. Add ${escapeHtml(money(amount))} before ${escapeHtml(endsOn)} and it renews by itself.`],
+    button: { text: 'Add funds', href: '/wallet' }
+  }),
+
+  /** The badge ended (auto-renew off, a gift that ran out, or renewal not paid). */
+  badgeEnded: ({ firstName, resubscribeUrl }) => layout({
+    preheader: 'Your verified badge has ended. Get it back for 1 USDC a month.',
+    heading: 'Your verified badge has ended',
+    lines: [hi(firstName), 'Your verified badge is no longer showing on your profile. Resubscribe to get it back.'],
+    rows: [['Price', '1 USDC / month']],
+    button: { text: 'Resubscribe', href: resubscribeUrl || '/settings' }
+  }),
+
   // ---- Support ----
 
   /** kind: 'created' | 'reply' | 'resolved' */

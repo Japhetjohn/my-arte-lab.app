@@ -20,6 +20,12 @@ router.delete('/cancel', protect, catchAsync(async (req, res) => {
   successResponse(res, 200, result.message, result);
 }));
 
+// Turn auto-renew on or off (off keeps the badge until its end date)
+router.post('/auto-renew', protect, catchAsync(async (req, res) => {
+  const result = await verificationService.setAutoRenew(req.user._id, req.body?.on === true);
+  successResponse(res, 200, result.message, result);
+}));
+
 // Get verification status
 router.get('/status', protect, catchAsync(async (req, res) => {
   const status = await verificationService.getStatus(req.user._id);

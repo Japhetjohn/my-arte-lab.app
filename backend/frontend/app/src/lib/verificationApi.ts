@@ -25,6 +25,12 @@ export const verificationService = {
     return response.data.data;
   },
 
+  /** Off keeps the badge until its end date. */
+  setAutoRenew: async (on: boolean): Promise<{ message: string; autoRenew: boolean; expiresAt: string }> => {
+    const response = await api.post('/verification/auto-renew', { on });
+    return response.data.data;
+  },
+
   cancel: async (): Promise<{ message: string }> => {
     const response = await api.delete('/verification/cancel');
     return response.data.data;

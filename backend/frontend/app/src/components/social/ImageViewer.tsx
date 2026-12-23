@@ -216,8 +216,10 @@ export function ImageViewer({
           <X className="w-6 h-6" />
         </button>
         {count > 1 && (
-          <span className="text-[15px] font-medium tabular-nums text-white/90" data-testid="viewer-counter">
-            {index + 1} / {count}
+          <span className="flex items-center gap-1.5" aria-hidden="true" data-testid="viewer-dots">
+            {Array.from({ length: count }, (_, i) => (
+              <span key={i} className={cn('h-1.5 rounded-full transition-all duration-200', i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/40')} />
+            ))}
           </span>
         )}
         <span className="w-11" />

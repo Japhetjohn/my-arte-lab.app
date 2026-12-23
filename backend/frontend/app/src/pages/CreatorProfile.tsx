@@ -316,7 +316,7 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
           : prev
       );
       setShowVerify(false);
-      setResult({ title: "You're verified", line: 'The badge now shows on your profile.' });
+      setResult({ title: "You're verified", line: 'Renews monthly. Turn off auto-renew any time in Settings.' });
     } catch (error: any) {
       setFormError(errorText(error, "We couldn't verify you right now."));
     } finally {

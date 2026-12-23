@@ -2011,3 +2011,77 @@ describe('Hourly wallet health check', () => {
     restoreStubs();
   });
 });
+
+describe('Verified badge auto-renew', () => {
+  const emailService = require(path.join(SRC, 'services/emailService'));
+  let sent;
+  beforeEach(() => {
+    sent = [];
+    settlementService.fixedNetworkFeeForTests = 0.1;
+    stub(emailService, 'sendCustomEmail', async (m) => { sent.push(m); return { ok: true }; });
+  });
+  after(() => restoreStubs());
+  const sub = async (id) => (await User.findById(id)).verificationSubscription;
+
+  it('paying turns auto-renew on; turning it off keeps the badge until the end date; it can be turned back on', async () => {
+    const u = await makeUser({ role: 'creator', balance: 3 });
+    const { expiresAt } = await verificationService.subscribe(u._id);
+    assert.equal((await sub(u._id)).autoRenew, true);
+    const off = await verificationService.setAutoRenew(u._id, false);
+    assert.equal(off.autoRenew, false);
+    const after1 = await User.findById(u._id);
+    assert.equal(after1.verificationSubscription.active, true);
+    assert.equal(after1.isVerified, true);
+    assert.equal(new Date(after1.verificationSubscription.expiresAt).getTime(), new Date(expiresAt).getTime());
+    await verificationService.cancel(u._id); // old route does the same
+    assert.equal((await sub(u._id)).active, true);
+    assert.equal((await verificationService.setAutoRenew(u._id, true)).autoRenew, true);
+    assert.equal((await wallet(u._id)).balance, 2); // toggling never charges
+  });
+
+  it('renews exactly once for 1 USDC within 24h of the end date and emails a receipt', async () => {
+    const u = await makeUser({ role: 'creator', balance: 5 });
+    const ends = new Date(Date.now() + 3 * 3600 * 1000);
+    await User.updateOne({ _id: u._id }, { $set: { isVerified: true, verificationSubscription: { active: true, source: 'paid', expiresAt: ends, autoRenew: true } } });
+    await Promise.all([verificationService.processAutoRenewals(), verificationService.processAutoRenewals()]);
+    await verificationService.processAutoRenewals();
+    assert.equal((await wallet(u._id)).balance, 4);
+    assert.equal(await Transaction.countDocuments({ user: u._id, type: 'verification' }), 1);
+    assert.ok(new Date((await sub(u._id)).expiresAt) > new Date(Date.now() + 25 * 86400000));
+    assert.equal(sent.filter((m) => /renewed/.test(m.subject)).length, 1);
+    // A stale renewal for the old end date is refused.
+    await assert.rejects(verificationService.subscribe(u._id, { renewal: true, expectedExpiry: ends }), /Already renewed/);
+    assert.equal((await wallet(u._id)).balance, 4);
+  });
+
+  it('not enough funds: one add-funds email, keeps trying; when it ends, one resubscribe email', async () => {
+    const u = await makeUser({ role: 'creator', balance: 0.5 });
+    const ends = new Date(Date.now() + 3 * 3600 * 1000);
+    await User.updateOne({ _id: u._id }, { $set: { isVerified: true, verificationSubscription: { active: true, source: 'paid', expiresAt: ends, autoRenew: true } } });
+    await verificationService.processAutoRenewals();
+    await verificationService.processAutoRenewals();
+    assert.equal(sent.filter((m) => /couldn't renew/.test(m.subject)).length, 1);
+    assert.equal((await sub(u._id)).autoRenew, true);
+    assert.equal((await wallet(u._id)).balance, 0.5);
+
+    await User.updateOne({ _id: u._id }, { $set: { 'verificationSubscription.expiresAt': new Date(Date.now() - 1000) } });
+    await Promise.all([verificationService.syncExpiredSubscriptions(), verificationService.syncExpiredSubscriptions()]);
+    const ended = await User.findById(u._id);
+    assert.equal(ended.isVerified, false);
+    assert.equal(ended.verificationSubscription.active, false);
+    const endMails = sent.filter((m) => /has ended/.test(m.subject));
+    assert.equal(endMails.length, 1);
+    assert.match(endMails[0].html, /Resubscribe/);
+    assert.equal(await Transaction.countDocuments({ user: u._id, type: 'verification' }), 0);
+  });
+
+  it('auto-renew off: no charge, and a resubscribe email when the badge ends', async () => {
+    const u = await makeUser({ role: 'creator', balance: 5 });
+    await User.updateOne({ _id: u._id }, { $set: { isVerified: true, verificationSubscription: { active: true, source: 'grant', expiresAt: new Date(Date.now() + 3600000), autoRenew: false } } });
+    await verificationService.processAutoRenewals();
+    assert.equal((await wallet(u._id)).balance, 5);
+    await User.updateOne({ _id: u._id }, { $set: { 'verificationSubscription.expiresAt': new Date(Date.now() - 1000) } });
+    await verificationService.syncExpiredSubscriptions();
+    assert.equal(sent.filter((m) => /has ended/.test(m.subject)).length, 1);
+  });
+});

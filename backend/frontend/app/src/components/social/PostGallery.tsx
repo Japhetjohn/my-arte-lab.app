@@ -181,10 +181,6 @@ export function PostGallery({ images, alt, videoAt }: { images: string[]; alt: s
           ))}
         </div>
 
-        <span className="pointer-events-none absolute top-3 right-3 h-6 px-2 rounded-full bg-black/50 text-white text-[12px] font-medium inline-flex items-center tabular-nums">
-          {index + 1}/{count}
-        </span>
-
         {index > 0 && (
           <button type="button" onClick={() => go(index - 1)} className={cn(arrow, 'left-3')} aria-label="Previous photo">
             <ArrowLeft2 size={18} color="currentColor" variant="Linear" />

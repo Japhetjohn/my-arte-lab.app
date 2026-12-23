@@ -37,7 +37,10 @@ class VerificationExpiryService {
         try {
             // Badges given for a month that has now started.
             await require('./badgeGrantService').applyDue();
-            await verificationService.processAutoRenewals();
+            // Charging runs on one server only, so a renewal is never attempted twice at once.
+            if ((process.env.NODE_APP_INSTANCE || '0') === '0') {
+                await verificationService.processAutoRenewals();
+            }
             await verificationService.syncExpiredSubscriptions();
         } catch (error) {
             console.error('[Verification Maintenance] Error during check:', error.message);
