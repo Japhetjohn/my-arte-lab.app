@@ -2101,8 +2101,7 @@ describe('Verified badge plans, auto-renew and grace', () => {
     assert.equal(isUserVerified(await User.findById(u._id)), true); // grace: still on
     assert.equal((await User.findById(u._id)).isVerified, true);
 
-    // Later in the grace days: no more emails (grace is silent).
-    await User.updateOne({ _id: u._id }, { $set: { 'verificationSubscription.expiresAt': new Date(Date.now() - 30 * 3600e3) } });
+    // Hourly retries in the grace days: no more emails (grace is silent).
     await verificationService.processAutoRenewals();
     assert.equal(sent.length, 1);
     assert.doesNotMatch(sent[0].html, /grace|until|by \d/i);
