@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, type FormEvent } from 'react';
+import { formatCount } from '@/lib/formatCount';
 import { Heart, Send2 } from 'iconsax-reactjs';
 import { X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -113,7 +114,7 @@ export function LikeButton({
       )}
     >
       <Heart size={size} color="currentColor" variant={liked ? 'Bold' : 'Linear'} className="transition-transform active:scale-125" />
-      {count > 0 && <span className="text-[14px] tabular-nums">{count}</span>}
+      {count > 0 && <span className="text-[14px] tabular-nums">{formatCount(count)}</span>}
     </button>
   );
 }

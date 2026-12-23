@@ -151,7 +151,17 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
         setCreator(data);
         fetchCreatorPosts(data.id);
       } catch (error: any) {
-        if (error.response?.status === 404) setNotFound(true);
+        if (error.response?.status === 404) {
+          // Not a creator: a client's profile has its own page.
+          if (/^[a-f0-9]{24}$/i.test(id)) {
+            const isClient = await api.get(`/projects/client/${id}`).then(() => true).catch(() => false);
+            if (isClient) {
+              window.location.replace(`/client/${id}`);
+              return;
+            }
+          }
+          setNotFound(true);
+        }
         else setLoadError(true);
       } finally {
         setIsLoading(false);

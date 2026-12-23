@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react';
+import { formatCount } from '@/lib/formatCount';
 import { Calendar, Copy, Edit2, Global, Message, More, Profile, Trash } from 'iconsax-reactjs';
 import { RepostIcon } from './RepostIcon';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -75,20 +76,6 @@ interface SocialFeedCardProps {
   onPostDeleted?: () => void;
   defaultExpandedComments?: boolean;
   className?: string;
-}
-
-/**
- * Format numeric counts into human-readable shorthand (e.g. 152K, 4.6K, 438)
- */
-function formatCount(count: number): string {
-  if (!count || count <= 0) return '0';
-  if (count < 1000) return count.toString();
-  if (count < 1000000) {
-    const k = count / 1000;
-    return k >= 10 ? `${Math.round(k)}K` : `${k.toFixed(1).replace(/\.0$/, '')}K`;
-  }
-  const m = count / 1000000;
-  return m >= 10 ? `${Math.round(m)}M` : `${m.toFixed(1).replace(/\.0$/, '')}M`;
 }
 
 /**

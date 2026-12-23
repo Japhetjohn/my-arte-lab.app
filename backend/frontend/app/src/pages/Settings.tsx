@@ -33,6 +33,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { PwaDiagnosticsModal } from '@/components/pwa/PwaDiagnosticsModal';
 import { cn } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { AppSidebar } from '@/components/layout/Rail';
 import { PushSettingRow } from '@/components/shared/PushNotifications';
 import { verificationService } from '@/lib/verificationApi';
@@ -100,14 +101,15 @@ export function Settings() {
   const [isPasswordOpen, setIsPasswordOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
-  const [isBecomeCreatorOpen, setIsBecomeCreatorOpen] = useState(false);
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
   const [isBadgeOpen, setIsBadgeOpen] = useState(false);
   const [isPlanOpen, setIsPlanOpen] = useState(false);
   const [planChoice, setPlanChoice] = useState<BadgePlanId>('monthly');
-  const [isVerifyOpen, setIsVerifyOpen] = useState(false);
+  // /settings?verify=1 (emails, old profile links) opens Get verified.
+  const [isVerifyOpen, setIsVerifyOpen] = useState(() => new URLSearchParams(window.location.search).get('verify') === '1');
   const [verifyPlan, setVerifyPlan] = useState<BadgePlanId>('monthly');
   const [isVerifying, setIsVerifying] = useState(false);
+  const isMobile = useIsMobile();
   const [verifyError, setVerifyError] = useState('');
   const [isRenewSaving, setIsRenewSaving] = useState(false);
   const [badgeError, setBadgeError] = useState('');
@@ -362,22 +364,25 @@ export function Settings() {
       ? 'Verified'
       : 'Not verified';
 
-  // /settings?verify=1 (emails, old profile links) opens Get verified.
+  // Drop ?verify=1 from the address once it has been used; nothing to buy if already verified.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('verify') !== '1') return;
-    params.delete('verify');
-    const qs = params.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
-    if (!isVerifiedUser && !isFounderUser) setIsVerifyOpen(true);
+    if (isVerifiedUser || isFounderUser) setIsVerifyOpen(false);
+    const t = setTimeout(() => {
+      params.delete('verify');
+      const qs = params.toString();
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    }, 1500);
+    return () => clearTimeout(t);
   }, [isVerifiedUser, isFounderUser]);
 
-  const handleVerify = async () => {
+  const handleVerify = async (plan: BadgePlanId = verifyPlan) => {
     if (!currentUser || isVerifying) return;
     setIsVerifying(true);
     setVerifyError('');
     try {
-      const res = await verificationService.subscribe(verifyPlan);
+      const res = await verificationService.subscribe(plan);
       const now = new Date().toISOString();
       updateUser?.({
         ...currentUser,
@@ -394,12 +399,12 @@ export function Settings() {
     }
   };
 
-  const handlePlan = async () => {
+  const handlePlan = async (plan: BadgePlanId = planChoice) => {
     if (!currentUser || isRenewSaving) return;
     setIsRenewSaving(true);
     setBadgeError('');
     try {
-      const res = await verificationService.setPlan(planChoice);
+      const res = await verificationService.setPlan(plan);
       updateUser?.({
         ...currentUser,
         verificationSubscription: { ...(currentUser.verificationSubscription || { active: true }), plan: res.plan },
@@ -492,12 +497,8 @@ export function Settings() {
             {isCreator && currentUser?.id && (
               <MenuRow icon={Eye} label="Public profile" href={`/creator/${currentUser.id}`} testId="row-public-profile" />
             )}
-            {isCreator || isAdmin ? (
-              <MenuRow icon={Briefcase} label="Account" value={isAdmin ? 'Admin' : 'Creator'} chevron={false} testId="account-type" />
-            ) : (
-              <MenuRow icon={Briefcase} label="Become a creator" onClick={() => setIsBecomeCreatorOpen(true)} testId="account-type" />
-            )}
-            {(isCreator || isVerifiedUser) && (
+            <MenuRow icon={Briefcase} label="Account" value={isAdmin ? 'Admin' : isCreator ? 'Creator' : 'Client'} chevron={false} testId="account-type" />
+            {(!isFounderUser || isVerifiedUser) && (
               <MenuRow
                 icon={Verify}
                 label="Verification"
@@ -814,17 +815,20 @@ export function Settings() {
         onClose={() => { setIsVerifyOpen(false); setVerifyError(''); }}
         title="Get verified"
         busy={isVerifying}
+        wide
         testId="verify-screen"
         footer={
-          <button type="button" onClick={handleVerify} disabled={isVerifying} className={PRIMARY_BUTTON} data-testid="confirm-verify">
-            {isVerifying ? <Spinner size="sm" variant="white" /> : `Pay ${fmtPlanPrice(badgePlan(verifyPlan).price)} USDC`}
-          </button>
+          isMobile ? (
+            <button type="button" onClick={() => handleVerify()} disabled={isVerifying} className={PRIMARY_BUTTON} data-testid="confirm-verify">
+              {isVerifying ? <Spinner size="sm" variant="white" /> : `Pay ${fmtPlanPrice(badgePlan(verifyPlan).price)} USDC`}
+            </button>
+          ) : undefined
         }
       >
         <p className="mb-5 text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b]">
           A purple badge on your profile and more visibility. Paid from your wallet, renews automatically.
         </p>
-        <BadgePlanPicker value={verifyPlan} onChange={setVerifyPlan} disabled={isVerifying} />
+        <BadgePlanPicker value={verifyPlan} onChange={setVerifyPlan} disabled={isVerifying} wide onPick={(id) => handleVerify(id)} busy={isVerifying} />
         {verifyError && <ErrorLine>{verifyError}</ErrorLine>}
       </ActionScreen>
 
@@ -833,41 +837,29 @@ export function Settings() {
         open={isPlanOpen}
         onClose={() => setIsPlanOpen(false)}
         title="Plan"
+        wide
         testId="plan-screen"
         footer={
-          <button type="button" onClick={handlePlan} disabled={isRenewSaving || planChoice === currentPlan.id} className={PRIMARY_BUTTON} data-testid="save-plan">
-            {isRenewSaving ? <Spinner size="sm" variant="white" /> : 'Use this plan'}
-          </button>
+          isMobile ? (
+            <button type="button" onClick={() => handlePlan()} disabled={isRenewSaving || planChoice === currentPlan.id} className={PRIMARY_BUTTON} data-testid="save-plan">
+              {isRenewSaving ? <Spinner size="sm" variant="white" /> : 'Use this plan'}
+            </button>
+          ) : undefined
         }
       >
-        <BadgePlanPicker value={planChoice} onChange={setPlanChoice} disabled={isRenewSaving} />
+        <BadgePlanPicker
+          value={planChoice}
+          onChange={setPlanChoice}
+          disabled={isRenewSaving}
+          wide
+          onPick={(id) => id !== currentPlan.id && handlePlan(id)}
+          pickLabel={(id, price) => (id === currentPlan.id ? 'Current plan' : `Switch · ${price} USDC`)}
+          busy={isRenewSaving}
+        />
         {badgeError && <ErrorLine>{badgeError}</ErrorLine>}
         <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">
           Starts at your next renewal on {shortDate(verificationExpiresAt)}.
         </p>
-      </ActionScreen>
-
-      {/* Become a creator */}
-      <ActionScreen
-        open={isBecomeCreatorOpen}
-        onClose={() => setIsBecomeCreatorOpen(false)}
-        title=""
-        center
-        footer={
-          <a href="/register?role=creator" className={PRIMARY_BUTTON}>
-            Get started
-          </a>
-        }
-      >
-        <div className="flex flex-col items-center text-center">
-          <span className="w-[88px] h-[88px] rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center">
-            <Briefcase size={36} color="currentColor" variant="Linear" />
-          </span>
-          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-[#e7e9ea]">Become a creator</p>
-          <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b]">
-            Share your work, get booked and get paid in USDC.
-          </p>
-        </div>
       </ActionScreen>
 
       {/* Sign out */}

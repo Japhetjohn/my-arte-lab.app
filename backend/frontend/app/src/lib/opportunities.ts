@@ -19,8 +19,23 @@ export interface OpportunityLike {
   createdAt?: string;
   applicationsCount?: number;
   applicantCount?: number;
-  clientId?: { _id?: string; id?: string; name?: string; firstName?: string; lastName?: string } | string | null;
+  clientId?: {
+    _id?: string; id?: string; name?: string; firstName?: string; lastName?: string; avatar?: string;
+    isVerified?: boolean;
+    /** Opportunities this client has posted, and how many they hired someone for. */
+    stats?: { posted: number; hired: number };
+  } | string | null;
 }
+
+/** "12 opportunities posted · 5 hired" (empty when unknown). */
+export function clientTrackRecord(p: OpportunityLike): string {
+  const c = p.clientId;
+  if (!c || typeof c !== 'object' || !c.stats) return '';
+  const { posted, hired } = c.stats;
+  return `${posted} ${posted === 1 ? 'opportunity' : 'opportunities'} posted · ${hired} hired`;
+}
+
+export const clientVerified = (p: OpportunityLike) => !!(p.clientId && typeof p.clientId === 'object' && p.clientId.isVerified);
 
 /** Timeline values allowed by the Project model, in words. Unknown values are shown as entered. */
 const TIMELINE_LABEL: Record<string, string> = {

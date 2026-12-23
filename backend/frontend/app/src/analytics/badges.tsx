@@ -5,7 +5,7 @@ import { StatusPill } from '@/components/booking/BookingScreen';
 import { LINE_INPUT } from '@/components/ui/fieldStyles';
 import type { StatusTone } from '@/lib/bookingStatus';
 import { dash, errorText, useDash } from './api';
-import { date, num } from './format';
+import { date, num, usdc } from './format';
 import { ErrorBox, INK, Loading, MUTED, PageTitle, Section, Segmented, Select, Table, Tile, TileGrid } from './ui';
 import type { Go } from './pages';
 
@@ -142,6 +142,89 @@ function GiveBadge({ onDone }: { onDone: () => void }) {
   );
 }
 
+interface Subscriber {
+  id: string; name: string; email: string; role: string; plan: string; planLabel: string; price: number;
+  autoRenew: boolean; status: 'renewing' | 'ending' | 'payment_due' | 'ended';
+  since: string | null; endsAt: string | null; lastPaidAt: string | null; totalPaid: number; payments: number;
+}
+interface SubscribersData {
+  subscribers: Subscriber[];
+  counts: { active: number; byPlan: Record<string, number>; autoRenewOn: number; autoRenewOff: number; paymentDue: number; renewingIn7Days: number };
+  revenue: { allTime: number; thisMonth: number; renewals: number };
+  plans: Array<{ id: string; label: string; price: number; savePercent: number }>;
+}
+const SUB_STATUS: Record<Subscriber['status'], { label: string; tone: StatusTone }> = {
+  renewing: { label: 'Auto-renew on', tone: 'done' },
+  ending: { label: 'Auto-renew off', tone: 'waiting' },
+  payment_due: { label: 'Payment due', tone: 'alert' },
+  ended: { label: 'Ended', tone: 'stopped' }
+};
+
+/** Paid subscriptions: the plan each person is on, auto-renew, when it renews or ends, and what it earned. */
+function PaidSubscribers({ go }: { go: Go }) {
+  const [view, setView] = useState<'active' | 'ended' | 'all'>('active');
+  const [plan, setPlan] = useState('');
+  const state = useDash<SubscribersData>('/badges/subscribers', { view });
+  const d = state.data;
+  const rows = useMemo(() => (d ? d.subscribers.filter((r) => !plan || r.plan === plan) : []), [d, plan]);
+  return (
+    <>
+      {d && (
+        <TileGrid>
+          <Tile label="Paid subscribers" value={num(d.counts.active)} sub={`${num(d.counts.autoRenewOn)} auto-renew on · ${num(d.counts.autoRenewOff)} off`} />
+          {d.plans.map((p) => (
+            <Tile key={p.id} label={`${p.label} plan`} value={num(d.counts.byPlan[p.id] || 0)} sub={`${p.price} USDC${p.savePercent ? ` · save ${p.savePercent}%` : ''}`} onClick={() => setPlan(plan === p.id ? '' : p.id)} />
+          ))}
+          <Tile label="Payment due" value={num(d.counts.paymentDue)} sub="renewal not paid yet" />
+          <Tile label="Renewing in 7 days" value={num(d.counts.renewingIn7Days)} />
+          <Tile label="Badge revenue this month" value={usdc(d.revenue.thisMonth)} />
+          <Tile label="Badge revenue all time" value={usdc(d.revenue.allTime)} sub={`${num(d.revenue.renewals)} auto-renewals`} />
+        </TileGrid>
+      )}
+      <div className="mt-10">
+        <Section
+          title="Paid subscriptions"
+          line="Bought in the app. Payment due means the renewal didn't go through yet; the badge comes off if it isn't paid."
+          right={
+            <div className="flex flex-wrap items-center gap-2">
+              {d && (
+                <Select ariaLabel="Plan" value={plan} onChange={setPlan} options={[['', 'All plans'], ...d.plans.map((p) => [p.id, p.label] as [string, string])]} />
+              )}
+              <Segmented ariaLabel="Which subscriptions" value={view} onChange={setView} options={[['active', 'Active'], ['ended', 'Ended'], ['all', 'All']]} />
+            </div>
+          }
+        >
+          {state.error && !d ? <ErrorBox text={state.error} onRetry={state.reload} /> : !d ? <Loading line="Loading subscriptions…" /> : (
+            <Table
+              rows={rows}
+              rowKey={(r) => r.id}
+              onRow={(r) => go(`users/${r.id}`)}
+              empty={view === 'active' ? 'No paid badges right now.' : 'Nothing here yet.'}
+              columns={[
+                {
+                  head: 'User',
+                  className: 'min-w-[200px]',
+                  cell: (r) => (
+                    <span>
+                      <span className={cn('block text-[14px] font-medium', INK)}>{r.name}</span>
+                      <span className={cn('block text-[13px]', MUTED)}>{r.email} · {r.role === 'creator' ? 'Creator' : 'Client'}</span>
+                    </span>
+                  )
+                },
+                { head: 'Plan', cell: (r) => <span className="whitespace-nowrap">{r.planLabel} · {r.price} USDC</span> },
+                { head: 'Status', cell: (r) => <StatusPill tone={SUB_STATUS[r.status].tone} label={SUB_STATUS[r.status].label} /> },
+                { head: 'Renews / ends', cell: (r) => <span className="whitespace-nowrap">{r.endsAt ? date(r.endsAt) : '—'}</span> },
+                { head: 'Since', cell: (r) => <span className="whitespace-nowrap">{r.since ? date(r.since) : '—'}</span> },
+                { head: 'Paid in total', align: 'right', cell: (r) => <span className="whitespace-nowrap">{usdc(r.totalPaid)} <span className={MUTED}>({num(r.payments)})</span></span> }
+              ]}
+            />
+          )}
+        </Section>
+      </div>
+    </>
+  );
+}
+
 export function BadgesPage({ go }: { go: Go }) {
   const [view, setView] = useState<'live' | 'ended' | 'all'>('live');
   const state = useDash<{ grants: Grant[]; counts: { active: number; scheduled: number; team: number; paid: number } }>('/badges', { view });
@@ -165,13 +248,14 @@ export function BadgesPage({ go }: { go: Go }) {
 
   return (
     <>
-      <PageTitle title="Verified badges" line="Giveaways and team badges. Paid badges are bought in the app." />
+      <PageTitle title="Verified badges" line="Paid plans bought in the app, plus giveaways and team badges." />
+      <PaidSubscribers go={go} />
+      <h2 className={cn('mt-14 mb-4 text-[20px] font-semibold', INK)}>Giveaways and team badges</h2>
       {d && (
         <TileGrid>
           <Tile label="Giveaways running" value={num(d.counts.active)} />
           <Tile label="Starting later" value={num(d.counts.scheduled)} />
           <Tile label="Team (permanent)" value={num(d.counts.team)} />
-          <Tile label="Paid badges" value={num(d.counts.paid)} sub="bought in the app" />
         </TileGrid>
       )}
       <div className="mt-10"><GiveBadge onDone={state.reload} /></div>

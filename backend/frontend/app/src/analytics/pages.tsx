@@ -302,7 +302,7 @@ interface UserDetail {
   user: {
     id: string; name: string; email: string; role: string; bio?: string; phone?: string; createdAt: string; lastActive: string | null; lastLogin: string | null;
     isVerified: boolean; isEmailVerified: boolean; isActive: boolean; isFounder: boolean; authProvider: string; country: string; city: string;
-    category?: string[] | string; slug?: string; rating?: { average?: number; count?: number }; verificationExpires: string | null;
+    category?: string[] | string; slug?: string; rating?: { average?: number; count?: number }; verificationExpires: string | null; verificationPlan?: string | null; verificationAutoRenew?: boolean;
     posts: Array<{ id: string; title: string; createdAt: string; media: number; likes: number; comments: number; views: number }>; messagesSent: number; solanaAddress: string | null;
     isOnboarded: boolean; profileCompletion: number | null;
   };
@@ -351,6 +351,7 @@ export function UserDetailPage({ id, go }: { id: string; go: Go }) {
                   ['Account set up', `${u.isOnboarded ? 'Yes' : 'Not finished'}${u.profileCompletion != null ? ` · profile ${u.profileCompletion}% complete` : ''}`],
                   ['Email confirmed', u.isEmailVerified ? 'Yes' : 'No'],
                   ['Verified badge', u.isVerified ? `Yes${u.verificationExpires ? `, until ${date(u.verificationExpires)}` : ''}` : 'No'],
+                  ...(u.isVerified && u.verificationPlan ? [['Badge plan', `${({ monthly: '1 month', half_year: '6 months', yearly: '1 year', grant: 'Gifted' } as Record<string, string>)[u.verificationPlan] || u.verificationPlan}${u.verificationPlan !== 'grant' ? ` · auto-renew ${u.verificationAutoRenew ? 'on' : 'off'}` : ''}`] as [string, string]] : []),
                   ['Signs in with', label(u.authProvider)],
                   ['Last active', ago(u.lastActive)],
                   ['Last sign-in', ago(u.lastLogin)]

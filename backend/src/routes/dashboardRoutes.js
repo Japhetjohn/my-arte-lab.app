@@ -373,6 +373,8 @@ router.get('/users/:id', catchAsync(async (req, res) => {
         isVerified: !!u.isVerified, isEmailVerified: !!u.isEmailVerified, isActive: u.isActive !== false, isFounder: !!u.isFounder,
         authProvider: u.authProvider || 'local', country: u.location?.country || u.countryCode || '', city: u.location?.city || '',
         category: u.category, slug: u.seoSlug, rating: u.rating, verificationExpires: u.verificationSubscription?.expiresAt || null,
+        verificationPlan: u.verificationSubscription?.source === 'paid' ? (u.verificationSubscription?.plan || 'monthly') : (u.verificationSubscription?.source || null),
+        verificationAutoRenew: u.verificationSubscription?.autoRenew === true,
         posts: (u.services || []).map((s) => ({ id: s._id, title: s.title, createdAt: s.createdAt, media: (s.images || []).length, likes: (s.likes || []).length, comments: (s.comments || []).length, views: viewsByPost.get(String(s._id)) || 0 })),
         messagesSent, isOnboarded: u.isOnboarded !== false, profileCompletion: typeof u.profileCompletion === 'number' ? u.profileCompletion : u.profileCompletion?.percentage ?? null,
         solanaAddress: wallet?.solanaAddress || null
@@ -876,6 +878,69 @@ router.get('/badges', catchAsync(async (req, res) => {
     User.countDocuments({ 'verificationSubscription.source': { $ne: 'grant' }, 'verificationSubscription.active': true, 'verificationSubscription.expiresAt': { $gt: now } })
   ]);
   res.json({ success: true, data: { grants: rows.map((g) => grantRow(g, now)), counts: { active, scheduled, team, paid } } });
+}));
+
+// Paid badge subscriptions: who is on which plan, auto-renew, when it renews or ends, payment due, revenue.
+router.get('/badges/subscribers', catchAsync(async (req, res) => {
+  const { PLANS, planOf, isInGrace, badgeEndsAt } = require('../utils/verificationHelper');
+  const now = new Date();
+  const view = String(req.query.view || 'active');
+  const base = { 'verificationSubscription.source': 'paid' };
+  const match = view === 'ended'
+    ? { ...base, 'verificationSubscription.active': false }
+    : view === 'all' ? base : { ...base, 'verificationSubscription.active': true };
+  const users = await User.find(match).sort({ 'verificationSubscription.expiresAt': 1 }).limit(500)
+    .select('firstName lastName email role verificationSubscription').lean();
+  const ids = users.map((u) => u._id);
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [paidRows, revenue] = await Promise.all([
+    ids.length ? Transaction.aggregate([
+      { $match: { user: { $in: ids }, type: 'verification', status: 'completed' } },
+      { $group: { _id: '$user', total: { $sum: '$amount' }, payments: { $sum: 1 } } }
+    ]) : [],
+    Transaction.aggregate([
+      { $match: { type: 'verification', status: 'completed' } },
+      { $group: {
+        _id: null,
+        all: { $sum: '$amount' },
+        month: { $sum: { $cond: [{ $gte: ['$createdAt', monthStart] }, '$amount', 0] } },
+        renewals: { $sum: { $cond: [{ $eq: ['$metadata.autoRenewal', true] }, 1, 0] } }
+      } }
+    ])
+  ]);
+  const paidBy = new Map(paidRows.map((r) => [String(r._id), r]));
+  const rows = users.map((u) => {
+    const sub = u.verificationSubscription || {};
+    const plan = planOf(sub.plan);
+    const live = sub.active === true && badgeEndsAt(sub) > now;
+    const status = !live ? 'ended' : isInGrace(sub, now) ? 'payment_due' : sub.autoRenew ? 'renewing' : 'ending';
+    const p = paidBy.get(String(u._id));
+    return {
+      id: u._id, name: fullName(u), email: u.email, role: u.role,
+      plan: plan.id, planLabel: plan.label, price: plan.price,
+      autoRenew: sub.autoRenew === true, status,
+      since: sub.subscribedAt || null, endsAt: sub.expiresAt || null, lastPaidAt: sub.lastRenewalAt || null,
+      totalPaid: round6(p?.total || 0), payments: p?.payments || 0
+    };
+  });
+  const live = rows.filter((r) => r.status !== 'ended');
+  const byPlan = Object.fromEntries(Object.keys(PLANS).map((k) => [k, live.filter((r) => r.plan === k).length]));
+  res.json({
+    success: true,
+    data: {
+      subscribers: rows,
+      counts: {
+        active: live.length,
+        byPlan,
+        autoRenewOn: live.filter((r) => r.autoRenew).length,
+        autoRenewOff: live.filter((r) => !r.autoRenew).length,
+        paymentDue: live.filter((r) => r.status === 'payment_due').length,
+        renewingIn7Days: live.filter((r) => r.status === 'renewing' && new Date(r.endsAt) <= new Date(now.getTime() + 7 * 864e5)).length
+      },
+      revenue: { allTime: round6(revenue[0]?.all || 0), thisMonth: round6(revenue[0]?.month || 0), renewals: revenue[0]?.renewals || 0 },
+      plans: Object.values(PLANS).map((p) => ({ id: p.id, label: p.label, price: p.price, savePercent: p.savePercent }))
+    }
+  });
 }));
 
 // Who an email belongs to, and their badge right now (before granting).

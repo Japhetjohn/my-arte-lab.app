@@ -18,6 +18,35 @@ function sendFailure(res, error, message) {
 const mongoose = require('mongoose');
 const { protect, optionalAuth } = require('../middleware/auth');
 const Project = require('../models/Project');
+const { isUserVerified } = require('../utils/verificationHelper');
+
+const CLIENT_FIELDS = 'firstName lastName avatar name verificationSubscription';
+const HIRED = ['awaiting_payment', 'in_progress', 'delivered', 'completed', 'booked'];
+
+/**
+ * What creators see about the client on an opportunity: the verified badge, how many opportunities
+ * they've posted and how many of those they hired someone for. (Never the client's private details.)
+ */
+async function withClientCredibility(projects) {
+  const list = projects.map((p) => (typeof p.toJSON === 'function' ? p.toJSON() : p));
+  const ids = [...new Set(list.map((p) => String(p.clientId?._id || p.clientId || '')).filter((id) => mongoose.Types.ObjectId.isValid(id)))];
+  const stats = ids.length
+    ? await Project.aggregate([
+      { $match: { clientId: { $in: ids.map((id) => new mongoose.Types.ObjectId(id)) } } },
+      { $group: { _id: '$clientId', posted: { $sum: 1 }, hired: { $sum: { $cond: [{ $in: ['$status', HIRED] }, 1, 0] } } } }
+    ])
+    : [];
+  const byClient = new Map(stats.map((r) => [String(r._id), { posted: r.posted, hired: r.hired }]));
+  for (const p of list) {
+    const c = p.clientId;
+    if (!c || typeof c !== 'object') continue;
+    c.isVerified = isUserVerified({ _id: c._id, verificationSubscription: c.verificationSubscription });
+    delete c.verificationSubscription;
+    delete c.email;
+    c.stats = byClient.get(String(c._id)) || { posted: 0, hired: 0 };
+  }
+  return list;
+}
 const Application = require('../models/Application');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
@@ -48,17 +77,88 @@ router.get('/', optionalAuth, async (req, res) => {
     }
 
     const projects = await Project.find(query)
-      .populate('clientId', 'firstName lastName avatar name')
+      .populate('clientId', CLIENT_FIELDS)
       .sort({ createdAt: -1 })
       .limit(100);
 
     res.json({
       success: true,
-      data: { projects }
+      data: { projects: await withClientCredibility(projects) }
     });
   } catch (error) {
     console.error('Error fetching projects:', error);
     sendFailure(res, error, 'Failed to fetch projects');
+  }
+});
+
+// A client's public profile, for creators deciding whether to trust them: who they are, the badge,
+// how they hire and pay on MyArteLab, and their open opportunities. No contact details or amounts.
+router.get('/client/:clientId', optionalAuth, async (req, res) => {
+  try {
+    const { clientId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(clientId)) return res.status(404).json({ success: false, message: 'Client not found' });
+    const User = require('../models/User');
+    const Booking = require('../models/Booking');
+    const client = await User.findOne({ _id: clientId, isActive: { $ne: false } })
+      .select('firstName lastName name avatar bio location countryCode createdAt lastActive isEmailVerified role verificationSubscription')
+      .lean();
+    if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
+    const id = client._id;
+    const [projectStats, bookingStats, open] = await Promise.all([
+      Project.aggregate([
+        { $match: { clientId: id } },
+        { $group: {
+          _id: null,
+          posted: { $sum: 1 },
+          hired: { $sum: { $cond: [{ $in: ['$status', HIRED] }, 1, 0] } },
+          completed: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+          paid: { $sum: { $cond: [{ $in: ['$paymentStatus', ['paid', 'released']] }, 1, 0] } }
+        } }
+      ]),
+      Booking.aggregate([
+        { $match: { client: id } },
+        { $group: {
+          _id: null,
+          paid: { $sum: { $cond: [{ $in: ['$paymentStatus', ['paid', 'released']] }, 1, 0] } },
+          completed: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+          disputes: { $sum: { $cond: [{ $or: [{ $eq: ['$status', 'disputed'] }, { $gt: ['$disputedAt', null] }] }, 1, 0] } }
+        } }
+      ]),
+      Project.find({ clientId: id, status: 'open' }).sort({ createdAt: -1 }).limit(20)
+        .select('title category budget timeline deadline createdAt applicationsCount').lean()
+    ]);
+    const p = projectStats[0] || {};
+    const b = bookingStats[0] || {};
+    res.json({
+      success: true,
+      data: {
+        client: {
+          id,
+          name: client.name || `${client.firstName || ''} ${client.lastName || ''}`.trim(),
+          firstName: client.firstName,
+          lastName: client.lastName,
+          avatar: client.avatar,
+          bio: client.bio || '',
+          location: [client.location?.city, client.location?.country].filter(Boolean).join(', '),
+          memberSince: client.createdAt,
+          lastActive: client.lastActive || null,
+          emailConfirmed: !!client.isEmailVerified,
+          isVerified: isUserVerified(client),
+          isCreator: client.role === 'creator'
+        },
+        stats: {
+          posted: p.posted || 0,
+          hired: p.hired || 0,
+          completed: (p.completed || 0) + (b.completed || 0),
+          paymentsMade: (p.paid || 0) + (b.paid || 0),
+          disputes: b.disputes || 0
+        },
+        openOpportunities: open
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching client profile:', error);
+    sendFailure(res, error, 'Failed to fetch client');
   }
 });
 
@@ -225,7 +325,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
     }
 
     const project = await Project.findById(req.params.id)
-      .populate('clientId', 'firstName lastName avatar')
+      .populate('clientId', CLIENT_FIELDS)
       .populate('selectedCreatorId', 'firstName lastName avatar category');
 
     if (!project) {
@@ -255,10 +355,11 @@ router.get('/:id', optionalAuth, async (req, res) => {
       delete plain.messages;
     }
 
+    const [withClient] = await withClientCredibility([plain]);
     res.json({
       success: true,
       data: {
-        project: plain,
+        project: withClient,
         hasApplied
       }
     });

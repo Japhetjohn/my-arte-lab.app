@@ -2158,3 +2158,55 @@ describe('Arrivals from your own wallet are never a deposit', () => {
     assert.equal(await Transaction.countDocuments({ user: u._id, type: 'deposit' }), 0);
   });
 });
+
+describe('Clients: verified badge and a profile creators can trust', () => {
+  const bcryptjs = require('bcryptjs');
+  const projApp = () => { const a = express(); a.use(express.json()); a.use('/api/projects', require(path.join(SRC, 'routes/projects'))); return a; };
+  const mkProject = (clientId, status, extra = {}) => Project.collection.insertOne({
+    title: `Job ${status}`, description: 'A job', category: 'photography', clientId, status, visibility: 'public',
+    budget: { min: 10, max: 20, currency: 'USDC' }, createdAt: new Date(), updatedAt: new Date(), ...extra
+  });
+
+  it('a client can buy the badge; opportunities and the client profile show it with their record, never their email', async () => {
+    settlementService.fixedNetworkFeeForTests = 0.1;
+    const client = await makeUser({ role: 'client', balance: 2 });
+    await verificationService.subscribe(client._id);
+    await mkProject(client._id, 'open');
+    await mkProject(client._id, 'completed', { paymentStatus: 'released' });
+    await mkProject(client._id, 'cancelled');
+
+    const list = await request(projApp()).get('/api/projects');
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    const mine = list.body.data.projects.find((p) => String(p.clientId?._id) === String(client._id));
+    assert.equal(mine.clientId.isVerified, true);
+    assert.deepEqual(mine.clientId.stats, { posted: 3, hired: 1 });
+    assert.equal(mine.clientId.email, undefined);
+    assert.equal(mine.clientId.verificationSubscription, undefined);
+
+    const prof = await request(projApp()).get(`/api/projects/client/${client._id}`);
+    assert.equal(prof.status, 200, JSON.stringify(prof.body));
+    const d = prof.body.data;
+    assert.equal(d.client.isVerified, true);
+    assert.equal(d.client.email, undefined);
+    assert.deepEqual(d.stats, { posted: 3, hired: 1, completed: 1, paymentsMade: 1, disputes: 0 });
+    assert.equal(d.openOpportunities.length, 1);
+    assert.equal((await request(projApp()).get('/api/projects/client/000000000000000000000000')).status, 404);
+  });
+
+  it('admin sees paid subscribers with plan, auto-renew, status and revenue', async () => {
+    process.env.DASHBOARD_ADMIN_EMAILS = 'subs-owner@example.test';
+    const app = express(); app.use(express.json()); app.use('/api/analystics', require(path.join(SRC, 'routes/dashboardRoutes')));
+    await makeAdmin('subs-owner@example.test', 'pass-phrase-123', bcryptjs);
+    const token = (await request(app).post('/api/analystics/login').send({ email: 'subs-owner@example.test', password: 'pass-phrase-123' })).body.data.token;
+    const u = await makeUser({ role: 'creator', balance: 12 });
+    await verificationService.subscribe(u._id, { plan: 'yearly' });
+    await verificationService.setAutoRenew(u._id, false);
+    const res = await request(app).get('/api/analystics/badges/subscribers').set('Authorization', `Bearer ${token}`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const row = res.body.data.subscribers.find((r) => String(r.id) === String(u._id));
+    assert.deepEqual([row.plan, row.price, row.autoRenew, row.status, row.totalPaid], ['yearly', 10, false, 'ending', 10]);
+    assert.ok(res.body.data.counts.byPlan.yearly >= 1);
+    assert.ok(res.body.data.revenue.allTime >= 10);
+    delete process.env.DASHBOARD_ADMIN_EMAILS;
+  });
+});

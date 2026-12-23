@@ -217,6 +217,7 @@ export function ActionScreen({
   footer,
   busy = false,
   center = false,
+  wide = false,
   testId,
 }: {
   open: boolean;
@@ -226,6 +227,8 @@ export function ActionScreen({
   footer?: React.ReactNode;
   busy?: boolean;
   center?: boolean;
+  /** Desktop only: a wider popup for side-by-side content (e.g. plans). Phones are full screen anyway. */
+  wide?: boolean;
   testId?: string;
 }) {
   const isMobile = useIsMobile();
@@ -242,7 +245,9 @@ export function ActionScreen({
           'flex flex-col gap-0 border-0 bg-white dark:bg-black focus:outline-none',
           isMobile
             ? 'top-0 left-0 translate-x-0 translate-y-0 w-full max-w-none sm:max-w-none h-[100dvh] rounded-none p-0 shadow-none bg-gray-50 dark:bg-black data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100'
-            : 'sm:max-w-[440px] max-h-[85vh] rounded-[24px] p-6 pb-0'
+            : wide
+              ? 'sm:max-w-[960px] w-[calc(100vw-48px)] max-h-[90vh] rounded-[28px] p-8 pb-0'
+              : 'sm:max-w-[440px] max-h-[85vh] rounded-[24px] p-6 pb-0'
         )}
       >
         <DialogTitle className="sr-only">{title || 'Done'}</DialogTitle>
@@ -285,7 +290,14 @@ export function ActionScreen({
           {children}
         </div>
         {footer ? (
-          <div className={cn('shrink-0 flex flex-col gap-2', isMobile ? 'px-5 pt-2 pb-[max(20px,env(safe-area-inset-bottom))]' : 'pt-2 pb-6')}>{footer}</div>
+          <div
+            className={cn(
+              'shrink-0 flex flex-col gap-2',
+              isMobile ? 'px-5 pt-2 pb-[max(20px,env(safe-area-inset-bottom))]' : wide ? 'pt-4 pb-8 items-center [&>*]:w-full [&>*]:max-w-[360px]' : 'pt-2 pb-6'
+            )}
+          >
+            {footer}
+          </div>
         ) : (
           <div className={cn('shrink-0', isMobile ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-6')} />
         )}

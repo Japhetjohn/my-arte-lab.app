@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNetworkFee, formatFee } from '@/lib/networkFee';
 import { CardListSkeleton } from '@/components/ui/skeletons';
 import { useAuth, api } from '@/contexts/AuthContext';
@@ -19,6 +19,8 @@ import {
   categoryCounts,
   clientIdOf,
   clientName,
+  clientTrackRecord,
+  clientVerified,
   deadlineInfo,
   filterOpportunities,
   proposalCount,
@@ -230,6 +232,18 @@ export function Projects() {
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
   }, [searchQuery, selectedCategory, effectiveSort]);
 
+  // /projects/:id (e.g. from a client's profile) opens that opportunity once the list has it.
+  const linkedId = useMemo(() => window.location.pathname.match(/^\/(?:projects|opportunities)\/([a-f0-9]{24})/i)?.[1] || '', []);
+  const openedLinkRef = useRef(false);
+  useEffect(() => {
+    if (!linkedId || openedLinkRef.current) return;
+    const hit = exploreProjects.find((p) => p._id === linkedId) || myProjects.find((p) => p._id === linkedId);
+    if (!hit) return;
+    openedLinkRef.current = true;
+    setDetailsProject(hit);
+    window.history.replaceState(window.history.state, '', `/projects${window.location.search}`);
+  }, [linkedId, exploreProjects, myProjects]);
+
   const clearFilters = () => {
     setSearchQuery('');
     setSelectedCategory('');
@@ -429,7 +443,12 @@ export function Projects() {
           tone={tone}
           statusLabel={label}
           title={project.title}
-          person={clientName(project)}
+          person={
+            <span className="inline-flex items-baseline gap-1 min-w-0">
+              <span className="truncate">{clientName(project)}</span>
+              {clientVerified(project) && <VerifiedBadge size="sm" showTooltip={false} />}
+            </span>
+          }
           photo={project.clientId?.avatar ? getAvatarUrl(project.clientId.avatar) : undefined}
           photoName={clientName(project)}
           facts={factsFor(project)}
@@ -804,7 +823,19 @@ export function Projects() {
             <h2 className="mt-1 text-[22px] leading-snug font-semibold text-[#111827] dark:text-[#e7e9ea] break-words">{d.title}</h2>
             <div className="mt-4 flex items-center gap-3 min-w-0">
               <Avatar src={typeof d.clientId === 'object' && d.clientId?.avatar ? getAvatarUrl(d.clientId.avatar) : undefined} name={clientName(d)} size={40} />
-              <span className="text-[15px] text-[#111827] dark:text-[#e7e9ea] truncate">{clientName(d)}</span>
+              <span className="min-w-0">
+                <span className="flex items-baseline gap-1 min-w-0">
+                  {clientIdOf(d) ? (
+                    <a href={`/client/${clientIdOf(d)}`} className="text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea] truncate hover:underline" data-testid="client-link">{clientName(d)}</a>
+                  ) : (
+                    <span className="text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea] truncate">{clientName(d)}</span>
+                  )}
+                  {clientVerified(d) && <VerifiedBadge size="sm" showTooltip={false} />}
+                </span>
+                {clientTrackRecord(d) && (
+                  <span className="block text-[13px] text-gray-500 dark:text-[#71767b]" data-testid="client-record">{clientTrackRecord(d)}</span>
+                )}
+              </span>
             </div>
             <p className="mt-5 text-[15px] leading-relaxed whitespace-pre-line text-[#111827] dark:text-[#e7e9ea]">{d.description}</p>
             <div className="mt-5">

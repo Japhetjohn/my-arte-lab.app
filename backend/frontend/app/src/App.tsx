@@ -20,6 +20,7 @@ import { Notifications } from '@/pages/Notifications';
 import { Settings } from '@/pages/Settings';
 import { Support } from '@/pages/Support';
 import { CreatorProfile } from '@/pages/CreatorProfile';
+import { ClientProfile } from '@/pages/ClientProfile';
 import { PostDetail } from '@/pages/PostDetail';
 import { Creators } from '@/pages/Creators';
 import { Projects } from '@/pages/Projects';
@@ -235,6 +236,7 @@ function AppContent() {
     publicBrowsingRoutes.includes(normalizedPath) ||
     normalizedPath.startsWith('/creator/') ||
     normalizedPath.startsWith('/creators/') ||
+    normalizedPath.startsWith('/client/') ||
     normalizedPath.startsWith('/post/') ||
     normalizedPath.startsWith('/posts/') ||
     normalizedPath.startsWith('/projects/') ||
@@ -250,7 +252,7 @@ function AppContent() {
   // Desktop pages that draw the menu in their left column (no menu button needed there).
   const hasDesktopSidebar = (p: string) =>
     ['/', '/home', '/creators', '/projects', '/opportunities', '/bookings', '/wallet', '/messages', '/notifications', '/settings', '/profile', '/support'].includes(p) ||
-    /^\/(creators?|posts?|bookings?|support)\/./.test(p);
+    /^\/(creators?|clients?|posts?|bookings?|support)\/./.test(p);
 
   const renderPage = () => {
     if (!isOnline) {
@@ -263,6 +265,12 @@ function AppContent() {
           onAction={() => window.location.reload()}
         />
       );
+    }
+
+    // A client's profile (what creators see before taking on their work)
+    const clientMatch = normalizedPath.match(/^\/client\/([a-f0-9]{24})$/i);
+    if (clientMatch) {
+      return <ClientProfile clientId={clientMatch[1]} />;
     }
 
     // Check if it's a creator profile page
