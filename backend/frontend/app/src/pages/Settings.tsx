@@ -37,7 +37,7 @@ import { AppSidebar } from '@/components/layout/Rail';
 import { PushSettingRow } from '@/components/shared/PushNotifications';
 import { verificationService } from '@/lib/verificationApi';
 import { BadgePlanPicker } from '@/components/shared/BadgePlans';
-import { badgePlan, type BadgePlanId } from '@/lib/badgePlans';
+import { badgePlan, fmtPlanPrice, type BadgePlanId } from '@/lib/badgePlans';
 import { CalendarSync } from 'lucide-react';
 import { ActionScreen, ErrorLine, MenuRow, ResultView } from '@/components/booking/BookingScreen';
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/booking/bookingStyles';
@@ -105,6 +105,10 @@ export function Settings() {
   const [isBadgeOpen, setIsBadgeOpen] = useState(false);
   const [isPlanOpen, setIsPlanOpen] = useState(false);
   const [planChoice, setPlanChoice] = useState<BadgePlanId>('monthly');
+  const [isVerifyOpen, setIsVerifyOpen] = useState(false);
+  const [verifyPlan, setVerifyPlan] = useState<BadgePlanId>('monthly');
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState('');
   const [isRenewSaving, setIsRenewSaving] = useState(false);
   const [badgeError, setBadgeError] = useState('');
   const [result, setResult] = useState<{ title: string; line?: string } | null>(null);
@@ -358,6 +362,38 @@ export function Settings() {
       ? 'Verified'
       : 'Not verified';
 
+  // /settings?verify=1 (emails, old profile links) opens Get verified.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('verify') !== '1') return;
+    params.delete('verify');
+    const qs = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    if (!isVerifiedUser && !isFounderUser) setIsVerifyOpen(true);
+  }, [isVerifiedUser, isFounderUser]);
+
+  const handleVerify = async () => {
+    if (!currentUser || isVerifying) return;
+    setIsVerifying(true);
+    setVerifyError('');
+    try {
+      const res = await verificationService.subscribe(verifyPlan);
+      const now = new Date().toISOString();
+      updateUser?.({
+        ...currentUser,
+        isVerified: true,
+        verificationSubscription: { active: true, subscribedAt: now, lastRenewalAt: now, expiresAt: res.expiresAt, autoRenew: true, plan: res.plan },
+      });
+      setIsVerifyOpen(false);
+      setResult({ title: "You're verified", line: `Renews every ${badgePlan(res.plan).label}. Turn off auto-renew any time here.` });
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string; error?: string } } })?.response?.data;
+      setVerifyError(message?.error || message?.message || "We couldn't verify you right now.");
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
   const handlePlan = async () => {
     if (!currentUser || isRenewSaving) return;
     setIsRenewSaving(true);
@@ -466,8 +502,8 @@ export function Settings() {
                 icon={Verify}
                 label="Verification"
                 value={isVerifiedUser ? verificationValue : <span className="text-[#9747FF]">Get verified</span>}
-                {...(!isVerifiedUser && currentUser?.id
-                  ? { href: `/creator/${currentUser.id}?verify=1` }
+                {...(!isVerifiedUser
+                  ? { onClick: () => { setVerifyError(''); setIsVerifyOpen(true); } }
                   : hasMonthlyBadge
                     ? { onClick: () => { setBadgeError(''); setIsBadgeOpen(true); } }
                     : { chevron: false })}
@@ -744,7 +780,7 @@ export function Settings() {
         {paymentDue && (
           <div className="mb-3 rounded-[16px] bg-red-50 dark:bg-red-500/10 p-4" data-testid="badge-payment-due">
             <p className="text-[15px] font-semibold text-red-600">Your payment didn't go through</p>
-            <p className="mt-1 text-[14px] text-red-600/90">Add {currentPlan.price} USDC to your wallet to keep your badge.</p>
+            <p className="mt-1 text-[14px] text-red-600/90">Add {fmtPlanPrice(currentPlan.price)} USDC to your wallet to keep your badge.</p>
             <a href="/wallet" className="mt-3 inline-flex h-9 px-4 rounded-full bg-[#9747FF] text-white text-[14px] font-semibold items-center">Add funds</a>
           </div>
         )}
@@ -761,7 +797,7 @@ export function Settings() {
           <MenuRow
             icon={Crown1}
             label="Plan"
-            value={`${currentPlan.label} · ${currentPlan.price} USDC`}
+            value={`${currentPlan.label} · ${fmtPlanPrice(currentPlan.price)} USDC`}
             onClick={() => { setBadgeError(''); setPlanChoice(currentPlan.id); setIsPlanOpen(true); }}
             testId="badge-plan"
           />
@@ -770,6 +806,26 @@ export function Settings() {
         <p className="mt-4 text-[13px] text-gray-500 dark:text-[#71767b]">
           {autoRenewOn ? 'Paid from your wallet on the renewal date.' : 'Your badge stays on until the end date.'}
         </p>
+      </ActionScreen>
+
+      {/* Get verified: pick a plan and pay from the wallet */}
+      <ActionScreen
+        open={isVerifyOpen}
+        onClose={() => { setIsVerifyOpen(false); setVerifyError(''); }}
+        title="Get verified"
+        busy={isVerifying}
+        testId="verify-screen"
+        footer={
+          <button type="button" onClick={handleVerify} disabled={isVerifying} className={PRIMARY_BUTTON} data-testid="confirm-verify">
+            {isVerifying ? <Spinner size="sm" variant="white" /> : `Pay ${fmtPlanPrice(badgePlan(verifyPlan).price)} USDC`}
+          </button>
+        }
+      >
+        <p className="mb-5 text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b]">
+          A purple badge on your profile and more visibility. Paid from your wallet, renews automatically.
+        </p>
+        <BadgePlanPicker value={verifyPlan} onChange={setVerifyPlan} disabled={isVerifying} />
+        {verifyError && <ErrorLine>{verifyError}</ErrorLine>}
       </ActionScreen>
 
       {/* Plan for the next renewal (nothing is charged now) */}

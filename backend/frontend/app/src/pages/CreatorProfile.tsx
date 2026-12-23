@@ -7,16 +7,13 @@ import { api, useAuth } from '@/contexts/AuthContext';
 import { socialService } from '@/lib/api';
 import { SocialFeedCard, type FeedPost } from '@/components/social/SocialFeedCard';
 import { isSameAccount } from '@/lib/ownership';
-import { Archive, ArchiveTick, Camera, Location, Messages2, Share, Star1, Verify } from 'iconsax-reactjs';
+import { Archive, ArchiveTick, Camera, Location, Messages2, Share, Star1 } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/sonner';
 import type { Creator } from '@/types';
 import { Input } from '@/components/ui/input';
 import { getAvatarUrl } from '@/lib/imageUrl';
 import { cn, getCreatorProfileUrl } from '@/lib/utils';
-import { verificationService } from '@/lib/verificationApi';
-import { BadgePlanPicker } from '@/components/shared/BadgePlans';
-import { badgePlan, type BadgePlanId } from '@/lib/badgePlans';
 import { useSEO } from '@/hooks/useSEO';
 import { AppSidebar } from '@/components/layout/Rail';
 import { ActionScreen, ErrorLine, ResultView } from '@/components/booking/BookingScreen';
@@ -85,8 +82,6 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [showVerify, setShowVerify] = useState(false);
-  const [verifyPlan, setVerifyPlan] = useState<BadgePlanId>('monthly');
   const [isBusy, setIsBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [result, setResult] = useState<{ title: string; line?: string } | null>(null);
@@ -114,15 +109,11 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
   // The API computes isVerified with the authoritative rule (founders, active subscriptions, expiry).
   const isVerifiedLive = !!creator && (!!creator.isVerified || !!(creator as any).isFounder);
 
-  // Deep link from Settings ("Get verified"): /creator/:id?verify=1 opens the verify screen for the owner.
+  // Old links (emails) to /creator/:id?verify=1: getting verified lives in Settings now.
   useEffect(() => {
-    if (isLoading || !creator || !isOwner || isVerifiedLive) return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('verify') !== '1') return;
-    setShowVerify(true);
-    params.delete('verify');
-    const qs = params.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    if (isLoading || !creator || !isOwner) return;
+    if (new URLSearchParams(window.location.search).get('verify') !== '1') return;
+    window.location.replace(isVerifiedLive ? '/settings' : '/settings?verify=1');
   }, [isLoading, creator, isOwner, isVerifiedLive]);
 
   const fetchCreatorPosts = useCallback(async (targetId: string) => {
@@ -298,36 +289,6 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
     }
   };
 
-  const handleVerify = async () => {
-    setIsBusy(true);
-    setFormError('');
-    try {
-      const res = await verificationService.subscribe(verifyPlan);
-      setCreator((prev) =>
-        prev
-          ? {
-              ...prev,
-              isVerified: true,
-              verificationSubscription: {
-                active: true,
-                subscribedAt: new Date().toISOString(),
-                expiresAt: res.expiresAt,
-                lastRenewalAt: new Date().toISOString(),
-                autoRenew: true,
-                plan: res.plan,
-              },
-            }
-          : prev
-      );
-      setShowVerify(false);
-      setResult({ title: "You're verified", line: `Renews every ${badgePlan(res.plan).label}. Turn off auto-renew any time in Settings.` });
-    } catch (error: any) {
-      setFormError(errorText(error, "We couldn't verify you right now."));
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
   if (notFound) {
     return (
       <EmptyState
@@ -453,11 +414,6 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
             {/* Actions */}
             {isOwner ? (
               <div className="mt-6 w-full flex flex-col gap-2">
-                {!isVerifiedLive && creator.role === 'creator' && (
-                  <button type="button" onClick={() => setShowVerify(true)} className={PRIMARY_BUTTON} data-testid="get-verified">
-                    Get verified
-                  </button>
-                )}
                 <button type="button" onClick={openEdit} className={SECONDARY_BUTTON} data-testid="edit-profile">
                   Edit profile
                 </button>
@@ -586,38 +542,6 @@ export function CreatorProfile({ creatorId, isOwnProfile: propIsOwnProfile }: Cr
               className="h-[44px] text-[16px]"
             />
           </label>
-        </div>
-        {formError && <ErrorLine>{formError}</ErrorLine>}
-      </ActionScreen>
-
-      {/* Verification */}
-      <ActionScreen
-        open={showVerify}
-        onClose={() => {
-          setShowVerify(false);
-          setFormError('');
-        }}
-        title=""
-        center
-        busy={isBusy}
-        testId="verify-screen"
-        footer={
-          <button type="button" onClick={handleVerify} disabled={isBusy} className={PRIMARY_BUTTON} data-testid="confirm-verify">
-            {isBusy ? <Spinner size="sm" variant="white" /> : `Pay ${badgePlan(verifyPlan).price} USDC`}
-          </button>
-        }
-      >
-        <div className="flex flex-col items-center text-center">
-          <span className="w-[88px] h-[88px] rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center">
-            <Verify size={40} color="currentColor" variant="Bold" />
-          </span>
-          <p className="mt-6 text-[24px] font-bold text-[#111827] dark:text-[#e7e9ea]">Get verified</p>
-          <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-gray-500 dark:text-[#71767b]">
-            A purple badge on your profile and more visibility. Paid from your wallet, renews automatically.
-          </p>
-        </div>
-        <div className="mt-6">
-          <BadgePlanPicker value={verifyPlan} onChange={setVerifyPlan} disabled={isBusy} />
         </div>
         {formError && <ErrorLine>{formError}</ErrorLine>}
       </ActionScreen>

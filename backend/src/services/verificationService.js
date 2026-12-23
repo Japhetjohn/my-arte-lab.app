@@ -315,7 +315,7 @@ class VerificationService {
       // eslint-disable-next-line no-await-in-loop
       await tell(user, 'Your verified badge has ended', 'Resubscribe to get it back.', {
         subject: 'Your verified badge has ended',
-        html: emailTemplates.badgeEnded({ firstName: user.firstName, resubscribeUrl: `/creator/${user._id}?verify=1` })
+        html: emailTemplates.badgeEnded({ firstName: user.firstName, resubscribeUrl: "/settings?verify=1" })
       });
     }
 

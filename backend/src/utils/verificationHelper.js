@@ -146,7 +146,7 @@ function addMonthsOnDay(from, n, day) {
 const MONTHLY_PRICE = 1;
 const PLANS = {
   monthly: { id: 'monthly', months: 1, price: 1, label: '1 month' },
-  half_year: { id: 'half_year', months: 6, price: 5, label: '6 months' },
+  half_year: { id: 'half_year', months: 6, price: 5.5, label: '6 months' },
   yearly: { id: 'yearly', months: 12, price: 10, label: '1 year' }
 };
 for (const p of Object.values(PLANS)) {

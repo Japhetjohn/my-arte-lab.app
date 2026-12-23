@@ -2026,8 +2026,8 @@ describe('Verified badge plans, auto-renew and grace', () => {
   const setBadge = (id, s) => User.updateOne({ _id: id }, { $set: { isVerified: true, verificationSubscription: { active: true, source: 'paid', plan: 'monthly', ...s } } });
   const subjects = (re) => sent.filter((m) => re.test(m.subject)).length;
 
-  it('plans: 1 month 1 USDC, 6 months 5 USDC (save 17%), 1 year 10 USDC (save 17%), charged exactly', async () => {
-    assert.deepEqual(Object.values(PLANS).map((p) => [p.months, p.price, p.savePercent]), [[1, 1, 0], [6, 5, 17], [12, 10, 17]]);
+  it('plans: 1 month 1 USDC, 6 months 5.5 USDC (save 8%), 1 year 10 USDC (save 17%), charged exactly', async () => {
+    assert.deepEqual(Object.values(PLANS).map((p) => [p.months, p.price, p.savePercent]), [[1, 1, 0], [6, 5.5, 8], [12, 10, 17]]);
     const u = await makeUser({ role: 'creator', balance: 12 });
     const r = await verificationService.subscribe(u._id, { plan: 'yearly' });
     assert.equal((await wallet(u._id)).balance, 2);
@@ -2043,9 +2043,9 @@ describe('Verified badge plans, auto-renew and grace', () => {
     await assert.rejects(verificationService.subscribe(u._id, { plan: 'weekly' }), /Choose a plan/);
     assert.equal((await wallet(u._id)).balance, 2);
     // Not enough for 6 months.
-    const poor = await makeUser({ role: 'creator', balance: 4 });
+    const poor = await makeUser({ role: 'creator', balance: 5.4 });
     await assert.rejects(verificationService.subscribe(poor._id, { plan: 'half_year' }), /Add funds to continue/);
-    assert.equal((await wallet(poor._id)).balance, 4);
+    assert.equal((await wallet(poor._id)).balance, 5.4);
   });
 
   it('cancel = auto-renew off: badge ends on its end date (no grace), never early; can be turned back on', async () => {
@@ -2066,7 +2066,7 @@ describe('Verified badge plans, auto-renew and grace', () => {
   });
 
   it('renews once on the same day of the month with the chosen plan, and emails a receipt', async () => {
-    const u = await makeUser({ role: 'creator', balance: 6 });
+    const u = await makeUser({ role: 'creator', balance: 6.5 });
     const ends = new Date(Date.now() + 3 * 3600 * 1000);
     await setBadge(u._id, { expiresAt: ends, autoRenew: true, plan: 'half_year', renewDay: ends.getUTCDate() });
     await Promise.all([verificationService.processAutoRenewals(), verificationService.processAutoRenewals()]);

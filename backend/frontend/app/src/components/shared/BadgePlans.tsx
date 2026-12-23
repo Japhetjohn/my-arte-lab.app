@@ -1,19 +1,19 @@
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { BADGE_PLANS, type BadgePlanId } from '@/lib/badgePlans';
+import { BADGE_PLANS, fmtPlanPrice, type BadgePlanId } from '@/lib/badgePlans';
 
 const PER = { monthly: '/ month', half_year: '/ 6 months', yearly: '/ year' } as const;
+const RENEWS = { monthly: 'Renews every month', half_year: 'Renews every 6 months', yearly: 'Renews every year' } as const;
 
 /**
- * Pick a plan: one card each. Plan name and saving on top, the price large, what it works out to per
- * month underneath, and a purple check on the chosen card.
+ * Pick a plan: one card each. Plan name and saving on top, the price large, how often it renews
+ * underneath, and a purple check on the chosen card.
  */
 export function BadgePlanPicker({ value, onChange, disabled }: { value: BadgePlanId; onChange: (id: BadgePlanId) => void; disabled?: boolean }) {
   return (
     <div role="radiogroup" aria-label="Plan" className="flex flex-col gap-3" data-testid="badge-plans">
       {BADGE_PLANS.map((p) => {
         const on = p.id === value;
-        const perMonth = Math.round((p.price / p.months) * 100) / 100;
         return (
           <button
             key={p.id}
@@ -37,11 +37,11 @@ export function BadgePlanPicker({ value, onChange, disabled }: { value: BadgePla
               )}
             </span>
             <span className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-[34px] leading-none font-semibold tracking-tight tabular-nums text-[#111827] dark:text-[#e7e9ea]">{p.price}</span>
+              <span className="text-[34px] leading-none font-semibold tracking-tight tabular-nums text-[#111827] dark:text-[#e7e9ea]">{fmtPlanPrice(p.price)}</span>
               <span className="text-[15px] font-medium text-[#111827] dark:text-[#e7e9ea]">USDC {PER[p.id]}</span>
             </span>
             <span className="mt-2 block pr-12 text-[14px] text-gray-500 dark:text-[#71767b]">
-              {p.months > 1 ? `${perMonth} USDC a month` : 'Pay month to month'}
+              {RENEWS[p.id]}
             </span>
             <span
               aria-hidden="true"

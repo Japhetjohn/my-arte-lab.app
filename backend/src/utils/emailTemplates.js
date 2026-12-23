@@ -251,7 +251,7 @@ const emailTemplates = {
     preheader: 'Your verified badge has ended. Resubscribe to get it back.',
     heading: 'Your verified badge has ended',
     lines: [hi(firstName), 'Your verified badge is no longer showing on your profile. Resubscribe to get it back.'],
-    rows: [['1 month', '1 USDC'], ['6 months', '5 USDC'], ['1 year', '10 USDC']],
+    rows: [['1 month', '1 USDC'], ['6 months', '5.5 USDC'], ['1 year', '10 USDC']],
     button: { text: 'Resubscribe', href: resubscribeUrl || '/settings' }
   }),
 
