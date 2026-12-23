@@ -309,7 +309,22 @@ class SettlementService {
     } finally {
       await session.endSession();
     }
-    if (credited) console.log(`[Settlement] ${s.key}: creator credited ${s.creatorAmount} USDC`);
+    if (credited) {
+      console.log(`[Settlement] ${s.key}: creator credited ${s.creatorAmount} USDC`);
+      try {
+        let title = '';
+        if (s.kind === 'booking') title = (await require('../models/Booking').findById(s.ref).select('serviceTitle').lean())?.serviceTitle || '';
+        await require('./notificationService').createNotification({
+          recipient: s.creator,
+          type: 'payment_received',
+          title: 'Payment received',
+          message: `${s.creatorAmount} USDC${title ? ` for "${title}"` : ''} is in your wallet.`,
+          link: '/wallet'
+        });
+      } catch (err) {
+        console.warn(`[Settlement] ${s.key}: credit notice not sent:`, err.message);
+      }
+    }
     return credited;
   }
 
@@ -320,10 +335,9 @@ class SettlementService {
     return round6Down(rows.reduce((sum, r) => sum + (r.creatorAmount || 0), 0));
   }
 
-  /** Message for a withdrawal blocked because released payments are still on their way. */
-  async arrivingNote(userId) {
-    const arriving = await this.arrivingFor(userId).catch(() => 0);
-    return arriving > 0 ? `${arriving} USDC from a released payment is still arriving in your wallet. Try again in a few minutes. ` : '';
+  /** Kept for callers; money not yet credited is never shown as arriving. */
+  async arrivingNote() {
+    return '';
   }
 
   /** Picks up settlements that are due (new, refused earlier, or waiting on the fee) and stale claims. */

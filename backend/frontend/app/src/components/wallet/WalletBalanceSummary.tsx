@@ -168,7 +168,7 @@ export function WalletBalanceSummary({
               <p className="mt-1 text-[20px] leading-7 font-bold tabular-nums lg:text-[24px]">
                 {hidden ? '••••' : money(incomingEarnings)} <span className="text-[14px] font-semibold text-white/80">USDC</span>
               </p>
-              {incomingEarnings > 0 && !hidden && <p className="mt-1 text-[13px] text-white/80">Yours when the client approves</p>}
+              {incomingEarnings > 0 && !hidden && <p className="mt-1 text-[13px] text-white/80">Held for your bookings</p>}
             </div>
           )}
           {escrowBalance > 0 && (

@@ -333,7 +333,7 @@ class BookingService {
       const timestamp = Date.now().toString(36).toUpperCase();
       const random1 = Math.random().toString(36).substring(2, 10).toUpperCase();
       
-      // On its way until the on-chain transfer is sent; the settlement completes it and credits the creator.
+      // Pending until the on-chain transfer is sent; the settlement then completes it and credits the creator.
       const [earningTx] = await Transaction.create(
         [
           {
@@ -371,13 +371,14 @@ class BookingService {
 
       // Notify both parties
       await Promise.all([
+        // The creator hears about the money once it is credited (settlementService), not before.
         notificationService.createNotification({
           recipient: creator._id,
           type: 'booking_completed',
-          title: 'Funds Released',
-          message: `Funds have been released for "${booking.serviceTitle}". The project is now complete!`,
+          title: 'Work approved',
+          message: `The client approved "${booking.serviceTitle}".`,
           booking: booking._id,
-          link: `/wallet`
+          link: `/bookings/${booking._id}`
         }),
         notificationService.createNotification({
           recipient: clientId,

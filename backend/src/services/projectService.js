@@ -421,10 +421,10 @@ class ProjectService {
         notificationService.createNotification({
           recipient: creator._id,
           type: 'project_completed',
-          title: 'Project Funds Released',
-          message: `Funds have been released for project "${project.title}". The project is now complete!`,
+          title: 'Work approved',
+          message: `The client approved "${project.title}".`,
           project: project._id,
-          link: `/wallet`
+          link: `/projects`
         }),
         notificationService.createNotification({
           recipient: clientId,

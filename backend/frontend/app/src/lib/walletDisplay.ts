@@ -121,12 +121,9 @@ export function describeTransaction(tx: Transaction): TransactionView {
       // A client paid into escrow for this creator: theirs once the client approves.
       return {
         ...base, title: 'In escrow', icon: 'escrow', tone: status === 'disputed' ? 'failed' : 'escrow', sign: '', amountStyle: 'muted',
-        statusLabel: status === 'disputed' ? 'On hold for a dispute' : 'Yours when the client approves',
+        statusLabel: status === 'disputed' ? 'On hold for a dispute' : status === 'approved' ? 'Approved by the client' : 'Yours when the client approves',
       };
     case 'earning':
-      if ((tx as { settling?: boolean }).settling || isPending) {
-        return { ...base, title: 'Payment received', icon: 'in', statusLabel: 'On its way to your wallet', tone: 'pending', sign: '', amountStyle: 'muted' };
-      }
       return (
         unsettled('Pending', 'Not received', 'Payment received', 'in') || {
           ...base, title: 'Payment received', icon: 'in', statusLabel: 'Released from escrow', tone: 'success', sign: '+', amountStyle: 'credit',

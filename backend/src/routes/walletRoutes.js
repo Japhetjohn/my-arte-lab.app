@@ -49,11 +49,11 @@ router.get('/', protect, catchAsync(async (req, res) => {
   );
   // Creator side: payments held for the creator's active bookings, released on client approval.
   const activeCreatorBookings = creatorBookings.filter((b) => b.status !== 'disputed');
-  const incomingEarnings = round6(activeCreatorBookings.reduce((sum, b) => sum + (parseFloat(b.creatorAmount || b.amount) || 0), 0));
+  const heldForCreator = round6(activeCreatorBookings.reduce((sum, b) => sum + (parseFloat(b.creatorAmount || b.amount) || 0), 0));
   const disputedIncomingEarnings = round6(creatorBookings.filter((b) => b.status === 'disputed').reduce((sum, b) => sum + (parseFloat(b.creatorAmount || b.amount) || 0), 0));
-  // Released to this creator, on its way on-chain: credited to the balance only once it is sent.
-  const arrivingRows = await require('../models/Settlement').find({ creator: req.user._id, creatorCredited: false, creatorAmount: { $gt: 0 } }).select('creatorAmount').lean().catch(() => []);
-  const arrivingEarnings = round6(arrivingRows.reduce((sum, r) => sum + (Number(r.creatorAmount) || 0), 0));
+  // Approved but not yet sent on-chain: still in escrow until it is credited to the creator.
+  const uncreditedRows = await require('../models/Settlement').find({ creator: req.user._id, creatorCredited: false, creatorAmount: { $gt: 0 } }).select('creatorAmount').lean().catch(() => []);
+  const incomingEarnings = round6(heldForCreator + uncreditedRows.reduce((sum, r) => sum + (Number(r.creatorAmount) || 0), 0));
 
   // Retrieve existing Switch wallet if provisioned, or initialize once if missing
   let switchWallet = await SwitchWallet.findOne({ user: req.user._id });
@@ -143,7 +143,6 @@ router.get('/', protect, catchAsync(async (req, res) => {
         disputedEscrowBalance,
         incomingEarnings,
         disputedIncomingEarnings,
-        arrivingEarnings,
         escrowReconciled,
         providerBalance,
         balanceSource: 'ledger',
@@ -1312,45 +1311,46 @@ router.get('/transactions', protect, catchAsync(async (req, res) => {
   const totalItems = await Transaction.countDocuments({ user: req.user._id });
   let transactions = await Transaction.getUserTransactions(req.user._id, limit, skip);
 
-  // An earning is only "received" once its on-chain payout has been sent; until then it's on its way.
-  const Settlement = require('../models/Settlement');
-  const earningKeys = transactions
-    .filter((t) => t.type === 'earning' && t.booking)
-    .map((t) => `booking:${t.booking._id || t.booking}`);
-  if (earningKeys.length) {
-    const unsent = await Settlement.find({ key: { $in: earningKeys }, 'creatorTransfer.sentAt': { $exists: false } }).select('key').lean();
-    const unsentKeys = new Set(unsent.map((s) => s.key));
-    transactions = transactions.map((t) =>
-      t.type === 'earning' && t.booking && unsentKeys.has(`booking:${t.booking._id || t.booking}`)
-        ? { ...t, status: 'processing', settling: true }
-        : t
-    );
-  }
+  // An earning shows only once it is credited (its on-chain payout was sent). Until then the money is
+  // still in escrow, shown as such: never as received.
+  transactions = transactions.filter((t) => !(t.type === 'earning' && t.status !== 'completed'));
 
-  // Creators see the money a client paid into escrow for them, as soon as it's paid (newest first).
+  // Creators see the money held in escrow for them, as soon as the client pays, until it is credited.
   if (page === 1) {
     const Booking = require('../models/Booking');
-    const held = await Booking.find({ creator: req.user._id, paymentStatus: 'paid' })
-      .select('bookingId serviceTitle creatorAmount currency paidAt escrowWallet.paidAt createdAt status')
-      .sort({ createdAt: -1 })
-      .limit(20)
-      .lean();
-    if (held.length) {
-      const rows = held.map((b) => ({
-        _id: `escrow-${b._id}`,
-        id: `escrow-${b._id}`,
-        type: 'escrow_incoming',
-        amount: b.creatorAmount,
-        networkFee: 0,
-        currency: b.currency || 'USDC',
+    const Settlement = require('../models/Settlement');
+    const [held, unsent] = await Promise.all([
+      Booking.find({ creator: req.user._id, paymentStatus: 'paid' })
+        .select('bookingId serviceTitle creatorAmount currency paidAt escrowWallet.paidAt createdAt status')
+        .sort({ createdAt: -1 }).limit(20).lean(),
+      Settlement.find({ creator: req.user._id, creatorCredited: false, creatorAmount: { $gt: 0 } })
+        .select('kind ref creatorAmount createdAt').sort({ createdAt: -1 }).limit(20).lean()
+    ]);
+    const released = unsent.length
+      ? await Booking.find({ _id: { $in: unsent.filter((u) => u.kind === 'booking').map((u) => u.ref) } }).select('bookingId serviceTitle').lean()
+      : [];
+    const titleOf = new Map(released.map((b) => [String(b._id), b]));
+    const rows = [
+      ...held.map((b) => ({
+        _id: `escrow-${b._id}`, id: `escrow-${b._id}`, type: 'escrow_incoming',
+        amount: b.creatorAmount, networkFee: 0, currency: b.currency || 'USDC',
         status: b.status === 'disputed' ? 'disputed' : 'held',
         description: `In escrow for ${b.serviceTitle}`,
         booking: { _id: b._id, bookingId: b.bookingId, serviceTitle: b.serviceTitle },
-        createdAt: b.paidAt || b.escrowWallet?.paidAt || b.createdAt,
-        synthetic: true
-      }));
-      transactions = [...rows, ...transactions].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    }
+        createdAt: b.paidAt || b.escrowWallet?.paidAt || b.createdAt, synthetic: true
+      })),
+      ...unsent.map((u) => {
+        const b = titleOf.get(String(u.ref));
+        return {
+          _id: `escrow-${u.ref}`, id: `escrow-${u.ref}`, type: 'escrow_incoming',
+          amount: u.creatorAmount, networkFee: 0, currency: 'USDC', status: 'approved',
+          description: b ? `In escrow for ${b.serviceTitle}` : 'In escrow',
+          booking: b ? { _id: b._id, bookingId: b.bookingId, serviceTitle: b.serviceTitle } : undefined,
+          createdAt: u.createdAt, synthetic: true
+        };
+      })
+    ];
+    if (rows.length) transactions = [...rows, ...transactions].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }
 
   res.json({

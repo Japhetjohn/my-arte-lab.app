@@ -1266,6 +1266,20 @@ describe('Released escrow is paid out on-chain: creator share, then platform fee
     assert.equal((await ledgerService.calculateAuthoritativeBalance(creator._id)).totalCredits, 90);
   });
 
+  it('history: an uncredited payment shows as in escrow, never as received', async () => {
+    const { key, creator } = await released(100);
+    fee();
+    currentUser = await User.findById(creator._id);
+    const app = walletApp();
+    const list = async () => (await request(app).get('/api/wallet/transactions')).body.data.transactions;
+    let rows = await list();
+    assert.deepEqual(rows.map((t) => [t.type, t.status, t.amount]), [['escrow_incoming', 'approved', 90]]);
+    stub(switchService, 'transferFunds', async () => ({ transaction_hash: 'h' }));
+    await settlementService.process(key);
+    rows = await list();
+    assert.deepEqual(rows.map((t) => [t.type, t.status, t.amount]), [['earning', 'completed', 90]]);
+  });
+
   it('a creator is never credited while the on-chain transfer has not gone out', async () => {
     const { key, creator } = await released(100);
     fee();
