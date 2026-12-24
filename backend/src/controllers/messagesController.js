@@ -14,7 +14,7 @@ const { successResponse, errorResponse } = require('../utils/apiResponse');
  */
 exports.sendMessage = async (req, res) => {
   try {
-    const { recipientId, content, imageUrl } = req.body;
+    const { recipientId, content, imageUrl, replyTo } = req.body;
     const senderId = req.user.id;
 
     // Validate input: requires recipientId and at least one of content or imageUrl
@@ -62,12 +62,27 @@ exports.sendMessage = async (req, res) => {
       }
     }
 
+    // A reply must quote a message from this same conversation.
+    let reply = null;
+    if (replyTo) {
+      if (!mongoose.Types.ObjectId.isValid(replyTo)) return errorResponse(res, 400, "That message can't be replied to.");
+      reply = await Message.findOne({
+        _id: replyTo,
+        $or: [{ senderId, recipientId }, { senderId: recipientId, recipientId: senderId }]
+      }).select('senderId content imageUrl').lean();
+      if (!reply) return errorResponse(res, 400, "That message can't be replied to.");
+    }
+
     // Create message
     const message = new Message({
       senderId,
       recipientId,
       content: (content || '').trim(),
-      imageUrl: imageUrl ? imageUrl.trim() : null
+      imageUrl: imageUrl ? imageUrl.trim() : null,
+      ...(reply ? {
+        replyTo: reply._id,
+        replyPreview: { senderId: reply.senderId, content: (reply.content || '').slice(0, 200), hasImage: !!reply.imageUrl }
+      } : {})
     });
 
     await message.save();

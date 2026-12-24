@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { RowListSkeleton } from '@/components/ui/skeletons';
 import { api, useAuth } from '@/contexts/AuthContext';
-import { ArrowLeft, Check, CheckCheck, Download, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, Download, Reply, X } from 'lucide-react';
 import { Gallery, Messages2, More, Profile, SearchNormal1, Send2, Slash } from 'iconsax-reactjs';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
@@ -42,6 +42,8 @@ interface Message {
   read?: boolean;
   readAt?: string | null;
   isPending?: boolean;
+  replyTo?: string | null;
+  replyPreview?: { senderId?: string; content?: string; hasImage?: boolean } | null;
 }
 
 interface Conversation {
@@ -90,6 +92,56 @@ const dayLabel = (iso: string) => {
     year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined,
   });
 };
+
+/** Swipe a message to the right to reply to it (phones). The bubble follows the finger a little. */
+function SwipeToReply({ onReply, disabled, children }: { onReply: () => void; disabled?: boolean; children: React.ReactNode }) {
+  const TRIGGER = 56;
+  const start = useRef<{ x: number; y: number; dir?: 'h' | 'v' } | null>(null);
+  const armed = useRef(false);
+  const [dx, setDx] = useState(0);
+  const end = () => {
+    if (armed.current) onReply();
+    armed.current = false;
+    start.current = null;
+    setDx(0);
+  };
+  return (
+    <div
+      className="relative"
+      style={{ touchAction: 'pan-y' }}
+      onTouchStart={(e) => {
+        if (disabled || e.touches.length !== 1) return;
+        start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        armed.current = false;
+      }}
+      onTouchMove={(e) => {
+        const st = start.current;
+        if (!st) return;
+        const mx = e.touches[0].clientX - st.x;
+        const my = e.touches[0].clientY - st.y;
+        if (!st.dir && (Math.abs(mx) > 8 || Math.abs(my) > 8)) st.dir = Math.abs(mx) > Math.abs(my) ? 'h' : 'v';
+        if (st.dir !== 'h') return;
+        const d = Math.max(0, Math.min(mx, 84));
+        setDx(d);
+        if (d >= TRIGGER && !armed.current) {
+          armed.current = true;
+          navigator.vibrate?.(10);
+        } else if (d < TRIGGER) armed.current = false;
+      }}
+      onTouchEnd={end}
+      onTouchCancel={() => { armed.current = false; end(); }}
+    >
+      <span
+        aria-hidden
+        className="absolute left-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#9747FF]/10 text-[#9747FF] flex items-center justify-center"
+        style={{ opacity: Math.min(1, dx / TRIGGER), transform: `translateY(-50%) scale(${0.6 + 0.4 * Math.min(1, dx / TRIGGER)})` }}
+      >
+        <Reply className="w-4 h-4" />
+      </span>
+      <div style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: dx ? 'none' : 'transform 0.2s ease-out' }}>{children}</div>
+    </div>
+  );
+}
 
 function PersonAvatar({ person, size = 48 }: { person?: Participant; size?: number }) {
   return (
@@ -171,6 +223,8 @@ export function Messages() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [viewingImageUrl, setViewingImageUrl] = useState<string | null>(null);
   const [reactingTo, setReactingTo] = useState<string | null>(null);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const draftsRef = useRef<Record<string, string>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -178,7 +232,22 @@ export function Messages() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const myId = currentUser?.id || (currentUser as any)?._id;
-  const isMine = (m: Message) => (typeof m.senderId === 'string' ? m.senderId : m.senderId?._id) === myId;
+  const senderOf = (m: Message) => (typeof m.senderId === 'string' ? m.senderId : m.senderId?._id) || '';
+  const isMine = (m: Message) => senderOf(m) === myId;
+  const startReply = (m: Message) => {
+    if (m.isPending) return;
+    setReactingTo(null);
+    setReplyingTo(m);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+  const jumpTo = (id?: string | null) => {
+    if (!id) return;
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setHighlightId(id);
+    window.setTimeout(() => setHighlightId((h) => (h === id ? null : h)), 1200);
+  };
 
   const clearUserParam = () => {
     const url = new URL(window.location.href);
@@ -197,6 +266,7 @@ export function Messages() {
       setMessages([]);
       setImageFile(null);
       setImagePreview(null);
+      setReplyingTo(null);
       setSendError('');
       setReactingTo(null);
       if (push) {
@@ -362,13 +432,16 @@ export function Messages() {
     setNewMessage('');
     setImageFile(null);
     setImagePreview(null);
+    const reply = replyingTo && !replyingTo.isPending ? replyingTo : null;
+    setReplyingTo(null);
     requestAnimationFrame(resizeTextarea);
     delete draftsRef.current[to];
 
     const tempId = `temp-${Date.now()}`;
+    const replyPreview = reply ? { senderId: senderOf(reply), content: reply.content?.slice(0, 200), hasImage: !!reply.imageUrl } : null;
     setMessages((prev) => [
       ...prev,
-      { _id: tempId, senderId: myId || '', recipientId: to, content: text, imageUrl: preview, reactions: [], createdAt: new Date().toISOString(), isPending: true },
+      { _id: tempId, senderId: myId || '', recipientId: to, content: text, imageUrl: preview, reactions: [], createdAt: new Date().toISOString(), isPending: true, replyTo: reply?._id || null, replyPreview },
     ]);
 
     try {
@@ -378,7 +451,7 @@ export function Messages() {
         const up = await uploadService.uploadImage(file, (p: number) => setUploadProgress(p));
         imageUrl = up.data?.data?.url || up.data?.url || null;
       }
-      const res = await api.post('/messages', { recipientId: to, content: text, imageUrl });
+      const res = await api.post('/messages', { recipientId: to, content: text, imageUrl, ...(reply ? { replyTo: reply._id } : {}) });
       const saved: Message | undefined = res.data.data?.message;
       if (saved) {
         setMessages((prev) => prev.map((m) => (m._id === tempId ? saved : m)));
@@ -398,6 +471,7 @@ export function Messages() {
       setNewMessage(text);
       setImageFile(file);
       setImagePreview(preview);
+      setReplyingTo(reply);
       setSendError(errorText(error, "Your message wasn't sent. Try again."));
     } finally {
       setIsSending(false);
@@ -649,8 +723,13 @@ export function Messages() {
             return (
               <div key={m._id}>
                 {newDay && <p className="pt-4 pb-2 text-center text-[13px] text-gray-500 dark:text-[#71767b]">{dayLabel(m.createdAt)}</p>}
-                <div className={cn('flex', mine ? 'justify-end' : 'justify-start', sameAsPrev ? 'mt-1' : 'mt-3')} data-testid="message">
-                  <div className={cn('relative max-w-[80%] lg:max-w-[70%] flex flex-col', mine ? 'items-end' : 'items-start')} data-reactions>
+                <SwipeToReply onReply={() => startReply(m)} disabled={m.isPending}>
+                <div
+                  id={`msg-${m._id}`}
+                  className={cn('flex rounded-[20px] transition-colors duration-500', mine ? 'justify-end' : 'justify-start', sameAsPrev ? 'mt-1' : 'mt-3', highlightId === m._id && 'bg-[#9747FF]/10')}
+                  data-testid="message"
+                >
+                  <div className={cn('relative min-w-0 max-w-[80%] lg:max-w-[70%] flex flex-col', mine ? 'items-end' : 'items-start')} data-reactions>
                     {reactingTo === m._id && (
                       <div
                         className={cn(
@@ -669,6 +748,16 @@ export function Messages() {
                             {emoji}
                           </button>
                         ))}
+                        <span className="w-px h-6 mx-0.5 bg-gray-200 dark:bg-white/10" aria-hidden />
+                        <button
+                          type="button"
+                          onClick={() => startReply(m)}
+                          aria-label="Reply"
+                          className="w-10 h-10 flex items-center justify-center rounded-full text-gray-700 dark:text-[#e7e9ea] hover:bg-gray-100 dark:hover:bg-white/[0.08] cursor-pointer"
+                          data-testid="reply-button"
+                        >
+                          <Reply className="w-[18px] h-[18px]" />
+                        </button>
                       </div>
                     )}
                     <div
@@ -677,7 +766,7 @@ export function Messages() {
                       onClick={() => !m.isPending && setReactingTo(reactingTo === m._id ? null : m._id)}
                       onKeyDown={(e) => e.key === 'Enter' && !m.isPending && setReactingTo(m._id)}
                       className={cn(
-                        'text-[16px] leading-[1.45] break-words whitespace-pre-wrap cursor-pointer outline-none',
+                        'max-w-full min-w-0 text-[16px] leading-[1.45] [overflow-wrap:anywhere] whitespace-pre-wrap cursor-pointer outline-none',
                         mine
                           ? 'bg-[#9747FF] text-white rounded-[20px] rounded-br-[6px]'
                           : 'bg-white lg:bg-gray-100 dark:bg-[#16181c] lg:dark:bg-[#232425] text-[#111827] dark:text-[#e7e9ea] rounded-[20px] rounded-bl-[6px]',
@@ -686,6 +775,27 @@ export function Messages() {
                         m.isPending && 'opacity-70'
                       )}
                     >
+                      {m.replyPreview && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            jumpTo(m.replyTo);
+                          }}
+                          className={cn(
+                            'block w-full min-w-0 mb-1.5 px-3 py-1.5 rounded-[12px] border-l-[3px] text-left cursor-pointer',
+                            mine ? 'bg-white/15 border-white/70' : 'bg-gray-100 dark:bg-white/[0.06] lg:bg-white lg:dark:bg-white/[0.06] border-[#9747FF]'
+                          )}
+                          data-testid="reply-quote"
+                        >
+                          <span className={cn('block text-[13px] font-semibold', mine ? 'text-white' : 'text-[#9747FF]')}>
+                            {m.replyPreview.senderId === myId ? 'You' : firstName}
+                          </span>
+                          <span className={cn('block text-[14px] truncate', mine ? 'text-white/85' : 'text-gray-600 dark:text-[#71767b]')}>
+                            {m.replyPreview.content || (m.replyPreview.hasImage ? 'Photo' : 'Message')}
+                          </span>
+                        </button>
+                      )}
                       {m.imageUrl && (
                         <img
                           src={m.isPending ? m.imageUrl : getImageUrl(m.imageUrl)}
@@ -740,6 +850,7 @@ export function Messages() {
                     )}
                   </div>
                 </div>
+                </SwipeToReply>
               </div>
             );
           })
@@ -763,6 +874,22 @@ export function Messages() {
           </div>
         ) : (
           <>
+            {replyingTo && (
+              <div className="mb-2 mx-1 flex items-center gap-3 pl-3 pr-1 py-1.5 rounded-[14px] bg-white lg:bg-gray-100 dark:bg-[#16181c] lg:dark:bg-[#232425] border-l-[3px] border-[#9747FF]" data-testid="replying-to">
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[13px] font-semibold text-[#9747FF]">Replying to {isMine(replyingTo) ? 'yourself' : firstName}</span>
+                  <span className="block text-[14px] text-gray-600 dark:text-[#71767b] truncate">{replyingTo.content || (replyingTo.imageUrl ? 'Photo' : '')}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReplyingTo(null)}
+                  aria-label="Cancel reply"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-white/[0.06] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
             {imagePreview && (
               <div className="relative inline-block mb-2 ml-1">
                 <img src={imagePreview} alt="" className="w-20 h-20 object-cover rounded-[16px]" />

@@ -24,6 +24,17 @@ const messageSchema = new mongoose.Schema({
     default: null,
     trim: true
   },
+  // The message this one replies to, with a short copy so the quote shows even if the original goes.
+  replyTo: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Message',
+    default: null
+  },
+  replyPreview: {
+    senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    content: { type: String, maxlength: 200 },
+    hasImage: { type: Boolean, default: false }
+  },
   reactions: [
     {
       userId: {
